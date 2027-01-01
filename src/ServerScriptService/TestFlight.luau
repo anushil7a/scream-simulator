@@ -27,11 +27,14 @@ local function live(p,f)
   and f.humanoid.Parent==f.character and f.humanoid.Health>0
 end
 function Flight.Active(s)return type(s)=="table" and s.flight~=nil end
-function Flight.Stop(p,s)
+function Flight.Stop(p,s,landHere)
  local f=s.flight;if not f then return end
  s.flight=nil;p:SetAttribute("TestFlight",false) -- callbacks/duplicate stops cannot reuse the session
+ if f.connection then f.connection:Disconnect() end
  if f.root.Parent then
-  f.root.CFrame=f.origin
+  -- A voluntary landing releases gravity at the last server-swept position.
+  -- Revocation and teardown still restore the original position.
+  if landHere~=true or not live(p,f) then f.root.CFrame=f.origin end
   f.root.AssemblyLinearVelocity=Vector3.zero;f.root.AssemblyAngularVelocity=Vector3.zero
   f.root.Anchored=f.anchored
   if not f.anchored then
@@ -55,13 +58,24 @@ function Flight.Start(p,s,authorized,bounds,now)
  if pos.X<bounds.min.X or pos.Y<bounds.min.Y or pos.Z<bounds.min.Z or pos.X>bounds.max.X or pos.Y>bounds.max.Y or pos.Z>bounds.max.Z then return false,"Character is outside flight bounds." end
  local auto,owner=true,nil
  pcall(function()auto=root:GetNetworkOwnershipAuto();owner=root:GetNetworkOwner()end)
+ local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={character};params.RespectCanCollide=true
+ -- Leave a small gap above the floor at takeoff so the cast starts clear.
+ local feet=math.clamp(humanoid.HipHeight+root.Size.Y*.5-.15,1.5,5)
  local f={character=character,root=root,humanoid=humanoid,origin=root.CFrame,anchored=root.Anchored,autoRotate=humanoid.AutoRotate,
-  networkAuto=auto,networkOwner=owner,input=Vector3.zero,inputAt=now,clock=now}
+  networkAuto=auto,networkOwner=owner,input=Vector3.zero,inputAt=now,clock=now,velocity=Vector3.zero,
+  castOffset=Vector3.new(0,(2-feet)*.5,0),castSize=Vector3.new(2,feet+2,2),params=params}
  -- Anchored flight has no client physics ownership; restoring the original ownership is best-effort.
  if not root.Anchored then pcall(function()root:SetNetworkOwner(nil)end) end
  root.Anchored=true;humanoid.AutoRotate=false
  root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
  s.flight=f;p:SetAttribute("TestFlight",true)
+ -- Standalone Academy fixtures already drive Step. Full-game flight needs
+ -- frame time, not the 100 ms quest/AI loop.
+ if bounds.check then
+  f.connection=RunService.Heartbeat:Connect(function(dt)
+   if s.flight==f then Flight.Step(p,s,bounds.check(p),bounds,os.clock(),dt) end
+  end)
+ end
  return true,"Test flight enabled."
 end
 function Flight.Input(p,s,arg,now)
@@ -69,11 +83,12 @@ function Flight.Input(p,s,arg,now)
  if not f or type(s.testBaseline)~="table" or not live(p,f) or not finite(now) or now<f.clock or now<(f.lastInputAt or 0) then return false end
  if type(arg)~="table" then return false end
  for k in pairs(arg) do if k~="x" and k~="y" and k~="z" then return false end end
- for _,key in ipairs({"x","y","z"}) do local v=arg[key];if v~=-1 and v~=0 and v~=1 then return false end end
+ for _,key in ipairs({"x","z"}) do local v=arg[key];if not finite(v) or math.abs(v)>1 then return false end end
+ if arg.y~=-1 and arg.y~=0 and arg.y~=1 then return false end
  local stop=arg.x==0 and arg.y==0 and arg.z==0
  -- Refresh at most the normal preview packet cadence; an immediate zero
  -- still clears directional intent when the client loses focus.
- if not stop and f.lastInputAt and now-f.lastInputAt+.000001<.075 then return false end
+ if not stop and f.lastInputAt and now-f.lastInputAt+.000001<.04 then return false end
  f.input=Vector3.new(arg.x,arg.y,arg.z);f.inputAt=now;f.lastInputAt=now
  return true
 end
@@ -90,15 +105,23 @@ function Flight.Step(p,s,authorized,bounds,now,dt)
  -- z=1 is forward (W); movement is aligned with server character heading, not client camera.
  local direction=right*input.X+Vector3.new(0,input.Y,0)+forward*input.Z
  if direction.Magnitude>1 then direction=direction.Unit end
- local delta=direction*SPEED*math.min(dt,MAX_DT)
+ local elapsed=math.min(dt,MAX_DT)
+ local target=direction*SPEED
+ -- Integrate an exponential speed ramp exactly across different frame rates.
+ -- Zero intent (focus loss, timeout, release) brakes without any drift.
+ if target.Magnitude==0 then f.velocity=Vector3.zero;return true end
+ local response=24
+ local alpha=1-math.exp(-response*elapsed)
+ local difference=f.velocity-target
+ local delta=target*elapsed+difference*(alpha/response)
+ f.velocity=target+difference*(1-alpha)
  if delta.Magnitude>.0001 then
   local pos=f.root.Position
   local goal=pos+delta
   goal=Vector3.new(math.clamp(goal.X,bounds.min.X,bounds.max.X),math.clamp(goal.Y,bounds.min.Y,bounds.max.Y),math.clamp(goal.Z,bounds.min.Z,bounds.max.Z))
   delta=goal-pos
   if delta.Magnitude>.0001 then
-   local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={f.character};params.RespectCanCollide=true
-   local hit=workspace:Blockcast(f.root.CFrame,Vector3.new(2,3,2),delta,params)
+   local hit=workspace:Blockcast(f.root.CFrame+f.castOffset,f.castSize,delta,f.params)
    if hit then delta=delta.Unit*math.max(0,math.min(delta.Magnitude,hit.Distance-.1)) end
    f.root.CFrame=f.root.CFrame+delta
   end

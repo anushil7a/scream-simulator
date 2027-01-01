@@ -46,8 +46,8 @@ local function stormbreakApproach(parent)
     local cedar=Color3.fromRGB(115,88,68)
     local ivory=Color3.fromRGB(247,231,192)
     local spine={
-        vec(80,0,250),vec(80,0,263),vec(98,0,276),vec(120,0,288),
-        vec(132,0,303),vec(132,0,366),vec(136,0,380),vec(146,0,402),
+        vec(-9,0,204),vec(-9,0,213),vec(-2,0,223),vec(13,0,231),
+        vec(21,0,239),vec(27,0,250),vec(35,0,258),
     }
 
     local function paving(name,color,halfWidth,y)
@@ -119,8 +119,8 @@ local function stormbreakApproach(parent)
         end
     end
     -- The boards face down-route players. Their left arrow points toward world +X.
-    wayfinder("Garden landing wayfinder",68,5.9,271,45)
-    wayfinder("Coast road wayfinder",128,5.9,399,0)
+    wayfinder("Garden landing wayfinder",-23,5.9,218,45)
+    wayfinder("Coast road wayfinder",13,5.9,254,0)
 
     -- Shade the open sand west of the court. Leave a through route to the promenade.
     local shade=group(parent,"Breakwater shade")
@@ -150,11 +150,11 @@ local function stormbreakApproach(parent)
             end
         end
     end
-    canopy(-59,348,20,lagoon)
-    canopy(-20,317,-149,coral)
+    canopy(-196,238,20,lagoon)
+    canopy(-152,203,-149,coral)
     local crown=parent:FindFirstChild("LandmarkCoastPalm0 feathered crown")
     if crown then
-        for i,pos in {vec(-88,24,337),vec(-84,17,347),vec(-39,21,307),vec(11,19,313)} do
+        for i,pos in {vec(-215,24,239),vec(-220,17,233),vec(-171,21,188),vec(-132,19,188)} do
             local trunk=block(shade,"Date palm",V(pos.X,pos.Y/2,pos.Z),vec(1.5,pos.Y,1.5),cedar,mat.Wood,true)
             local leaves=crown:Clone()
             leaves.Name="Beach fronds"
@@ -196,13 +196,80 @@ local function gallery(parent,deg)
         block(model,"Facade buttress",origin*V(side*10,4,74),vec(3.5,8,2.4),pale,Enum.Material.Limestone,true,true)
     end
 end
+-- The upper end of each tilted deck is set into a retaining wall. Close
+-- the exposed triangular flank where the slab meets the lower grade. The
+-- masonry stops lateral movement and fire. Its sloping face meets the
+-- underside of the physical deck, leaving the original walk surface clear.
+local function rampMasonry(parent)
+    local world=parent.Parent
+    local model=group(parent,"Ramp masonry")
+    for _,ramp in {world.AcademyGarden,world.GardenCoast,world.GardenArena} do
+        local h=ramp.Size/2
+        local top=ramp.CFrame*vec(0,-h.Y,-h.Z)
+        local toe=ramp.CFrame*vec(0,h.Y,h.Z)
+        local axis=ramp.CFrame.LookVector
+        local uphill=vec(axis.X,0,axis.Z).Unit
+        local rise=top.Y-toe.Y
+        local run=rise*axis:Dot(uphill)/axis.Y
+        local center=top-uphill*(run/2)-Vector3.yAxis*(rise/2)
+        local pose=CFrame.fromMatrix(center,Vector3.yAxis:Cross(uphill),Vector3.yAxis,uphill)
+        block(model,ramp.Name,pose,vec(ramp.Size.X-.16,rise,run),
+            ramp.Color:Lerp(ink,.22),Enum.Material.Sandstone,true,true)
+    end
+end
+
 local function anthemColosseum(parent)
     local world=parent.Parent
     local stadium=world.Map10Finishing.Stadium
     local mat=Enum.Material
     local gold=Color3.fromRGB(222,172,85)
-    local wine=Color3.fromRGB(120,40,65)
     local teal=Color3.fromRGB(43,85,95)
+    -- A diagonal tier reaches a straight garden retaining wall. Cut the
+    -- invisible length under the terrace, preserving the full walkable tip
+    -- as a right triangle and, for a short end cut, a rectangular return.
+    local gardenX=world.CentralGardenTerrace1.Position.X-world.CentralGardenTerrace1.Size.X/2
+    local gardenZ=world.CentralGardenTerrace2.Position.Z+world.CentralGardenTerrace2.Size.Z/2
+    local function fitTier(p,side)
+        local frame=side==1 and p.CFrame or p.CFrame*CF(0,math.pi,0)
+        local half=p.Size/2
+        -- In this local frame the exposed region is x <= cut + z.
+        local cut=side==1 and (p.Position.Z-gardenZ)*math.sqrt(2) or (gardenX-p.Position.X)*math.sqrt(2)
+        local start=cut-half.Z
+        if start>=half.X then return end
+        assert(start> -half.X,"Garden covered an entire stadium row")
+        local d=math.min(p.Size.Z,half.X-start)
+        local at=frame*V(start+d/2,0,-half.Z+d/2)
+        local bevel=CFrame.fromMatrix(at.Position,-at.UpVector,at.RightVector,-at.LookVector)
+        local function cap(name,pose,size,wedge)
+            local tip=block(p.Parent,p.Name..name,pose,size,p.Color,p.Material,p.CanCollide,wedge)
+            tip.CastShadow=p.CastShadow
+        end
+        cap("Bevel",bevel,vec(p.Size.Y,d,d),true)
+        if p.Size.Z-d>.001 then
+            cap("End",frame*V(start+d/2,0,d/2),vec(d,p.Size.Y,p.Size.Z-d))
+        end
+        p.Size=vec(start+half.X,p.Size.Y,p.Size.Z)
+        p.CFrame=frame*V((start-half.X)/2,0,0)
+    end
+    -- The two former east buttresses had no arch and disappeared inside
+    -- the lawn. Keep their trim facing the court on the uncovered wall.
+    for index,z in {[0]=67,[1]=-24} do
+        for _,suffix in {"Base","Stem","Cornice"} do
+            local p=stadium["StadiumButtress3_"..index..suffix]
+            p.CFrame=V(gardenX-6.5,p.Position.Y,z)*CF(0,math.pi/2,0)
+        end
+    end
+    -- Raise the whole east arch from the field to the garden. Both piers
+    -- keep their original height, cap joints and spacing across the ramp.
+    local grass=world.CentralGardenTerrace1
+    local base=stadium.StadiumEntry1Plinth
+    local lift=grass.Position.Y+grass.Size.Y/2-(base.Position.Y-base.Size.Y/2)
+    local shift=world.GardenArena.Position.Z-stadium.StadiumEntryFrieze.Position.Z
+    for _,p in stadium:GetChildren() do
+        if p.Name:match("^StadiumEntry") or p.Name=="StadiumMarquee" then
+            p.CFrame+=vec(0,lift,shift)
+        end
+    end
     -- Keep the outside corners and the original tread elevations on both sides of each aisle.
     local function split(p,left,right)
         local frame,size=p.CFrame,p.Size
@@ -226,7 +293,10 @@ local function anthemColosseum(parent)
             seat.Size=vec(seat.Size.X,top,seat.Size.Z)
             trim.Color=row==4 and brass or teal
             seat.Parent,trim.Parent=bank,bank
-            if side==4 or side==6 then
+            if side==1 or side==3 then
+                fitTier(seat,side)
+                fitTier(trim,side)
+            elseif side==4 or side==6 then
                 split(seat,-13,13)
                 split(trim,-13,13)
             elseif side==7 then
@@ -238,16 +308,6 @@ local function anthemColosseum(parent)
         if side==1 or side==3 then continue end -- Open garden approach, no arch.
         local crown=stadium["StadiumCrown"..side.."Stone3"]
         crown.Color=brass
-        for _,sign in {-1,1} do
-            local frame=crown.CFrame*V(sign*17,-10,0)
-            block(bank,"Anthem standard",frame,vec(8,14,.25),wine,mat.Fabric,false)
-            block(bank,"Pennant point",frame*V(0,-7,0)*CF(0,0,math.pi/4),vec(5.65,5.65,.2),wine,mat.Fabric,false)
-            block(bank,"Gilt hem",frame*V(0,-6.5,0),vec(8,.55,.39),gold,mat.Metal,false)
-            for stem=-1,1 do
-                block(bank,"Pitch fork",frame*V(stem*2,0,0),vec(.72,stem==0 and 9 or 5,.43),gold,mat.Metal,false)
-            end
-            block(bank,"Fork bridge",frame*V(0,-2.2,0),vec(4.7,.72,.4),gold,mat.Metal,false)
-        end
     end
 
     -- Keep the haunches under the gallery without a low bar across the west camera path.
@@ -256,12 +316,56 @@ local function anthemColosseum(parent)
     soffit.CFrame*=CF(0,math.pi/2,0)
     split(soffit,-13,13)
 
-    local floor=world.ArenaFloor
-    floor.Color,floor.Material=pale,mat.Limestone
-    floor.Size=vec(floor.Size.X,.1,floor.Size.Z)
-    floor.Position-=vec(0,.03,0)
+    local ramp,floor=world.GardenArena,world.ArenaFloor
+    local paving=ramp.Color
     local model=group(parent,"Anthem court")
     local center=V(floor.Position.X,0,floor.Position.Z)
+    -- Fill to the eight inner seating faces using the path's limestone.
+    -- The garden clips the east wing and ends partway along its SE edge.
+    local row=parent["Anthem gallery 0"].ArenaTier00
+    local reach=row.Position.Z-row.Size.Z/2-floor.Position.Z
+    local corner=reach*math.tan(math.pi/8)
+    local wall=gardenX-floor.Position.X
+    local shoulder=reach+corner-wall
+    floor.Color,floor.Material=paving,mat.Limestone
+    floor.Size=vec(2*corner,.1,2*reach)
+    floor.CFrame=center*V(0,.05,0)
+    local function slab(x0,x1,half)
+        block(model,"Court wing",center*V((x0+x1)/2,.05,0),vec(x1-x0,.1,2*half),paving,mat.Limestone,false)
+    end
+    local function mitre(x,z,sx,sz,span)
+        local u,b=vec(sx,0,0),vec(0,0,-sz)
+        local mid=vec(x,.05,z)+(u-b)*(span/2)
+        local frame=center*CFrame.fromMatrix(mid,u:Cross(b),u,b)
+        block(model,"Court mitre",frame,vec(.1,span,span),paving,mat.Limestone,false,true)
+    end
+    slab(-reach,-corner,corner)
+    slab(corner,wall,shoulder)
+    for _,s in {-1,1} do
+        mitre(-corner,s*corner,-1,s,reach-corner)
+        mitre(corner,s*shoulder,1,s,wall-corner)
+    end
+    local tip=gardenZ-floor.Position.Z
+    mitre(wall,tip,1,1,shoulder-tip)
+    -- Continue the plinth stone along the two exposed cuts in the lawn.
+    -- Leave the grass and its PvP line visible above the retaining cap.
+    for _,side in {-1,1} do
+        local bank=side<0 and grass or world.CentralGardenTerrace2
+        local edge=bank.Position.Z-side*bank.Size.Z/2
+        local cap=bank.Position.Y+bank.Size.Y/2
+        local face=V(bank.Position.X,0,edge-side*.24)
+        block(model,"Gate cheek",face*V(0,(cap-.6)/2,0),vec(bank.Size.X,cap-.6,.48),
+            paving:Lerp(ink,.26),mat.Sandstone,false)
+        block(model,"Cheek coping",face*V(0,cap-.36,-side*.10),vec(bank.Size.X,.48,.68),
+            pale,mat.Limestone,false)
+        local low,high=side<0 and -shoulder or edge-floor.Position.Z,
+            side<0 and edge-floor.Position.Z or tip
+        local returnFace=center*V(wall-.24,0,(low+high)/2)
+        block(model,"Gate return",returnFace*V(0,(cap-.6)/2,0),vec(.48,cap-.6,high-low),
+            paving:Lerp(ink,.26),mat.Sandstone,false)
+        block(model,"Return coping",returnFace*V(-.10,cap-.36,0),vec(.68,.48,high-low),
+            pale,mat.Limestone,false)
+    end
     local radius
     for _,boss in require(game:GetService("ReplicatedStorage").Shared.BossCatalog).Entries do
         if boss.id=="aurelia" then radius=boss.radius;break end
@@ -272,12 +376,20 @@ local function anthemColosseum(parent)
             vec(top,2*r,2*r),color,mat.Concrete,false)
         p.Shape=Enum.PartType.Cylinder
     end
-    disc("Anthem collar",radius+10,.142,teal)
-    disc("Brass fillet",radius+2,.18,gold)
+    -- The sloping ramp ends at radius 40. Keep both contrasting rings
+    -- entirely inside the toe, with uninterrupted limestone beyond them.
+    disc("Anthem collar",radius+2,.142,brass)
+    disc("Anthem reveal",radius+1.75,.174,teal)
+    disc("Brass fillet",radius+1.53,.196,gold)
     disc("Anthem stage",radius+1,.214,ink)
     for i=0,23 do
         local ray=center*CF(0,i*math.pi/12,0)
-        block(model,"Beat",ray*V(0,.144,radius+6),vec(i%3==0 and 2.4 or .7,.05,i%3==0 and 6 or 3),gold,mat.Metal,false)
+        local pos=ray*V(0,.123,radius+6)
+        local offset=ramp.CFrame:PointToObjectSpace(pos.Position)
+        if math.abs(offset.X)>ramp.Size.X/2+3 or offset.Z>ramp.Size.Z/2+3 then
+            block(model,"Beat",pos,vec(i%3==0 and 1.65 or .62,.046,i%3==0 and 4 or 2.1),
+                i%3==0 and teal or brass,mat.Slate,false)
+        end
     end
     for i=0,3 do
         local cover=world["ArenaCover"..i]
@@ -286,17 +398,25 @@ local function anthemColosseum(parent)
         block(model,"Plinth band",cover.CFrame*V(0,1.55,0),vec(12.25,.42,12.25),gold,mat.Metal,false)
         block(model,"Plinth capital",cover.CFrame*V(0,2.6,0),vec(12.7,.87,12.7),pale,mat.Limestone,false)
     end
-    block(model,"North approach",center*V(0,.05,-127.5),vec(26,.1,75),pale,mat.Limestone,false)
-    block(model,"West approach",center*V(-134,.05,0),vec(88,.1,26),pale,mat.Limestone,false)
+    block(model,"North approach",center*V(0,.05,-(165+reach)/2),vec(26,.1,165-reach),paving,mat.Limestone,false)
+    block(model,"West approach",center*V(-(178+reach)/2,.05,0),vec(178-reach,.1,26),paving,mat.Limestone,false)
     -- Narrow the paving through the diagonal arch, then rejoin the full coastal boulevard.
     local road=world.CoastArena
     road.Size-=vec(0,0,134)
     road.Position+=vec(0,0,67)
-    block(model,"Coastal aisle",center*V(-100,.05,73.5),vec(12,.1,121),pale,mat.Limestone,false)
+    -- Tuck the seaward approach below the diagonal cut. Matching bronze
+    -- keys mark the ends of the teal aisle lines before the fighting ring.
+    block(model,"Coastal aisle",center*V(-100,.03,88),vec(12,.06,92),paving,mat.Limestone,false)
+    local function inlay(frame,width,length)
+        block(model,"Aisle line",frame*V(0,.04,-length/2),vec(width,.08,length),teal,mat.Slate,false)
+        block(model,"Aisle key",frame*V(0,.04,.85),vec(width*1.7,.08,1.7),gold,mat.Metal,false)
+    end
     for _,sign in {-1,1} do
-        block(model,"Coast border",center*V(-100+sign*5.4,.1,73.5),vec(.9,.08,121),teal,mat.Concrete,false)
-        block(model,"North border",center*V(sign*12,.1,-127.5),vec(1,.08,75),teal,mat.Concrete,false)
-        block(model,"West border",center*V(-134,.1,sign*12),vec(88,.08,1),teal,mat.Concrete,false)
+        inlay(center*V(-100+sign*5.4,.06,27)*CF(0,math.pi,0),.9,107)
+        inlay(center*V(sign*12,.09,-78),1,87)
+        inlay(center*V(-78,.09,sign*12)*CF(0,math.pi/2,0),1,100)
+        local finish=ramp.Size.Z/2-14
+        inlay(ramp.CFrame*V(sign*16.6,ramp.Size.Y/2-.015,finish),1,ramp.Size.Z-14)
     end
 end
 
@@ -472,6 +592,98 @@ local function chronosRetainingTerrace(parent)
     end
 end
 
+-- The two caldera shelves share a south face. Align the crest to the pitch,
+-- leaving the return by the Garden and both banks of palms clear.
+local function pitchBackdrop(parent)
+    local world=parent.Parent
+    local x=world.FootballLawn.Position.X
+    local shelf=world.VolcanoPlateau0
+    local z=shelf.Position.Z+shelf.Size.Z/2
+    local model=group(parent,"Pitch · soundwave mural")
+    local mat=Enum.Material
+    local blue=Color3.fromRGB(23,51,68)
+    local teal=Color3.fromRGB(45,155,157)
+    local mint=Color3.fromRGB(128,213,190)
+    local gold=Color3.fromRGB(247,189,91)
+    local coral=Color3.fromRGB(237,111,80)
+    local chalk=Color3.fromRGB(255,241,202)
+    local function trim(name,offset,y,w,h,depth,color,material,back)
+        local p=block(model,name,V(x+offset,y,z+(back or 0)+depth/2),vec(w,h,depth),color,material,false)
+        p.CastShadow=false
+        return p
+    end
+    local board=trim("Enamel",0,16,220,26,.18,blue,mat.SmoothPlastic)
+    for _,side in {-1,1} do
+        trim("Coping",0,16+side*14.55,236,2.1,.52,ink,mat.Slate)
+        trim("Brass seam",0,16+side*13.25,236,.5,.42,gold,mat.SmoothPlastic)
+        trim("Pier",side*114,16,8,26,.48,navy,mat.Slate)
+        trim("Inlaid flute",side*114,16,2,17,.16,teal,mat.SmoothPlastic,.48)
+        for _,y in {5.4,26.6} do
+            trim("Stop",side*114,y,2.4,2.4,.16,gold,mat.SmoothPlastic,.48)
+        end
+    end
+
+    -- A single static, opaque-backed print. Eight pixels per stud keeps the
+    -- whole design on one canvas, including its strokes over the shelf joint.
+    local face=Instance.new("SurfaceGui")
+    face.Name,face.Face="Score",Enum.NormalId.Back
+    face.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+    face.CanvasSize=Vector2.new(1760,208)
+    face.LightInfluence,face.MaxDistance=.42,340
+    face.Active,face.AlwaysOnTop=false,false
+    local function mark(name,u,v,w,h,color,angle,layer)
+        local f=Instance.new("Frame")
+        f.Name,f.AnchorPoint=name,Vector2.new(.5,.5)
+        f.Position=UDim2.fromOffset(880+8*u,104+8*v)
+        f.Size=UDim2.fromOffset(8*w,8*h)
+        f.Rotation,f.ZIndex=angle or 0,layer or 1
+        f.BackgroundColor3,f.BorderSizePixel=color,0
+        f.Active,f.Interactable,f.Selectable=false,false,false
+        f.Parent=face
+        return f
+    end
+    local function disc(name,diameter,color,layer)
+        local rim=Instance.new("UICorner")
+        rim.CornerRadius=UDim.new(.5,0)
+        rim.Parent=mark(name,0,0,diameter,diameter,color,0,layer)
+    end
+    -- Paired wing stripes lead into a waveform, fading toward each palm.
+    local rhythm={4,8,14,9,6,11,17,12,5,7,11,6,3}
+    for _,side in {-1,1} do
+        for i,color in {gold,coral,teal} do
+            local width=28-i*4
+            mark("Wing",side*(10+width/2),(i-2)*4,width,2.5,color)
+        end
+        for i,height in rhythm do
+            local u=side*(33+i*4.5)
+            mark("Beat",u,0,3,height,height>=14 and coral or height>=9 and mint or teal)
+            if height>=11 then
+                mark("Peak",u,-height/2-1.75,3,1.5,gold)
+            end
+        end
+        for _,u in {97,103} do
+            mark("Accent",u*side,0,3,14,teal,side*18)
+        end
+    end
+    disc("Enamel rim",25,teal,2)
+    disc("Championship band",22.75,gold,3)
+    disc("Keyline",20,blue,4)
+    disc("Ball",17,chalk,5)
+    -- A five-sided leather center with a seam running out of each vertex.
+    disc("Center patch",6,blue,6)
+    local function radial(name,a,r,w,h,color,layer)
+        return mark(name,math.sin(math.rad(a))*r,-math.cos(math.rad(a))*r,w,h,color,a,layer)
+    end
+    for i=0,4 do
+        local angle=i*72
+        radial("Cut",angle+36,3.375,4,2,chalk,7)
+        radial("Stitch",angle,4.5,.5,4.5,blue,8)
+        radial("Leather",angle,7.5,4.5,2.5,blue,8)
+        radial("Leather point",angle,6.875,2.5,2.5,blue,8).Rotation=angle+45
+    end
+    face.Parent=board
+end
+
 local function amphitheatreRetainingFace(parent)
     local world=parent.Parent
     local plateau=assert(world:FindFirstChild("AmphitheatrePlateau0"))
@@ -501,7 +713,7 @@ local function amphitheatreRetainingFace(parent)
         -- The raised fins rise from a shared sill like the venue's meter bars.
         for index=-1,1 do
             local height=index==0 and 9.6 or (index==-1 and 5.6 or 7.2)
-            block(model,"Acoustic stone fin",V(x+index*8.1,gardenTop+2.24+height/2,faceZ+.34),
+            block(model,"Acoustic stone fin",V(x+index*7,gardenTop+2.24+height/2,faceZ+.34),
                 vec(index==0 and 4.5 or 3.7,height,.96),violetStone,Enum.Material.Slate,false)
         end
     end
@@ -708,6 +920,7 @@ end
 
 local function anthemWalk(parent)
     local model=group(parent,"Anthem walk")
+    local paving=parent.Parent.GardenArena.Color
     local mat=Enum.Material
     local jade=Color3.fromRGB(43,96,99)
     local gilt=Color3.fromRGB(220,159,74)
@@ -715,11 +928,11 @@ local function anthemWalk(parent)
     local wine=Color3.fromRGB(138,49,68)
     local layout=require(game.ReplicatedStorage.Shared.CompactLayout)
     for _,road in layout.CourtWalks do
-        block(model,road.name,V(road.x,.05,road.z),vec(road.width,.1,road.depth),pale,mat.Limestone,false)
+        block(model,road.name,V(road.x,.05,road.z),vec(road.width,.1,road.depth),paving,mat.Limestone,false)
     end
     -- Leave the border open at each junction and move the sign onto the verge.
     for _,id in {"WestGardenGardensSign","WestGardenGardensPost0","WestGardenGardensPost1"} do
-        parent.Parent[id].Position+=vec(0,0,12)
+        parent.Parent[id].Position+=vec(-4,0,12)
     end
     for _,edge in {{-489,-441,-58},{-427,-265,-58},{-475,-343,-46},{-317,-251,-46}} do
         local a,b,z=table.unpack(edge)
@@ -752,7 +965,7 @@ local function anthemWalk(parent)
     end
 
     local bridge=world.WestGardenDescent
-    bridge.Color,bridge.Material=pale,mat.Limestone
+    bridge.Color,bridge.Material=paving,mat.Limestone
     for _,s in {-1,1} do
         world["WestGardenRail"..s].Color=jade
         world["WestGardenRailCap"..s].Color=gilt
@@ -787,7 +1000,7 @@ local function anthemWalk(parent)
     local function piece(name,x,y,z,w,h,d,color,material,solid)
         return block(band,name,origin*V(x,y,z),vec(w,h,d),color,material,solid)
     end
-    block(band,"Forecourt",V(-454,.05,-34),vec(28,.1,22),pale,mat.Limestone,false)
+    block(band,"Forecourt",V(-454,.05,-34),vec(28,.1,22),paving,mat.Limestone,false)
     for _,x in {-467,-441} do
         block(band,"Stage border",V(x,.14,-35),vec(1,.08,20),jade,mat.Concrete,false)
     end
@@ -1043,6 +1256,7 @@ local function renewCoastalPalms(parent)
 end
 
 local function signalPier(parent)
+    local function dock(x,y,z) return V(x-48,y,z-144) end
     local mat=Enum.Material
     local wood=mat.WoodPlanks
     local teak=Color3.fromRGB(156,111,73)
@@ -1064,37 +1278,33 @@ local function signalPier(parent)
             block(model,"Hood",post*V(0,4.52,0),vec(1.55,.24,1.55),red,mat.Metal,false)
         end
     end
-    slip("Beach slip",V(158,.1,594))
-    slip("Outer slip",V(74,.1,626)*CF(0,math.pi,0))
-    slip("Bell slip",V(204,.1,610)*CF(0,-math.pi/2,0))
+    slip("Beach slip",dock(158,.1,594))
+    slip("Outer slip",dock(74,.1,626)*CF(0,math.pi,0))
+    slip("Bell slip",dock(204,.1,610)*CF(0,-math.pi/2,0))
 
     local m=group(parent,"Pier bell")
     -- Frame the existing five-stud piling instead of doubling its collision.
-    block(m,"Join",V(196.25,-1.9,610),vec(2.5,4,24),teak,wood,true)
-    block(m,"Sill",V(203.25,-1.9,610),vec(1.5,4,24),teak,wood,true)
+    block(m,"Join",dock(196.25,-1.9,610),vec(2.5,4,24),teak,wood,true)
+    block(m,"Sill",dock(203.25,-1.9,610),vec(1.5,4,24),teak,wood,true)
     local cap=parent.Parent.Map10Finishing.Coast.CoastPileCap12
-    cap.Position=vec(200,.1-cap.Size.Y/2,610)
+    cap.Position=dock(200,.1-cap.Size.Y/2,610).Position
     for _,side in {-1,1} do
-        block(m,"Shoulder",V(200,-1.9,610+7.25*side),vec(5,4,9.5),teak,wood,true)
-        local foot=V(199,.1,610+side*10)
+        block(m,"Shoulder",dock(200,-1.9,610+7.25*side),vec(5,4,9.5),teak,wood,true)
+        local foot=dock(199,.1,610+side*10)
         block(m,"Timber",foot*V(0,8,0),vec(2,16,2),teal,wood,true)
         block(m,"Boot",foot*V(0,1.3,0),vec(2.5,2.6,2.5),ink,mat.Metal,false)
         for _,y in {2.8,12.6,15.5} do
             block(m,"Collar",foot*V(0,y,0),vec(2.32,.4,2.32),gold,mat.Metal,false)
         end
         block(m,"Knee",foot*V(0,13.6,-side*2.4)*CF(-side*math.pi/4,0,0),vec(1,6,1),teal,mat.Wood,false)
-        local roof=V(199,18.8,610+side*7)*CF(side*.24,0,0)
+        local roof=dock(199,18.8,610+side*7)*CF(side*.24,0,0)
         block(m,"Canopy",roof,vec(8,.7,14.45),teal,mat.Metal,true)
         block(m,"Cornice",roof*V(0,-.54,0),vec(7.9,.38,14.38),chalk,mat.Wood,false)
-        for i=1,3 do
-            local z=610+side*(3+i*1.86)
-            triangle(m,"Bunting",({red,chalk,gold})[i],vec(198,16,z-.87),vec(198,16,z+.87),vec(198,13.8,z),true)
-        end
     end
-    block(m,"Lintel",V(199,16.55,610),vec(2.5,.9,26),ink,mat.Wood,true)
-    block(m,"Ridge",V(199,20.68,610),vec(8.35,.7,.85),gold,mat.Metal,false)
+    block(m,"Lintel",dock(199,16.55,610),vec(2.5,.9,26),ink,mat.Wood,true)
+    block(m,"Ridge",dock(199,20.68,610),vec(8.35,.7,.85),gold,mat.Metal,false)
     local function disc(name,y,r,h,color)
-        local p=block(m,name,V(199,y,610)*CF(0,0,math.pi/2),vec(h,r,r),color,mat.Metal,false)
+        local p=block(m,name,dock(199,y,610)*CF(0,0,math.pi/2),vec(h,r,r),color,mat.Metal,false)
         p.Shape=Enum.PartType.Cylinder
     end
     disc("Crown",15.7,1.2,.8,ink)
@@ -1119,7 +1329,7 @@ end
 
 local function lifeguardStand(parent)
     local model=group(parent,"Pier watch")
-    local origin=V(-111,0,491)
+    local origin=V(-136,0,313)
     local cedar=Color3.fromRGB(162,107,68)
     local chalk=Color3.fromRGB(246,227,189)
     local vermilion=Color3.fromRGB(203,69,45)
@@ -1166,7 +1376,7 @@ local function lifeguardStand(parent)
         local frame=origin*V(0,10,-8)*CF(0,0,i*math.pi/6)*V(0,1.42,0)
         block(model,"Life ring",frame,vec(.76,.65,.52),i%3==0 and chalk or vermilion,Enum.Material.SmoothPlastic,false)
     end
-    for i,p in {vec(-123,0,500),vec(-125,0,496),vec(-109,0,479)} do
+    for i,p in {vec(-148,0,322),vec(-150,0,318),vec(-134,0,301)} do
         swordFan(model,V(p)*CF(0,i,0)*V(0,-.16,0),i==1 and 4.5 or 3.2)
     end
 end
@@ -1174,7 +1384,7 @@ end
 -- A hauled-out island racer marks the east swim return. Keep the strand at x=200 open.
 local function outrigger(parent)
     local boat=group(parent,"Stormbreak outrigger")
-    local origin=V(174,0,484)*CF(0,math.rad(8),0)
+    local origin=V(115,0,323)*CF(0,math.rad(8),0)
     local wood=Enum.Material.Wood
     local cedar=Color3.fromRGB(142,83,51)
     local jade=Color3.fromRGB(23,107,115)
@@ -1233,7 +1443,7 @@ local function outrigger(parent)
     sail(vec(1.61,29,0),vec(1.61,7,0),vec(-16,9,-1),vec(0,0,-2.8),coral)
     sail(vec(2.39,25,0),vec(2.39,7,0),vec(15,6.4,1),vec(0,0,1.6),jade)
     triangle(boat,"Pennant",gold,origin*head,origin*vec(2,29.6,0),origin*vec(-5,31,-1),true)
-    for i,p in {vec(150,0,478),vec(154,0,482),vec(188,0,493),vec(193,0,492)} do
+    for i,p in {vec(102,0,334),vec(106,0,338),vec(140,0,349),vec(145,0,348)} do
         swordFan(boat,V(p)*CF(0,i*.61,0)*V(0,-.16,0),i%2==0 and 3.1 or 4.4)
     end
 end
@@ -1324,6 +1534,7 @@ local function westShore(parent)
 end
 
 return function(parent)
+    rampMasonry(parent)
     nexusPlazaTrees(parent)
     recordWalk(parent)
     tideGallery(parent)
@@ -1332,6 +1543,7 @@ return function(parent)
     nexusCivicTerraces(parent)
     renewPalmCrowns(parent)
     renewCoastalPalms(parent)
+    pitchBackdrop(parent)
     stormbreakApproach(parent)
     westShore(parent)
     outrigger(parent)

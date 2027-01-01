@@ -47,6 +47,7 @@ local transform={__mul=function(a)return a end}
 local CFrame={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},transform)end,Angles=function()return {}end}
 local Enum={PartType={Cylinder=1},Material={Neon=1}}
 local Color3={fromRGB=function(...)return {...}end}
+local UDim2={fromScale=function(x,y)return {x,y} end}
 local serverClock=50
 local workspace={GetServerTimeNow=function()return serverClock end}
 local TrainingRules=require("../src/ReplicatedStorage/Shared/TrainingRules")
@@ -249,6 +250,115 @@ assert(health.Health==100,"Trainer animation changed strike dodge rules")
 stepTraining(79.4)
 assert(poseWrites==5,"Settled trainer pose state was republished")
 print("PASS bounded visual phase cues through commit, cancel and actual resolve")
+-- Replay both advanced drills with the normal server heartbeat and fake clock.
+Enum.NormalId={Top=1};Enum.SurfaceGuiSizingMode={PixelsPerStud=1};Enum.ApplyStrokeMode={Border=1}
+Enum.BorderStrokePosition={Inner=1};Enum.LineJoinMode={Miter=1}
+local function runDrill(tier,when,side,expected,dodging)
+ bot.training=tier;bot.trainingTarget=player;bot.root.Position=Vector3.new(8,35,0)
+ root.Position=pos;session.micReady=false;session.holdTrainerUntil=when+.2
+ session.dodgingUntil=if dodging then when+2 else 0
+ health.Health=100
+ serverClock=when
+ stepTraining(when)
+ local strike=assert(bot.strike,"Trainer skipped valid held input")
+ assert(#strike.lanes==(tier.id=="brawler" and 1 or 3),"Incorrect lane count")
+ assert(playerCharacter:GetAttribute("TrainingStrikeTier")==tier.id,"Trainer did not identify the drill")
+ local first=strike.fills[1].BackgroundTransparency
+ local x=strike.lanes[1].x
+ bot.root.Position=Vector3.new(18,35,12)
+ root.Position=Vector3.new(8+side,35,12)
+ stepTraining(when+1)
+ assert(health.Health==100 and strike.fills[1].BackgroundTransparency<first,"Early damage or frozen timing")
+ assert(strike.lanes[1].x==x,"Lane tracked after commitment")
+ stepTraining(when+1.12)
+ assert(health.Health==expected,"Unexpected damage: "..tier.id.." at "..side)
+ assert(strike.warning.destroyed and playerCharacter:GetAttribute("TrainingStrikeTier")==nil,"Stale lane metadata")
+ stepTraining(when+2)
+ assert(health.Health==expected and not bot.strike,"Late movement or recovery caused repeated damage")
+end
+runDrill(TrainingRules.Tiers[2],90,0,82)
+runDrill(TrainingRules.Tiers[2],94,3,100)
+runDrill(TrainingRules.Tiers[2],98,0,100,true)
+runDrill(TrainingRules.Tiers[3],102,0,68)
+runDrill(TrainingRules.Tiers[3],106,-4,100)
+runDrill(TrainingRules.Tiers[3],110,4,100)
+runDrill(TrainingRules.Tiers[3],114,9,68)
+runDrill(TrainingRules.Tiers[3],118,9,100,true)
+for index=2,3 do
+ for d=0,32 do for step=1,96 do
+  local a=step*math.pi/48
+  local center=Vector3.new(8+d*math.cos(a),32,12+d*math.sin(a))
+  local lanes=TrainingRules.Lanes(TrainingRules.Tiers[index].id,center,bot.root.Position,pos)
+  assert(TrainingRules.InLanes(lanes,center,center),"Committed point missed")
+  assert(not TrainingRules.InLanes(lanes,center,Vector3.new(center.X,39,center.Z)),"Lane hit above height")
+  for _,lane in ipairs(lanes) do
+   for _,u in {-1,1} do for _,v in {-1,1} do
+    local x=lane.x+u*lane.c*lane.width*.5+v*lane.s*lane.length*.5
+    local z=lane.z-u*lane.s*lane.width*.5+v*lane.c*lane.length*.5
+    assert(math.max(math.abs(x-8),math.abs(z-12))<=32.000001,"Lane overhangs the court")
+   end end
+  end
+ end end
+end
+print("PASS 8 trainer releases and 6,336 committed lane layouts")
+'''
+
+practice_checks = r'''
+-- A positive private hit by any legal attack starts the trainer's own
+-- bounded counter without setting a target on the shared trainer.
+Config.BotRespawnSeconds=10
+session.testBaseline={};session.holdTrainerUntil=nil;session.micReady=false;session.dodgingUntil=0
+bot.model.Name="LocalTrainer";bot.root.Parent=true;bot.root.Position=Vector3.new(8,35,0)
+bot.trainingTarget=nil;bot.maxHealth=80;bot.health=80;bot.credit={}
+player.Character=playerCharacter
+root.Position=pos
+local sharedStrike,sharedPose,sharedHealth=bot.nextStrike,poseWrites,otherHealth.Health
+local function start(tier,t)
+ health.Health=100
+ bot.training=tier;session.practiceBots=nil
+ local count=#partsCreated
+ assert(practiceHit(player,session,bot,1,t)==1)
+ serverClock=t
+ stepTraining(t)
+ local active=assert(session.practiceTrainer,"Practice hit did not engage trainer")
+ assert(active.strike and active.strike.target==player and not active.strike.warning)
+ assert(playerCharacter:GetAttribute("PracticeWindupEnds")==t+TrainingRules.Windup)
+ assert(playerCharacter:GetAttribute("PracticeTrainer")==bot.model.Name)
+ assert(playerCharacter:GetAttribute("TrainingStrikeTier")==tier.id)
+ assert(not bot.strike and not bot.trainingTarget and bot.health==80 and not next(bot.credit))
+ assert(#partsCreated==count and bot.nextStrike==sharedStrike and poseWrites==sharedPose)
+end
+for i,tier in ipairs(TrainingRules.Tiers) do
+ local t=130+i*10
+ start(tier,t)
+ stepTraining(t+.8);assert(health.Health==100)
+ serverClock=t+1.2
+ stepTraining(t+1.2)
+ assert(health.Health==100-tier.damage and otherHealth.Health==sharedHealth)
+ assert(playerCharacter:GetAttribute("PracticeReleaseAt")==serverClock and not playerCharacter:GetAttribute("PracticeWindupEnds"))
+ assert(not session.practiceTrainer.strike and not playerCharacter:GetAttribute("TrainingStrikeAt"))
+ stepTraining(t+3.9);assert(not session.practiceTrainer.strike)
+ stepTraining(t+4);assert(session.practiceTrainer.strike)
+ session.grouped=true;stepTraining(t+4.2);session.grouped=nil
+ assert(not session.practiceTrainer and not playerCharacter:GetAttribute("TrainingStrikeAt"))
+ assert(bot.nextStrike==sharedStrike and poseWrites==sharedPose)
+end
+start(TrainingRules.Tiers[1],180)
+assert(practiceHit(player,session,bot,1000,180.4)==79)
+stepTraining(181.2)
+assert(not session.practiceTrainer and health.Health==100,"Defeated practice trainer released a strike")
+start(TrainingRules.Tiers[2],190)
+session.practiceBots=nil
+stepTraining(191.2)
+assert(not session.practiceTrainer and health.Health==100,"Stale practice strike survived respawn")
+start(TrainingRules.Tiers[3],200)
+clearSight=false
+stepTraining(201.2)
+assert(health.Health==100,"Practice ignored cover")
+clearSight=true
+stepTraining(226)
+assert(not session.practiceTrainer and health.Health==100,"Practice counter ignored the timeout")
+print("PASS private hit -> windup -> attack across three trainers, sandbox isolation, KO, cover, respawn and timeout")
 '''
 
 
@@ -265,7 +375,10 @@ def run(source, expected=None, historical_rules=None):
             1,
         )
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', suffix='.luau', dir=ROOT / 'tests', delete=False) as file:
-        file.write(fixture + helper + source[start:end] + checks + (trainer_pose_checks if historical_rules is None else ''))
+        practice = ''
+        if historical_rules is None:
+            practice = 'local function toolAuthorized(p)return p==player end\n' + source[source.index('local function privatePve('):source.index('-- Dedicated sandbox targets.')]
+        file.write(fixture + practice + helper + source[start:end] + checks + (trainer_pose_checks + practice_checks if historical_rules is None else ''))
         path = Path(file.name)
     try:
         result = subprocess.run(['luau', str(path)], text=True, capture_output=True)
@@ -286,6 +399,7 @@ args = parser.parse_args()
 source = (ROOT / SOURCE_PATH).read_text(encoding='utf-8')
 run(source)
 if args.negative_controls:
+    run(source.replace('s.practiceTrainer=record', 's.practiceTrainer=nil'), 'Practice hit did not engage trainer')
     dodge_cue='      effect:FireClient(p,"TrainingDodged",h)\n'
     assert source.count(dodge_cue)==1
     run(source.replace(dodge_cue,''),'An in-range roll did not confirm a trainer dodge')
@@ -312,14 +426,16 @@ if args.negative_controls:
     cue_guard = 'strike.character:GetAttribute("TrainingStrikeAt")==strike.cueUntil'
     assert source.count(cue_guard)==1
     run(source.replace(cue_guard,'true'),'Older strike cleared a newer cue')
-    run(source.replace('center.Y+.07','center.Y+1.4',1),'Strike warning floats above painted pad')
+    run(source.replace('center.Y+.07','center.Y+1.4'),'Strike warning floats above painted pad')
+    run(source.replace('if strike.lanes then TrainingRules.InLanes(strike.lanes,strike.position,r.Position)','if strike.lanes then true',1),
+        'Unexpected damage: brawler at 3')
     run(source.replace('TrainingRules.Hits(strike.position,r.Position,','TrainingRules.Hits(strike.position,Vector3.new(r.Position.X,strike.position.Y+3,r.Position.Z),',1),'Ground strike hit above its vertical band')
     run(source.replace('or (strike and strike.character~=c)','or (strike and (strike.character~=c or not s.micReady))',1),'Microphone readiness interrupted an already marked strike')
     run(source.replace('     and audible(bot.model,bot.root.Position,r.Position,c) then','     then',1),'Cover at impact did not block the strike')
     run(source.replace('or (strike and strike.character~=c)','',1),'Old strike damaged the replacement character')
     run(source.replace('   bot.model:SetAttribute("TrainingWindupEnds",cueUntil)\n',''),
         'Committed strike did not publish the model deadline once')
-    run(source.replace(' if strike then bot.model:SetAttribute("TrainingWindupEnds",nil) end\n',''),
+    run(source.replace('else bot.model:SetAttribute("TrainingWindupEnds",nil) end','end'),
         'Cancelled strike retained a trainer windup or release')
     run(source.replace('    bot.model:SetAttribute("TrainingReleaseAt",workspace:GetServerTimeNow())\n',''),
         'Resolved strike did not release once at actual server time')

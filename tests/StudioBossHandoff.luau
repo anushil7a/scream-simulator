@@ -27,7 +27,7 @@ event.OnClientEvent:Connect(function(round, serial)
         local folder = world and world:FindFirstChild("BossEncounters")
         local boss = folder and folder:FindFirstChild("golem")
         local warning = boss and boss:FindFirstChild("DodgeWarning")
-        if warning and warning:GetAttribute("BossAttackSerial") == serial and zone.Visible and zone.Parent.Enabled then
+        if warning and boss:GetAttribute("BossSwapReady") and warning:GetAttribute("BossAttackSerial") == serial and zone.Visible and zone.Parent.Enabled then
             frames += 1
             local hint = player:GetAttribute("BossCombatHintSource") == "golem"
             if hint then personal += 1 end
@@ -42,13 +42,24 @@ event.OnClientEvent:Connect(function(round, serial)
     event:FireServer(round, {frames, shown, first, last, personal, zone.Text, matched})
 end)
 event:FireServer(0)
+local deadline = os.clock() + 30
+repeat
+    local world = workspace:FindFirstChild("ScreamSimulatorWorld")
+    local folder = world and world:FindFirstChild("BossEncounters")
+    local boss = folder and folder:FindFirstChild("golem")
+    if player:GetAttribute("PartySize")==2 and boss and boss:GetAttribute("BossSwapReady") then
+        event:FireServer(-1)
+        break
+    end
+    task.wait(.05)
+until os.clock()>=deadline
 ]==]
 local originalSource = bootstrap.Source
 local addition = [==[
 
 do
     local test = game:GetService("StudioTestService")
-    assert(localFixture and game.GameId == 0 and test:GetTestArgs() == "BossSwapQA")
+    assert(localFixture and game.PlaceId == 0 and game.GameId == 0 and test:GetTestArgs() == "BossSwapQA")
     local rows, done = {}, false
     local function finish(err)
         if done then return end
@@ -59,9 +70,10 @@ do
     local function exercise()
         local event = Instance.new("RemoteEvent")
         event.Name = "BossSwapProbe"
-        local ready, replies, round = {}, {}, 0
+        local ready, mounted, replies, round = {}, {}, {}, 0
         event.OnServerEvent:Connect(function(p, id, sample)
             if id == 0 then ready[p] = true
+            elseif id == -1 then mounted[p] = true
             elseif id == round then replies[p] = sample end
         end)
         event.Parent = ReplicatedStorage
@@ -70,10 +82,24 @@ do
             task.wait(.1)
             a, b = table.unpack(Players:GetPlayers())
         until a and b and ready[a] and ready[b] and sessions[a] and sessions[b] and parts(a) and parts(b)
+        assert(#Players:GetPlayers()==2 and not sessions[a].canSave and not sessions[b].canSave)
+        -- Invoke the normal party handler with its server-issued invite ID. Respect
+        -- the same action throttle as the party panel's initial Sync request.
+        assert(bosses:List(a)~=bosses:List(b),"Expected separate solo rooms")
+        repeat task.wait() until os.clock()>=math.max(bosses.nextAction[a] or 0,bosses.nextAction[b] or 0)
+        bosses:Handle(a,"invite",b.UserId)
+        local invite=assert(bosses.roster:View(b,workspace:GetServerTimeNow()).incoming[1],"Invite rejected")
+        assert(invite.userId==a.UserId,"Unexpected party invitation")
+        bosses:Handle(b,"accept",invite.id)
+        local joint=bosses:List(a)
+        assert(joint==bosses:List(b) and sessions[a].grouped and sessions[b].grouped,"Party acceptance failed")
         local boss
-        for _, candidate in bosses.bosses do
+        for _, candidate in joint do
             if candidate.spec.id == "golem" then boss = candidate end
         end
+        assert(boss and boss.views[a] and boss.views[b] and boss.views[a]~=boss.views[b],"Missing private Golem views")
+        for _,p in {a,b} do boss.views[p]:SetAttribute("BossSwapReady",true) end
+        repeat task.wait(.05) until mounted[a] and mounted[b]
         local patterns = require(ReplicatedStorage.Shared.BossPatterns)
         local function place(p, offset)
             local c, root, h = parts(p)
@@ -121,7 +147,7 @@ do
             table.insert(rows, {x, y, hp-active.Health, safe-late.Health})
             assert(x and y and x[1]>=3 and y[1]>=3, "Missing replicated warning or HUD")
             assert(x[7]>=3 and x[3]>x[4] and x[4]>0, "Target lost personal warning")
-            assert(y[2]==0 and y[5]==0 and y[6]=="BOSS RING • PvP OFF", "Bystander inherited warning")
+            assert(y[2]==0 and y[5]==0 and y[6]=="PARTY • PvE ONLY", "Bystander inherited warning")
             assert(hp-active.Health==boss.spec.damage and late.Health==safe, "Wrong damage recipient")
             if i == 1 then ra.CFrame = original + Vector3.new(0, 0, 28) end
         end

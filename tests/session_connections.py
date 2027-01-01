@@ -11,7 +11,8 @@ def build(baseline=False,mutation=None):
  b=read(baseline)
  if mutation:b=mutation(b)
  start='local function arrivedFromAnotherPlace(p)' if 'local function arrivedFromAnotherPlace(p)' in b else 'local function joined(p)'
- joined=b[b.index(start):b.index('local function joinTracked(p)')]
+ join_end='local function joinTracked(p)' if baseline else 'Players.PlayerAdded:Connect(joinTracked)'
+ joined=b[b.index(start):b.index(join_end)]
  leaving=b[b.index('local function leaving(p)'):b.index('Players.PlayerRemoving:Connect(',b.index('local function leaving(p)'))]
  shutdown=b[b.index('local function shutdown()'):b.index('game:BindToClose(shutdown)')]
  helper=''
@@ -21,6 +22,8 @@ SETUP=r"""
 local now=0;local os={clock=function()return now end};local closing=false;local joinsInFlight=0;local departuresInFlight=0
 local game={GameId=0};local sessions={};local localFixture=false;local sustainedEnabled=false;local stateCalls=0;local cancels=0;local protects=0
 local saveHook;local saves=0;local workers={};local disconnects=0
+local World={}
+local PlayerRecords=require('../src/ServerScriptService/PlayerRecords')
 local task={spawn=function(f,...)
  local co=coroutine.create(f);local ok,err=coroutine.resume(co,...);assert(ok,err)
  if coroutine.status(co)~='dead' then table.insert(workers,co)end
@@ -73,7 +76,13 @@ check(sessions[second]==nil and edges(second)==2,'Historical shutdown no longer 
 print('BASELINE: retained mock Player keeps two session-closing signal callbacks after actual leave and shutdown; no native leak claim')
 """
 CHECKS=r"""
-local p=player(1);joined(p);local first=sessions[p]
+local p=player(1);joinTracked(p);local first=sessions[p]
+joinTracked(p)
+check(sessions[p]==first and first.canSave and edges(p)==2,'Repeat join replaced a live profile or duplicated signals')
+local gone=player(99);gone.Parent=nil
+local beforeSave=saves
+joinTracked(gone)
+check(not sessions[gone] and saves==beforeSave,'Stale join acquired a new lease')
 check(edges(p)==2 and first.characterAddedConnection and first.characterRemovingConnection,'Join did not own exactly two connections')
 local oldAdded=next(p.CharacterAdded.callbacks);local oldAddedFn=p.CharacterAdded.callbacks[oldAdded]
 local oldRemoved=next(p.CharacterRemoving.callbacks);local oldRemovedFn=p.CharacterRemoving.callbacks[oldRemoved]
@@ -138,6 +147,8 @@ if __name__=='__main__':
  if r.returncode:sys.exit(r.returncode)
  if '--negative-controls' in sys.argv:
   for name,mutation,expected in [
+   ('installed session guard',lambda b:b.replace(' or sessions[p] or joiningPlayers[p]', ' or joiningPlayers[p]',1),'Repeat join replaced'),
+   ('stale join guard',lambda b:b.replace(' or not p.Parent or sessions[p] or joiningPlayers[p]', ' or sessions[p] or joiningPlayers[p]',1),'Stale join acquired'),
    ('leave cleanup',lambda b:b[:b.index('local function leaving(p)')]+b[b.index('local function leaving(p)'):].replace('disconnectSessionSignals(s)','',1),'Leave save yielded with retained'),
    ('CharacterAdded disconnect',lambda b:b.replace('added:Disconnect()','do end',1),'Leave save yielded with retained'),
    ('CharacterRemoving disconnect',lambda b:b.replace('removing:Disconnect()','do end',1),'Leave save yielded with retained'),

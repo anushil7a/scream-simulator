@@ -9,6 +9,18 @@ local Catalog={Places={
 if Config.CompactCity and Config.CityLayout.AmphitheatreEntrance then
  table.insert(Catalog.Places,{id="amphitheatre",label="Amphitheatre entrance",position=Config.CityLayout.AmphitheatreEntrance})
 end
+if Config.CompactCity and not Config.ResonanceLayout then
+ local soccer=Config.CityLayout.Soccer
+ if soccer and soccer.center then table.insert(Catalog.Places,{id="pitch",label="Nick’s pitch",position=soccer.center}) end
+ local volley=Config.CityLayout.Volley
+ if volley then table.insert(Catalog.Places,{id="volley",label="Mic Volley",position=volley.board}) end
+ for _,marker in ipairs(Config.CityLayout.QuestMarkers or {}) do
+  if marker.action=="RaceStart" then
+   table.insert(Catalog.Places,{id="dash",label="Boardwalk Dash",position=marker.position})
+   break
+  end
+ end
+end
 local function eligible(q,data)
  local progress=(data.quests or {})[q.id]
  return not q.retired and (q.menuAvailable==true or (data.availableQuests or {})[q.id]==true or data.activeQuest==q.id)

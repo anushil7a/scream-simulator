@@ -61,6 +61,11 @@ end end
 mic.ready=false;data.voiceEligible=true;check(beamBlocked(),'Unready mic allowed beam')
 mic.ready=true;data.voiceEligible=false;check(beamBlocked(),'Ineligible mic allowed beam')
 mic.ready=true;data.voiceEligible=true
+academy.partyOpen=true
+local shown,stock,map=frame()
+check(not shown and not stock and not map and blocked() and beamBlocked(),'Party leaked touch controls, map or combat')
+academy.partyOpen=false;shown,stock,map=frame()
+check(shown and stock and map and not blocked(),'Closing party did not restore controls')
 for _,panel in ipairs({modal,conversationPanel})do
  panel.Visible=true;local g,t,m=frame();check(not g and not t and not m and blocked() and beamBlocked(),'Open panel leaked gameplay');panel.Visible=false
 end

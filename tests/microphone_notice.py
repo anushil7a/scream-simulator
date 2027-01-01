@@ -45,7 +45,11 @@ local cancellations,sprints=0,0;local function cancelCapture()cancellations+=1 e
 local action={FireServer=function()error('Rendering safety notice must not send a server action')end}
 local data={settings={volume=.5,reducedShake=false}}
 local attackAudio={level='NORMAL',SetLevel=function(self,v)self.level=v end}
+local p={GetAttribute=function(_,key)return key=="WorldMusicReady" and true or nil end}
 local gameplayAudio={enabled=true,SetEnabled=function(self,v)self.enabled=v end};local gameplayAudioSettings={Ready=function()return true end}
+local platformReducedMotion=false
+local function cueContext()end
+local buttonFeedback={menu={enabled=true,SetEnabled=function(self,v)self.enabled=v end,Clear=function()end}}
 
 -- Passive tab decoration is exercised by menu_icons.py; retain real tab callbacks here.
 local academy={damageReadout={available=false},tabIcons={},tabIcon=function()return {},{} end}
@@ -53,7 +57,7 @@ local GuiService={MenuIsOpen=false};local title,subtitle={},{};local tabs={};loc
 local selected='Settings';local renderedMenuKey,renderedTab;local renderRevision=0;local narrow;local render
 local function toggleTab(name)selected=name;render()end -- Modal navigation is covered by shop_modal_lifecycle.py.
 local function menuKey()return selected..':'..gui.AbsoluteSize.X..':'..tostring(sustainedControl)..':'..tostring(UIS.TouchEnabled)end
-local pending={};local task={spawn=function(fn)table.insert(pending,fn)end};local Run={Heartbeat={Wait=function()end}}
+local pending={};local task={spawn=function(fn)table.insert(pending,fn)end,delay=function()end};local Run={Heartbeat={Wait=function()end}}
 local function flush()for _,fn in ipairs(pending)do fn()end;pending={}end
 local function setupNotice()
  labels={}
@@ -71,7 +75,7 @@ after_settings='\n end\n'
 checks=r'''
 for _,automatic in ipairs({false,true})do
  sustainedControl=automatic and {SetArmed=function(self,v)self.armed=v end} or nil
- for _,width in ipairs({320,390,844,1280})do
+ for _,width in ipairs({317,320,390,529,844,1280})do
   for _,touch in ipairs({false,true})do
    gui.AbsoluteSize.X=width;UIS.TouchEnabled=touch;UIS.PreferredInput=touch and Enum.PreferredInput.Touch or Enum.PreferredInput.KeyboardAndMouse;selected='Settings';renderedMenuKey=nil;cards={};content.children={};labels={};buttons={};modal.Visible=true
    render();flush()
@@ -79,7 +83,14 @@ for _,automatic in ipairs({false,true})do
    for i,c in ipairs(cards)do if c.labels[1] and string.find(c.labels[1].Text,'VOICE SAFETY',1,true) then check(not safety,'Duplicate safety card');safety=c;found=i end end
    check(safety~=nil,'VoiceSafety card missing');check(found>1 and cards[found-1].labels[1].Text:find(automatic and 'Beams start OFF' or 'Hold',1,true),'Voice safety not directly after attack help')
    check(cards[1].Name=='AudioSettings' and cards[2].Name=='DisplaySettings','Controls hidden behind help')
-   check(buttons.AttackAudio.parent==cards[1] and buttons.GameplayAudio.parent==cards[1] and buttons.Volume.parent==cards[1],'Audio controls split up')
+   check(buttons.AttackAudio.parent==cards[1] and buttons.GameplayAudio.parent==cards[1] and buttons.Volume.parent==cards[1] and buttons.MenuClicks.parent==cards[1],'Audio controls split up')
+   local cues,clicks=buttons.GameplayAudio,buttons.MenuClicks
+   cues.call()
+   check(cues.Text=="OFF" and clicks.Text=="MUTED" and buttonFeedback.menu.enabled,"Menu clicks looked active during game mute")
+   clicks.call();cues.call()
+   check(clicks.Text=="OFF" and not buttonFeedback.menu.enabled,"Game unmute reset click preference")
+   clicks.call();cues.call();cues.call()
+   check(clicks.Text=="ON" and buttonFeedback.menu.enabled,"Menu clicks did not recover with game sounds")
    for name,b in pairs(buttons) do check(b.size.Y.Offset>=44,'Undersized setting '..name) end
    local fx=buttons.ReducedFX
    check(fx.parent==cards[2] and fx.Text=='OFF','Display state incorrect')
@@ -88,10 +99,16 @@ for _,automatic in ipairs({false,true})do
    local text=safety.labels[1].Text
    for _,phrase in ipairs({'VOICE SAFETY','Avoid profanity.','rating and settings','harassment, threats or hate speech','may restrict voice or your account','Roblox may record voice for moderation','volume, not words','Stopping attacks does not mute voice','Report Abuse'})do check(string.find(text,phrase,1,true)~=nil,'Safety notice missing required distinction: '..phrase)end
    check(not string.find(text,'automatically banned',1,true) and not string.find(text,'we record',1,true),'Safety notice invents enforcement or recording')
+   for _,route in ipairs({'mic icon','Roblox menu','speaker icon','People','Block','flag','Report Abuse'})do
+    check(text:find(route,1,true),'Missing native voice safety route: '..route)
+   end
    check(safety.height>=measured[text]+24,'Safety card fails measured height growth')
    check(safety.labels[1].Size.Y.Scale==1 and safety.labels[1].Size.Y.Offset==-20,'Safety label no longer fills dynamic card')
    local navigation=touch and 'Tap MENU to open the tabs or X to close them.' or 'B: toggle menu'
    local navigationShown=false
+   local headsetShown=false
+   for _,item in ipairs(labels) do if item.Text:find("HEADSET SETUP",1,true) and item.Text:find("Join Voice",1,true) then headsetShown=true end end
+   check(headsetShown,'Missing headset help for keyboard or touch')
    for _,item in ipairs(labels) do if string.find(item.Text,navigation,1,true) then navigationShown=true;break end end
    check(navigationShown,'Settings control help disagrees with the menu launcher')
    for _,id in ipairs({'RetryVoiceAccess','Volume','AttackAudio','GameplayAudio','ReducedFX'})do check(buttons[id]~=nil,'Existing settings control removed')end
@@ -123,8 +140,94 @@ for _,width in ipairs({390,1280,1920})do
   check(text:find(phrase,1,true)~=nil,'Headset guidance missing: '..phrase)
  end
  check(headset.height>=measured[text]+24,'Headset instructions exceed the card')
+ local back=false
+ for _,item in ipairs(labels) do if item.Text:find("B/Circle: back",1,true) then back=true end end
+ check(back,'Controller help must distinguish back from close')
 end
+for _,input in ipairs({Enum.PreferredInput.KeyboardAndMouse,Enum.PreferredInput.Touch,Enum.PreferredInput.Gamepad}) do
+ local opened=0
+ academy.partyWorld=true;academy.partyInvites=2;academy.openParty=function()opened+=1 end
+ UIS.PreferredInput=input;gui.AbsoluteSize.X=320
+ selected='Settings';renderedMenuKey=nil;cards={};content.children={};buttons={};modal.Visible=true
+ render();flush()
+ check(cards[1].Name=='BossParty' and cards[1].labels[2].Text=='2 invites waiting','Boss party not first in Settings')
+ check(buttons.OpenParty.Text==(input==Enum.PreferredInput.KeyboardAndMouse and 'OPEN [P]' or 'OPEN'),'Party shortcut mismatched input')
+ check(buttons.OpenParty.size.Y.Offset>=44,'Party button below touch minimum')
+ buttons.OpenParty.call();check(opened==1,'Party launcher did not invoke local handler')
+ academy.partyWorld=false;renderedMenuKey=nil;cards={};content.children={};buttons={}
+ render();flush();check(not buttons.OpenParty,'Hall exposed the party launcher')
+end
+-- The menu retains a larger requested scale across rotation. The hint
+-- must tell the user when the viewport cannot fit that requested size.
+academy.access={page="HUD",Pages=function()end,PadKeys=function()end,text="Largest"}
+academy.uiScale=1.2;academy.fold={}
+for _,input in ipairs({Enum.PreferredInput.KeyboardAndMouse,Enum.PreferredInput.Touch,Enum.PreferredInput.Gamepad}) do
+ UIS.PreferredInput=input
+ for _,ratio in {1,1.2} do
+  academy.appliedMenuScale=ratio;platformReducedMotion=ratio==1
+  renderedMenuKey=nil;cards={};content.children={};buttons={};labels={}
+  render();flush()
+  local compact,limited,motion
+  for _,item in ipairs(labels) do
+   if item.Text:find("This visit") and item.Text:find("health") then compact=item.Text end
+   if item.Text:find("Screen fits 100%",1,true) then limited=true end
+   if item.Text:find("Roblox already reduces motion",1,true) then motion=true end
+  end
+  check(buttons.PanelScale.Text=="120%" and (limited==true)==(ratio==1),"Requested menu size hid actual limit")
+  check((motion==true)==(ratio==1),"Platform motion hint stale")
+  check(compact and compact:find(input=="gamepad" and "Condense health" or input=="touch" and "Tap health" or "press H",1,true),"Wrong HUD shortcut")
+ end
+end
+-- Input opens with the warning visible, with setup and safety details one tap away.
+academy.access.page="Controls"
+renderedMenuKey=nil;cards={};content.children={};buttons={};labels={}
+render();flush()
+local function checkHelp(expanded)
+ local setup,safety,warning=false,false,false
+ for _,item in ipairs(labels) do
+  if item.Text:find("HEADSET SETUP",1,true) then setup=true end
+  if item.Text:find("Report Abuse",1,true) then safety=true end
+  if item.Text:find("Stopping attacks does not mute voice",1,true) and item.Text:find("may record voice",1,true) then warning=true end
+ end
+ check(buttons.InputHelp and buttons.InputHelp.size.Y.Offset>=44,"Missing touch-sized help toggle")
+ check(warning and setup==expanded and safety==expanded,"Wrong Input safety disclosure")
+end
+checkHelp(false)
+for _,expanded in ipairs({true,false}) do
+ local toggle=buttons.InputHelp.call
+ cards={};content.children={};buttons={};labels={}
+ toggle();flush();checkHelp(expanded)
+end
+academy.holdAvailable=function()return true end
+academy.access.Mode=function()end
+for _,held in {false,true} do
+ for _,mastery in {false,true} do
+  sustainedControl.holdSelected=held;sustainedControl.voiceMastery=mastery
+  renderedMenuKey=nil;cards={};content.children={};buttons={};labels={}
+  render();flush()
+  local msgs={}
+  for _,item in ipairs(labels) do table.insert(msgs,item.Text) end
+  local copy=table.concat(msgs," ")
+  check((copy:find("Hold RB/R1",1,true)~=nil)==held and (copy:find("RB/R1 to toggle",1,true)~=nil)~=held,"Mixed Hold and Mic bindings")
+  check(copy:find("4s max, 5s cooldown",1,true),"Missing attack limits")
+  check((copy:find("level 50",1,true)~=nil)==(held and not mastery),"Wrong Hold unlock hint")
+ end
+end
+academy.holdAvailable=nil;sustainedControl.holdSelected=false;sustainedControl.voiceMastery=false
+academy.access.page='HUD'
+renderedMenuKey=nil;cards={};content.children={};buttons={};labels={}
+render();flush()
+academy.access=nil;academy.fold=nil;platformReducedMotion=false
 -- With the menu visible, the preserved tab callback selects Settings. Hidden callbacks are tested in shop_modal_lifecycle.py.
+local shakeWrites,settle={},0
+action.FireServer=function(_,verb,packet)
+ check(verb=="SetSettings" and type(packet.reducedShake)=="boolean" and packet.volume==nil,"Unexpected effect command")
+ table.insert(shakeWrites,packet.reducedShake)
+end
+task.delay=function() settle+=1 end
+buttons.ReducedFX.call();buttons.ReducedFX.call()
+check(shakeWrites[1]==true and shakeWrites[2]==false and buttons.ReducedFX.Text=="OFF","Rapid effects toggle dropped input")
+check(settle==1 and data.settings.reducedShake==false,"Effects queue mutated the server snapshot or grew")
 buttons={}
 __TABS__
 modal.Visible=true;selected='Map';buttons.Settings.call();flush();check(selected=='Settings','Settings tab cannot open notice')
@@ -144,6 +247,7 @@ if args.baseline:run(code,'VoiceSafety card missing')
 else:
  run(code)
  if args.negative_controls:
+  run(assemble(settings_text=settings.replace('and "ON" or "MUTED"','and "ON" or "ON"')), 'Menu clicks looked active during game mute')
   cases=[(assemble(settings_text=settings.replace('c.Selectable=true','c.Selectable=false')),'Headset card unreachable by controller'),
          (assemble(settings_text=settings.replace('UDim2.fromOffset(chip,44)','UDim2.fromOffset(chip,38)')),'Undersized setting'),
          (assemble(settings_text=settings.replace('if GuiService.MenuIsOpen then return end','')),'Rendering safety notice must not send a server action'),

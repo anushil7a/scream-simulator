@@ -54,26 +54,6 @@ def tint_distant_sea(path):
     path.write_text("".join(lines), encoding="utf-8")
 
 
-def blend_astral_approach(path):
-    source = path.read_text(encoding="utf-8")
-    approach = (
-        '{id="ShrineApproach",position=Vector3.new(400.0,63.08,-420.0),size=Vector3.new(28,2,100.0),'
-        'color=Color3.fromRGB(239,219,172),collidable=true,rotation=Vector3.new(-0.0,-90.0,0),'
-        'material="SmoothPlastic"},'
-    )
-    floor = (
-        '{id="FloatingShrine",position=Vector3.new(350,57.0,-420),size=Vector3.new(14,136,136),'
-        'color=Color3.fromRGB(101,71,132),collidable=true,rotation=Vector3.new(0,0,90),'
-        'material="SmoothPlastic",shape="Cylinder"},'
-    )
-    if source.count(approach) != 1 or source.count(floor) != 1:
-        raise ValueError("Astral shrine approach or floor changed")
-
-    # The raised approach is still the route from the ascent to the arena.
-    # Match its landing to the shrine floor so attack markings read across the join.
-    path.write_text(source.replace(approach, approach.replace("239,219,172", "101,71,132"), 1), encoding="utf-8")
-
-
 def turn_astral_decor(path):
     names = (
         {f"EastPortal{part}{side}" for side in (-1, 1)
@@ -126,7 +106,8 @@ def omit_rows(path, prefix, names):
 def apply(shared, server):
     tint_distant_sea(shared / "CompactLayout.luau")
     lower_stormbreak_facets(shared / "CompactLayout.luau")
-    blend_astral_approach(shared / "CompactLayout.luau")
+    # Parkour replaces the viaduct, including both legacy collision decks.
+    omit_rows(shared / "CompactLayout.luau", '{id="', ["ShrineAscent","ShrineApproach"])
     turn_astral_decor(server / "Map10FinishGeometry.luau")
     # Keep the planter with the palms, out of the boat sightline from the road.
     finish = server / "Map10FinishGeometry.luau"

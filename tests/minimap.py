@@ -140,7 +140,7 @@ print('PASS '..checks..' actual minimap module/client assertions; synthetic layo
 '''
  tracker_size=re.search(r'local tracked=label\(gui,"",(UDim2.fromOffset\(\d+,\d+\))',client)[1]
  hud_size=re.search(r'local hud=frame\(gui,"CompactHUD",(UDim2.fromOffset\(\d+,\d+\))',client)[1]
- tracker_layout=client[client.index('function academy.trackerLayout('):client.index('function academy.starterCoinAction(')]
+ tracker_layout=client[client.index('function academy.portraitRail('):client.index('function academy.starterCoinAction(')]
  tracker_rect=client[client.index(' local trackerY='):client.index(' local meterWidth,meterHeight=')]
  client_setup+='\n'+tracker_layout+'\n'
  positions=next(line for line in client.splitlines() if line.startswith(' hud.Position='))+'\n'+next(line for line in client.splitlines() if line.lstrip().startswith('talkButton.Position=UDim2.new(.5'))+'\n'+next(line for line in client.splitlines() if line.startswith(' talkButton.Size='))

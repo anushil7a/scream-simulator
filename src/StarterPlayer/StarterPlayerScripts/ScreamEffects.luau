@@ -5,6 +5,7 @@ local limits={core=64,detail=144}
 local active={core=0,detail=0}
 local pools={core={},detail={}}
 local live={}
+local following={}
 local function facing(a,b)
  local direction=(b-a).Unit
  return CFrame.lookAt(a,b,math.abs(direction.Y)>.98 and Vector3.zAxis or Vector3.yAxis)
@@ -21,22 +22,47 @@ local function particle(kind,cf,size,color,shape,lifetime,goal)
  live[p]=tween;tween:Play()
  task.delay(lifetime+.05,function()
   if live[p]~=tween then return end
+  following[p]=nil
   live[p]=nil;p.Parent=nil;active[kind]-=1;table.insert(pools[kind],p)
  end)
+ return p
 end
 local function line(kind,a,b,thickness,color,lifetime)
  local distance=(b-a).Magnitude;if distance<.01 then return end
  particle(kind,facing((a+b)/2,b),Vector3.new(thickness,thickness,distance),color,nil,lifetime,{Size=Vector3.new(thickness*.45,thickness*.45,distance)})
 end
-function Effects.Render(family,origin,direction,length,width,color,reduced,variant)
+-- Legacy release casts have a brief fading core, but no subsequent packets.
+-- Follow both pooled core parts until expiry. Released sparks remain at impact.
+function Effects.Step()
+ for part,cast in pairs(following) do
+  local mouth,dir,reach=cast.pose(cast.player,cast.character,cast.origin,cast.direction,cast.length)
+  if mouth then
+   local middle=mouth+dir*(reach*.5)
+   part.CFrame=facing(middle,middle+dir)
+   part.Size=Vector3.new(part.Size.X,part.Size.Y,reach)
+  else
+   following[part]=nil;part.Parent=nil
+  end
+ end
+end
+function Effects.Render(family,origin,direction,length,width,color,reduced,variant,player,character)
  if length<=.01 or direction.Magnitude<.01 then return end
  direction=direction.Unit;length=math.clamp(length,.01,110);width=math.clamp(width,1,7)
+ local cast
+ if player then
+  local pose=require(script.Parent.SustainedBeams).Mouth
+  cast={player=player,character=character,origin=origin,direction=direction,length=length,pose=pose}
+  origin,direction,length=pose(player,character,origin,direction,length)
+  if not origin then return end
+ end
  local basis=facing(origin,origin+direction)
  local right,up=basis.RightVector,basis.UpVector
  local center=origin+direction*length/2
  -- Separate budgets reserve a readable core even when decoration is saturated.
- particle("core",facing(center,center+direction),Vector3.new(width*.42,width*.42,length),color,nil,.32,{Size=Vector3.new(width*.56,width*.56,length)})
- particle("core",facing(center,center+direction),Vector3.new(.18,.18,length),Color3.fromRGB(255,240,203),nil,.24,{Size=Vector3.new(.08,.08,length)})
+ local sheath=particle("core",facing(center,center+direction),Vector3.new(width*.42,width*.42,length),color,nil,.32,{Size=Vector3.new(width*.56,width*.56,length)})
+ local spine=particle("core",facing(center,center+direction),Vector3.new(.18,.18,length),Color3.fromRGB(255,240,203),nil,.24,{Size=Vector3.new(.08,.08,length)})
+ if cast and sheath then following[sheath]=cast end
+ if cast and spine then following[spine]=cast end
  if reduced then return end
  local rank=math.clamp(tonumber(variant) or 1,1,10)
  local function ring(distance,radius,life)
@@ -85,6 +111,7 @@ function Effects.Render(family,origin,direction,length,width,color,reduced,varia
  end
 end
 function Effects.Clear()
+ table.clear(following)
  for part,tween in pairs(live) do live[part]=nil;tween:Cancel();part:Destroy() end
  for kind,pool in pairs(pools) do
   for _,part in ipairs(pool) do part:Destroy() end

@@ -136,12 +136,9 @@ local function titan(m,o)
 	end
 end
 
-local function calderaSummit(region,peak)
-	local summit=Instance.new("Model")
-	summit.Name="Caldera summit"
-	local function face(name,a,b,c,color,hot)
-		-- Split at the altitude to the longest edge. Both halves share a face
-		-- with the authored triangle, so the visible basalt is also the hit surface.
+local function basaltFaces(summit,peak,solid)
+	return function(name,a,b,c,color,hot)
+		-- Two halves share an altitude. Only the climbable summit owns collision.
 		local ab,ac,bc=b-a,c-a,c-b
 		if ab.Magnitude>=ac.Magnitude and ab.Magnitude>=bc.Magnitude then a,c=c,a
 		elseif ac.Magnitude>=bc.Magnitude then a,b=b,a end
@@ -155,18 +152,78 @@ local function calderaSummit(region,peak)
 			local length=math.abs((corner-a):Dot(back))
 			if length>.025 then
 				piece(summit,name,V(hot and .10 or .5,height,length),peak*CFrame.fromMatrix((a+corner)/2,half[2],up,half[3]),
-					color,hot and glow or Enum.Material.Basalt,not hot,"Wedge")
+					color,hot and glow or Enum.Material.Basalt,solid and not hot,"Wedge")
 			end
 		end
 	end
+end
+
+-- Preserve the authored cover and walkable ramp cutout. The near caldera
+-- used to read as a row of unbroken rectangles from the market and pitch.
+-- Quarter turns put each broken face toward its principal approach.
+local function calderaShoulders(parent)
+	local world=parent.Parent
+	local landmark=world.Map10Finishing.Landmark
+	local ash=Color3.fromRGB(93,83,85)
+	local iron=Color3.fromRGB(121,84,68)
+	local cooled=Color3.fromRGB(71,65,74)
+	local mica=Color3.fromRGB(103,87,84)
+	for _,spec in {
+		-- ridge, turn, left and right crest rises, seam offset, dip
+		{0,3,7,4,  4,-.16}, {1,2,4,9,-5,.22}, {2,3,9,5, 1,-.12}, {3,2,4,6, 3,.17},
+		{6,2,8,3, -3,.21}, {7,1,5,9, 4,-.19}, {8,0,6,4, -6,.14}, {9,0,3,7, 1,-.25},
+	} do
+		local id,turn,riseA,riseB,offset,dip=table.unpack(spec)
+		local ridge=world["VolcanicRidge"..id]
+		local outcrop=Instance.new("Model")
+		outcrop.Name="Cinder shoulder "..id
+		outcrop.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+		local frame=ridge.CFrame*A(0,turn*pi/2,0)
+		local face=basaltFaces(outcrop,frame,false)
+		local h=ridge.Size.Y/2
+		local a,b=V(-19.9,h-.31,-19.9),V(19.9,h-.31,-19.9)
+		local c,d=V(19.9,h-.31,19.9),V(-19.9,h-.31,19.9)
+		local left,right=V(-11+offset,h+riseA,offset-4),V(9+offset,h+riseB,offset+4)
+		face("Crown",a,b,left,cooled)
+		face("Crown",b,right,left,ash)
+		face("Crown",b,c,right,mica)
+		face("Crown",c,d,right,cooled)
+		face("Crown",d,left,right,iron)
+		face("Crown",d,a,left,ash)
+		-- Recover the existing two embedded wedges as opposing, shallow
+		-- layers. Both broad bases sit in the cliff and project <3 studs.
+		local fault=frame*CF(0,h*.45,20)*A(0,0,dip)
+		for _,side in {-1,1} do
+			local long=side==-1
+			local wedge=landmark["LandmarkBasalt"..id..(long and "Long" or "Cut")]
+			wedge.Size=V(long and 15 or 11,long and 3 or 2,h*(long and .88 or .70))
+			wedge.CFrame=fault*CF(side*(wedge.Size.X/2+.92),0,wedge.Size.Y/2-.31)
+				*A(pi/2,long and 0 or pi,0)
+			wedge.Color=long and ash or mica
+		end
+		-- Warm cores shrink toward the foot of the cooling fracture. No
+		-- lights, decorative floor hazards, extra colliders or exposed ends.
+		local joint=V(.34,1,-.09)
+		rod(outcrop,"Iron seam",fault,V(-.29,h*.38,-.09),joint,.96,Color3.fromRGB(226,108,45),glow)
+		rod(outcrop,"Iron seam",fault,joint,V(-.52,-h*.28,-.09),.62,Color3.fromRGB(160,74,43),glow)
+		outcrop.Parent=parent
+	end
+end
+
+local function calderaSummit(region,peak)
+	local summit=Instance.new("Model")
+	summit.Name="Caldera summit"
+	local face=basaltFaces(summit,peak,true)
 
 	-- A breached southern lip and staggered spurs give the mountain an
 	-- asymmetric profile without horizontal steps. All neighbors share vertices.
-	local outer={V(28,-.7,0),V(23,-.7,17),V(9,-.7,28),V(-9,-.7,26),V(-24,-.7,17),
-		V(-30,-.7,0),V(-21,-.7,-15),V(-8,-.7,-28),V(10,-.7,-26),V(24,-.7,-16)}
+	-- Cut the western toe back from the over-shoulder view on the chain
+	-- approach. All adjoining wedges share the same, newly seated vertices.
+	local outer={V(28,-.7,0),V(23,-.7,17),V(9,-.7,28),V(-9,-.7,26),V(-17,-.7,17),
+		V(-21,-.7,0),V(-16,-.7,-15),V(-8,-.7,-28),V(10,-.7,-26),V(24,-.7,-16)}
 	local rim={V(10,39,-1),V(8,37,4),V(4,34,6),V(-1,36,6),V(-5,39,4),
 		V(-7,41,-1),V(-4,43,-6),V(0,42,-8),V(5,40,-8),V(9,40,-5)}
-	local spurs={[1]=V(21,16,2),[2]=V(18,12,14),[4]=V(-8,18,16),[5]=V(-17,18,13),[8]=V(-6,21,-18)}
+	local spurs={[1]=V(21,16,2),[2]=V(18,12,14),[4]=V(-8,18,16),[5]=V(-12,14,11),[8]=V(-6,21,-18)}
 	local palette={Color3.fromRGB(72,65,68),Color3.fromRGB(87,76,75),Color3.fromRGB(64,59,65),
 		Color3.fromRGB(79,70,72),Color3.fromRGB(92,81,77)}
 	local inner=Color3.fromRGB(56,44,47)
@@ -270,113 +327,113 @@ local function caldera(m,o)
 	sparks.Parent=vent
 end
 
--- Fit the viaduct to the live collision deck after CompactCity builds it.
-local function shrineViaduct(parent)
+-- The west tether is a vertical chain, never a second walkable route.
+-- Reuse all four forged rails of each authored link on both chains.
+local function chainCrossing(parent)
 	local world=parent.Parent
-	local ramp=world:FindFirstChild("ShrineAscent")
-	local landing=world:FindFirstChild("ShrineApproach")
-	local shelf=world:FindFirstChild("IslandCore5")
-	assert(ramp and ramp:IsA("BasePart") and ramp.CanCollide and landing and landing:IsA("BasePart")
-		and landing.CanCollide and shelf and shelf:IsA("BasePart"),"Missing Shrine Ascent geometry")
-
-	local model=Instance.new("Model")
-	model.Name="Astral Viaduct"
-	local rampFrame=ramp.CFrame
-	local halfWidth,deckY,halfLength=ramp.Size.X/2,ramp.Size.Y/2,ramp.Size.Z/2
-	local silver=Color3.fromRGB(190,183,198)
-	local beamStone=Color3.fromRGB(74,67,91)
-	local deckStone=Color3.fromRGB(84,75,105)
-	ramp.Color=deckStone
-	local deckColors={
-		Color3.fromRGB(80,72,91),Color3.fromRGB(84,73,100),
-		Color3.fromRGB(86,73,109),Color3.fromRGB(101,71,132),
-	}
-	for i,color in ipairs(deckColors) do
-		local span=ramp.Size.Z/#deckColors
-		local z=-halfLength+(i-.5)*span
-		piece(model,"Dressed paving bay",V(ramp.Size.X-2.6,.055,span-.12),
-			rampFrame*CF(0,deckY+.035,z),color,stone,false).CastShadow=false
+	local layout=require(game:GetService("ReplicatedStorage").Shared.CompactLayout)
+	local crossing=Instance.new("Model")
+	crossing.Name="Astral Chains"
+	crossing.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+	crossing:SetAttribute("Shore",layout.ShrineStart+V(0,0,7))
+	local gold=Color3.fromRGB(240,184,84)
+	local steel=Color3.fromRGB(94,94,135)
+	local rail=Color3.fromRGB(54,51,82)
+	local ivory=Color3.fromRGB(255,244,199)
+	local aqua=Color3.fromRGB(102,233,227)
+	local function forge(chain,i,pose,width,depth)
+		for _,side in {-1,1} do
+			local prefix="Chain"..chain.."_"..i
+			local a,b=world[prefix.."A"..side],world[prefix.."B"..side]
+			a.Size=V(.78,.84,depth-1.56)
+			b.Size=V(width,.84,.78)
+			a.CFrame=pose*CF(side*(width-.78)/2,0,0)
+			b.CFrame=pose*CF(0,0,side*(depth-.78)/2)
+			a.Color,b.Color=steel,rail
+			a.Material,b.Material=metal,metal
+			a.CanCollide,a.CanTouch,a.CanQuery=false,false,false
+			b.CanCollide,b.CanTouch,b.CanQuery=false,false,false
+			a.Parent,b.Parent=crossing,crossing
+		end
 	end
-	for _,side in {-1,1} do
-		local shoulder=side*(halfWidth-.65)
-		piece(model,"Basalt edge beam",V(1.3,1.55,ramp.Size.Z),
-			rampFrame*CF(shoulder,-deckY-.65,0),beamStone,stone,false)
-		piece(model,"Silver shoulder coping",V(1.2,.24,ramp.Size.Z-.8),
-			rampFrame*CF(side*(halfWidth-.6),deckY,0),silver,Enum.Material.SmoothPlastic,false).CastShadow=false
-		-- Low gate piers sit beyond the clear deck and leave the portal in view.
-		local threshold=side*(halfWidth+1.1)
-		piece(model,"Entrance pier base",V(2.15,1.05,3),rampFrame*CF(threshold,.04,-halfLength+4),basalt,stone,false)
-		piece(model,"Entrance pier",V(1.45,3.4,2.2),rampFrame*CF(threshold,2.3,-halfLength+4),beamStone,stone,false)
-		piece(model,"Entrance pier cap",V(1.9,.38,2.65),rampFrame*CF(threshold,4.18,-halfLength+4),bronze,metal,false)
+	local westStart=world.Map10Finishing.East.EastTetherAnchor2.Position
+	local westEnd=world.Map10Finishing.East.EastTetherAnchor0.Position
+	local function point(t)
+		return westStart:Lerp(westEnd,t)-V(0,13*sin(pi*t),0)
 	end
-	-- The sill marks the pavement change at the low approach, with no doorstep.
-	local gateZ=-halfLength+4
-	piece(model,"Silver entrance sill",V(ramp.Size.X-2.65,.055,1.7),
-		rampFrame*CF(0,deckY+.075,gateZ),silver,Enum.Material.SmoothPlastic,false).CastShadow=false
-	piece(model,"Bronze sill inlay",V(ramp.Size.X-3.55,.04,.42),
-		rampFrame*CF(0,deckY+.105,gateZ),bronze,Enum.Material.SmoothPlastic,false).CastShadow=false
-	-- Three footings rise from the island shelf to transverse bearing caps.
-	local grade=shelf.Position.Y+shelf.Size.Y/2
-	for _,station in {-.33,.16,.64} do
-		local z=halfLength*station
-		local bearing=(rampFrame*CF(0,-deckY-1.5,z)).Position
-		local height=bearing.Y-grade
-		assert(height>0,"Viaduct support fell below island shelf")
-		local footing=CF(bearing.X,grade,bearing.Z)
-		piece(model,"Dressed pier plinth",V(11,3,8),footing*CF(0,1.2,0),basalt,stone,false)
-		piece(model,"Viaduct pier",V(7.3,height,5.3),footing*CF(0,height/2,0),beamStone,stone,false)
-		piece(model,"Transverse bearing",V(24,2.25,5),rampFrame*CF(0,-deckY-1.5,z),beamStone,stone,false)
-		piece(model,"Bronze bearing band",V(24.15,.30,5.12),rampFrame*CF(0,-deckY-.49,z),bronze,metal,false)
-	end
-	-- The outside turn gets a short elbow fascia, with the arena landing left open.
-	local turn=landing.CFrame*CF(0,0,-landing.Size.Z/2)
-	local landfallStart,landfallEnd=19,33.55
-	local landfallSpan=landfallEnd-landfallStart
-	local landfallMiddle=(landfallStart+landfallEnd)/2
-	local pavingTop=landing.Size.Y/2
-	local paleEdge=Color3.fromRGB(152,142,166)
-	local pathStone=Color3.fromRGB(104,78,134)
-	piece(model,"Landing crosshead",V(landing.Size.X,.95,.8),
-		turn*CF(0,-landing.Size.Y/2+.25,.36),beamStone,stone,false)
-	piece(model,"Landing turn coping",V(1.15,.46,landfallStart),
-		turn*CF(-landing.Size.X/2+.6,pavingTop-.17,landfallStart/2),silver,metal,false)
-	piece(model,"Landing turn bead",V(1.24,.2,landfallStart),
-		turn*CF(-landing.Size.X/2+.6,pavingTop-.38,landfallStart/2),bronze,metal,false)
-	-- The flat paving meets the slope at the open side of the turn and continues to the shrine rim.
-	for _,bay in {{"Turn paving",0,landfallStart,deckColors[#deckColors]},
-		{"Landfall paving",landfallStart,landfallEnd,pathStone}} do
-		local name,first,last,color=table.unpack(bay)
-		piece(model,name,V(landing.Size.X-1.2,.036,last-first),
-			turn*CF(0,pavingTop+.02,(first+last)/2),color,stone,false).CastShadow=false
-	end
-	-- Local +Z is west along the landing. A single inlaid arrow repeats the turn.
-	local inlay=turn*CF(-4,pavingTop+.054,landfallStart/2)
-	piece(model,"Turn arrow stem",V(.78,.045,7.7),inlay,silver,Enum.Material.SmoothPlastic,false).CastShadow=false
-	for _,side in {-1,1} do
-		piece(model,"Turn arrow head",V(.78,.045,3.65),inlay*CF(side*1.2,0,2.75)*A(0,-side*.75,0),
-			silver,Enum.Material.SmoothPlastic,false).CastShadow=false
+	for i=0,15 do
+		local t=i/15
+		local frame=CFrame.lookAt(point(t),point(t+.01))*A(0,0,i%2*pi/2)
+		forge(0,i,frame,4.5,12.8)
 	end
 
-	-- Finish the exposed deck before the survey plinth. The corbels run into the circular shrine wall.
-	piece(model,"Landfall sill",V(landing.Size.X-2.35,.045,.92),
-		turn*CF(0,pavingTop+.055,30.25),paleEdge,Enum.Material.SmoothPlastic,false).CastShadow=false
-	piece(model,"Landfall bronze key",V(landing.Size.X-3.3,.026,.23),
-		turn*CF(0,pavingTop+.086,30.25),bronze,metal,false).CastShadow=false
-	for _,side in {-1,1} do
-		local edge=side*(landing.Size.X/2-.6)
-		piece(model,"Landfall coping",V(1.15,.46,landfallSpan),
-			turn*CF(edge,pavingTop-.17,landfallMiddle),side<0 and silver or paleEdge,metal,false)
-		piece(model,"Landfall bead",V(1.24,.2,landfallSpan),
-			turn*CF(edge,pavingTop-.38,landfallMiddle),bronze,metal,false).CastShadow=false
-		local bearing=side*(landing.Size.X/2-2.35)
-		piece(model,"Landfall corbel",V(3.4,4.15,landfallSpan),
-			turn*CF(bearing,-pavingTop-1.96,landfallMiddle)*A(0,0,pi),beamStone,stone,false,"Wedge")
-		piece(model,"Landfall socket",V(4.65,4.9,1.65),
-			turn*CF(bearing,-pavingTop-2.12,landfallEnd-.55),basalt,stone,false)
-		piece(model,"Landfall bearing band",V(4.71,.26,1.72),
-			turn*CF(bearing,-pavingTop-.32,landfallEnd-.55),bronze,metal,false).CastShadow=false
+	-- The gold-capped plates are the only collision on the crossing.
+	-- Gap, direction and climb vary. Every jump can be made at walk speed.
+	local start=layout.ShrineStart+V(0,1.18,-3)
+	local finish=layout.ShrineEnd+V(0,.9,4)
+	local along=V(finish.X-start.X,0,finish.Z-start.Z).Unit
+	local across=along:Cross(V(0,1,0))
+	local drift={0,0,1,3.6,5,4,1,-1,-4,-5,-3.4,-.4,1.6,3,1,0}
+	local rise={0,1.5,3.2,5.4,7.6,9.3,12.1,14.3,16,18.6,21,22.7,25.3,27.9,29.6,31.72}
+	-- The two sockets are recessed behind the jump line. No rail, cable,
+	-- touch trigger or invisible safety floor spans the gaps between links.
+	for _,i in {1,3} do
+		local top=if i==1 then finish else start
+		local frame=CFrame.lookAt(top,top+along)
+		local east=world.Map10Finishing.East
+		local cap,foot=east["EastTetherClamp"..i],east["EastTetherAnchor"..i]
+		local shift=if i==1 then -3.5 else 3.5
+		cap.Size=V(9,.72,10)
+		cap.CFrame=frame*CF(0,-.8,shift)
+		foot.Size=V(7,4,9)
+		foot.CFrame=frame*CF(0,-3.16,shift)
 	end
-	model.Parent=parent
+	for i=0,15 do
+		local pointAt=start:Lerp(finish,i/15)+across*drift[i+1]
+		local top=V(pointAt.X,start.Y+rise[i+1],pointAt.Z)
+		local pose=CFrame.lookAt(top,top+along)
+		local rest=i%5==0
+		local width=rest and 8.4 or (i%3==0 and 5.4 or 6.2)
+		local depth=if i==0 or i==15 then 6 elseif rest then 5.2 elseif i%2==0 then 4 else 4.4
+		forge(1,i,pose*CF(0,-.78,0),width,depth)
+		local pad=piece(crossing,"Beat"..i,V(width,.36,depth),pose*CF(0,-.18,0),
+			rest and Color3.fromRGB(102,85,141) or steel,Enum.Material.DiamondPlate,true)
+		pad:SetAttribute("GroundSurface",true)
+		pad:SetAttribute("BeatIndex",i)
+		for _,side in {-1,1} do
+			-- A folded gold lip is visible from below the next landing. The
+			-- visible face stays inside the original depth of the jump plate.
+			piece(crossing,"Strike edge",V(width,.085,.41),pose*CF(0,.0425,side*(depth/2-.205)),gold,metal,false).CastShadow=false
+			if rest then
+				piece(crossing,"Rest cuff",V(.32,1.18,depth-.08),pose*CF(side*(width/2+.16),-.53,0),
+					Color3.fromRGB(54,177,176),metal,false).CastShadow=false
+			end
+			piece(crossing,"Chevron",V(.38,.055,1.57),pose*CF(side*.59,.027,0)*A(0,side*.85,0),
+				rest and aqua or ivory,Enum.Material.SmoothPlastic,false).CastShadow=false
+		end
+	end
+
+	-- A single low hazard marker. The plates communicate direction and rest
+	-- points through their edges and shape, without a tutorial placard.
+	local face=CF(layout.ShrineStart+V(-8,0,2))*A(0,rad(-15),0)
+	piece(crossing,"Post",V(.56,3,.56),face*CF(0,1.5,0),bronze,metal,false)
+	local board=piece(crossing,"Water hazard",V(7.4,1.9,.55),face*CF(0,3.25,-.08),basalt,stone,false)
+	local gui=Instance.new("SurfaceGui")
+	gui.Face=Enum.NormalId.Back
+	gui.CanvasSize=Vector2.new(370,95)
+	gui.Active=false
+	gui.MaxDistance=55
+	gui.LightInfluence=.23
+	gui.Parent=board
+	local label=Instance.new("TextLabel")
+	label.Size=UDim2.fromScale(1,1)
+	label.BackgroundTransparency=1
+	label.Font=Enum.Font.GothamBold
+	label.TextColor3=Color3.fromRGB(255,162,122)
+	label.TextSize=40
+	label.Text="DEADLY WATER"
+	label.Parent=gui
+	crossing.Parent=parent
 end
 
 local function fallingLight(m,o,frame,wide)
@@ -414,6 +471,50 @@ local function fallingLight(m,o,frame,wide)
 	stream.Color=ColorSequence.new(Color3.fromRGB(141,203,223),purple); stream.LightEmission=.3
 	stream.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.18),NumberSequenceKeypoint.new(.7,.4),NumberSequenceKeypoint.new(1,1)})
 	stream.Parent=lip
+end
+
+-- The arch spans two seams in the octagonal steps. Offset its piers toward
+-- the middle of the tread. The two outer facets need the same inset on the
+-- lower diagonal steps. The remaining two sit directly on the round deck.
+local function shrineSeats(m,world)
+	local east=world.Map10Finishing.East
+	local deck=world.FloatingShrine
+	local function seat(name,step,width,depth,isFoot)
+		local art=east[name]
+		local base,frame
+		if step then
+			local offset=step.CFrame:PointToObjectSpace(art.Position)
+			frame=step.CFrame*CF(offset.X,step.Size.Y/2,0)
+			base=frame.Position.Y-.015
+		else
+			base=deck.Position.Y+deck.Size.X/2
+			local point=V(art.Position.X,base,art.Position.Z)
+			frame=CFrame.lookAt(point,point+art.CFrame.LookVector)
+		end
+		-- A flat foot sits flush. The collar enters the tilted crystal to
+		-- cover the sloping underside without moving its painted inclusion.
+		local top=art.Position.Y-art.Size.Y/2+(isFoot and 0 or .72)
+		local band=.52
+		local height=top-band-base
+		piece(m,name.." pedestal",V(width,height,depth),
+			frame*CF(0,base-frame.Position.Y+height/2,0),basalt,stone,false)
+		piece(m,name.." collar",V(width+1.2,band,depth+1.2),
+			frame*CF(0,top-frame.Position.Y-band/2,0),bronze,metal,false)
+	end
+	for _,side in {-1,1} do seat("EastPortalFoot"..side,world.ShrineTier16,7.6,6,true) end
+	-- Retain the five alternating cuts, centered across the flat tread.
+	-- Moving them down alone would leave one side hanging over the lip.
+	local tread=world.ShrineTier16
+	for i=0,4 do
+		local rune=east["EastPortalRune"..i]
+		local offset=tread.CFrame:PointToObjectSpace(rune.Position)
+		local center=tread.CFrame*V(offset.X,(tread.Size.Y+rune.Size.Y)/2,0)
+		rune.CFrame=CF(center)*rune.CFrame.Rotation
+	end
+	seat("EastCrystal0Facet0",nil,7.4,7.4)
+	seat("EastCrystal1Facet0",world.ShrineTier07,6,5.6)
+	seat("EastCrystal2Facet0",world.ShrineTier05,6.8,5.6)
+	seat("EastCrystal3Facet0",nil,4.4,4.4)
 end
 
 local function sanctuary(m,o)
@@ -565,6 +666,30 @@ local function coast(m,o)
 	piece(lantern,"Keeper latch",V(.51,.18,.29),o*CF(1.13,5.18,-6.79),bronze,metal,false)
 end
 
+-- Match the stone under each district's fittings. Preserve the collision
+-- material's physical properties so a finish change cannot alter movement.
+local function surfaceFinishes(world)
+	local walk,landing=world.CoastalWalk,world.PierLanding
+	landing.Color,landing.Material=walk.Color,walk.Material
+	local limestone=Enum.Material.Limestone
+	local paving={
+		AcademyGarden=limestone, GardenCoast=limestone, GardenArena=limestone,
+		AcademyAmphitheatre=limestone, CoastArena=limestone,
+		VolcanoBridgeNorth=Enum.Material.Pavement, VolcanoBridgeSouth=Enum.Material.Pavement,
+		FloatingShrine=Enum.Material.Marble, MusicStage=Enum.Material.Slate,
+	}
+	for _,p in world:GetChildren() do
+		if not p:IsA("BasePart") then continue end
+		local finish=paving[p.Name]
+		if p.Name:match("^ShrineTier") then finish=Enum.Material.Marble end
+		if p.Name:match("^MusicTier") then finish=Enum.Material.Pavement end
+		if finish and finish~=p.Material then
+			if p.CanCollide then p.CustomPhysicalProperties=p.CurrentPhysicalProperties end
+			p.Material=finish
+		end
+	end
+end
+
 local sites={
 	golem={"Titan Stadium",titan,-92,0,90},
 	ignis={"Inferno Caldera",caldera,51,-48,0},
@@ -574,8 +699,10 @@ local sites={
 }
 
 return function(parent)
+	surfaceFinishes(parent.Parent)
 	groundCalderaRim(parent.Parent)
-	shrineViaduct(parent)
+	calderaShoulders(parent)
+	chainCrossing(parent)
 	for _,boss in ipairs(Catalog.Entries) do
 		local site=sites[boss.id]
 		if site then
@@ -583,6 +710,7 @@ return function(parent)
 			model.Name=site[1]
 			model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
 			site[2](model,CF(boss.x+site[3],boss.y,boss.z+site[4])*A(0,rad(site[5]),0))
+			if boss.id=="conductor" then shrineSeats(model,parent.Parent) end
 			model.Parent=parent
 		end
 	end

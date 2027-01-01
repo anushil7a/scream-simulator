@@ -30,9 +30,10 @@ local shared={WaitForChild=function()return 'power'end}
 local game={GetService=function(_,name)
  return ({Players=players,VoiceChatService=voice,RunService=run,ReplicatedStorage={WaitForChild=function()return shared end}})[name]
 end}
-local instances={}
+local instances={};local connectWires=true
 local Instance={new=function(kind)
  local obj={kind=kind,RmsLevel=0}
+ if kind=="Wire" then obj.Connected=connectWires end
  function obj:Destroy()self.destroyed=true;self.Parent=nil end
  table.insert(instances,obj);return obj
 end}
@@ -43,6 +44,26 @@ checks = r'''
 end
 local Mic=loadMicrophone();local checks=0
 local function check(value,message)assert(value,message);checks+=1 end
+do
+ connectWires=false
+ local pendingMic=Mic.new();pendingMic:Step(.05)
+ local original=pendingMic.wire
+ check(not pendingMic.ready and not pendingMic.signalUnavailable,'Disconnected startup reported ready or failed immediately')
+ for _=1,35 do now+=.05;pendingMic:Step(.05) end
+ check(not pendingMic.signalUnavailable and pendingMic.wire==original,'Slow startup repeatedly rebuilt or showed premature failure')
+ original.Connected=true;pendingMic:Step(.05)
+ check(pendingMic.ready and pendingMic.power==0 and pendingMic.wire==original,'Quiet slow connection did not recover')
+ pendingMic:Calibrate();original.Connected=false;pendingMic:Step(.05)
+ check(not pendingMic.ready and not pendingMic.phase,'Disconnected calibration continued')
+ pendingMic:Calibrate();check(not pendingMic.phase,'Disconnected calibration began')
+ local allocated=#instances;local epoch=pendingMic.interruptionEpoch
+ for _=1,300 do now+=.05;pendingMic:Step(.05) end
+ check(pendingMic.signalUnavailable and not pendingMic.ready,'Persistent wire failure looked like connected silence')
+ check(original.destroyed and #instances==allocated+1 and pendingMic.interruptionEpoch==epoch,'Persistent failure needs one bounded wire repair')
+ pendingMic.wire.Connected=true;pendingMic:Step(.05)
+ check(pendingMic.ready and not pendingMic.signalUnavailable and pendingMic.power==0,'Delayed repair did not recover')
+ pendingMic:Destroy();connectWires=true
+end
 do
  local original=player.input;player.input=nil
  local absent=Mic.new()

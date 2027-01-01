@@ -23,7 +23,7 @@ end
 local function occupied(object)
  local characters={};for _,p in ipairs(Players:GetPlayers()) do if p.Character then table.insert(characters,p.Character) end end
  local world=Service.world
- if world then for _,model in ipairs(game:GetService("CollectionService"):GetTagged("CityResident")) do if model:IsDescendantOf(world) then table.insert(characters,model) end end end
+ if world then for _,model in ipairs(Collection:GetTagged("CityResident")) do if model:IsDescendantOf(world) then table.insert(characters,model) end end end
  if #characters==0 then return false end
  local params=OverlapParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances=characters;params.MaxParts=1;params.RespectCanCollide=false
  return #workspace:GetPartBoundsInBox(object.box,object.size+Vector3.new(2,3,2),params)>0
@@ -94,6 +94,7 @@ function Service.MaintenanceTarget(origin,radius)
    return {position=approach,lookAt=object.box.Position,action="Repairing "..Rules.Types[object.kind].name:lower(),maintenanceModel=candidate.model,maintenanceVersion=object.version}
   end
  end
+ return nil
 end
 function Service.FinishMaintenance(station,workerPosition)
  local model=station.maintenanceModel;local object=Service.objects[model]

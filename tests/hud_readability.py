@@ -32,6 +32,7 @@ local function fixture()
  local controls=setmetatable({},{__index=controlValues,__newindex=function(_,key,value)
   controlValues[key]=value;if key=="Position" then positionWrites+=1 end
  end})
+ local function ownClient()end
  local function refreshQuestObjects()end
 '''
 TAIL = r'''
@@ -59,11 +60,18 @@ end
 CHECKS = r'''
 local function compare(old,current)
  local level,coins=string.match(old.stats.Text,'^LEVEL (.-)    •    (.-) coins$')
- check(level and current.stats.Text=='LEVEL '..level and current.coins.Text==coins..' coins','Exact level/coin values changed')
+ local wallet=coins=='1000000000' and '1,000,000,000' or coins
+ check(level and current.stats.Text=='LEVEL '..level and current.coins.Text==wallet..' coins','Exact level/coin values changed')
  check(old.health.Text==current.health.Text and equal(old.hf.Size,current.hf.Size),'Health authority/fraction/rounding changed')
  check(old.xp.Text==current.xp.Text and equal(old.xf.Size,current.xf.Size),'XP arithmetic/warning precedence changed')
 end
 local old=baseline();local current=fixture()
+do
+ local example=fixture()
+ example.apply({level=41,coins=6100,xp=12450,xpNext=18200,health=100,maxHealth=100},1000)
+ check(example.coins.Text=='6,100 coins' and example.xp.Text=='12,450 / 18,200 XP','Large coin or XP digits were not grouped')
+ check(example.xf.Size.X.Scale==12450/18200,'Formatted XP leaked into fill arithmetic')
+end
 for _,width in ipairs({320,819,820,1920})do
  for _,level in ipairs({1,9,10,79,80,99,100})do
   for _,coins in ipairs({0,7,1000000000})do
@@ -100,7 +108,13 @@ h={Health=90.5,MaxHealth=180};old.humanoid(h);current.humanoid(h);old.refresh();
 for _,width in ipairs({320,355,356,819,820,1920})do
  for _,touch in ipairs({false,true})do for _,dev in ipairs({false,true})do for _,visible in ipairs({false,true})do
   old.place(width,touch,dev,218,visible);current.place(width,touch,dev,218,visible)
-  check(equal(old.hud.Position,current.hud.Position) and old.hud.Visible==current.hud.Visible,'HUD placement/visibility changed')
+  if touch and width>=310 and width<388 then
+   local pos,size=current.hud.Position,current.hud.Size
+   check(pos.X.Offset==14 and pos.Y.Offset==64 and size.Y.Offset==78 and size.X.Offset==math.min(242,width-100)
+    and pos.X.Offset+size.X.Offset+8<=width-78 and current.hud.Visible==visible,'Phone rail collides with Daily or the objective')
+  else
+   check(equal(old.hud.Position,current.hud.Position) and old.hud.Visible==current.hud.Visible,'HUD placement/visibility changed')
+  end
  end end end
  old.frame(width);current.frame(width);compare(old,current)
  local before=current.xp.writes.Text;current.frame(width);check(current.xp.writes.Text==before,'Unchanged frame XP rewrote UI')
@@ -289,6 +303,89 @@ do
  tablet.actions(inset.w,inset.h,true)
  actionsAt(inset,730,610,true,moved)
 end
+-- Native iPad (819 by 1179, 58 px top inset), neighboring widths, and
+-- movement bounds that change while a device is rotating or respawning.
+do
+ local phone=fixture()
+ local shortcut=phone.shortcut()
+ local canvas={x=0,y=0,w=374,h=608}
+ local group,cast,dodge,sprint=phone.actions(374,608,true)
+ local jump={x=279,y=518,w=70,h=70}
+ local _,frame=phone.addJump(jump)
+ phone.addStick(frame,"DynamicThumbstickFrame",{x=-100,y=365,w=474,h=343})
+ for _,preset in {"Auto","Beside","Above"} do
+  phone.placement(preset)
+  phone.paintActions(374,608,true,true,false)
+  local dock=relative(group,canvas)
+  check(dock.x>=136 and dock.w>=212 and shortcut.Visible,"Portrait phone lost input shortcut")
+  check(dock.y+dock.h+8<=jump.y or dock.x+dock.w+8<=jump.x,"Phone preset hid Jump")
+  check(cast.Size.X.Offset>=160 and dodge.Size.X.Offset>=84 and sprint.Size.X.Offset>=120,"Phone action labels lost space")
+ end
+ phone.flight(true)
+ check(not shortcut.Visible,"Shortcut visible over flight controls")
+ phone.actions(374,608,true)
+ check(not shortcut.Visible,"Rotation reactivated mid-flight shortcut")
+ phone.flight(false)
+ check(shortcut.Visible,"No shortcut after landing")
+end
+for _,w in {818,819,820,821} do
+ local tablet=fixture()
+ local shortcut=tablet.shortcut()
+ local canvas={x=0,y=58,w=w,h=1121}
+ tablet.changeInset(0,58)
+ local group,cast,dodge,sprint=tablet.actions(w,canvas.h,true)
+ local stock={x=w-170,y=969,w=120,h=120}
+ local _,frame,jump=tablet.addJump(stock)
+ local function clearOf(native)
+  local dock=relative(group,canvas)
+  if shortcut.Visible then
+   local gear=relative(shortcut,dock)
+   local trigger=relative(cast,dock)
+   check(gear.x+gear.w+8<=trigger.x and trigger.x+trigger.w==dock.x+dock.w,"Input shortcut covers Cast")
+  end
+  for _,button in {cast,dodge,sprint} do
+   local r=relative(button,dock)
+   check(r.x+r.w+8<=native.x or r.x>=native.x+native.w+8 or r.y+r.h+8<=native.y or r.y>=native.y+native.h+8,
+    "Portrait controls intersect a native touch region")
+   check(r.w>=44 and r.h>=44 and r.x>=0 and r.x+r.w<=w and r.y>=canvas.y and r.y+r.h<=1179,"Touch action clipped")
+  end
+  return dock
+ end
+ tablet.paintActions(w,canvas.h,true,true,false)
+ local dock=clearOf(stock)
+ check(dock.x+dock.w==stock.x-8,"Portrait lost beside placement")
+ -- Roblox's dynamic listener extends 100 px beyond the left screen edge
+ -- and all the way under Jump in portrait. It is not a solid thumb pad.
+ local listener={x=-100,y=58+672.600037,w=w+100,h=548.400024}
+ local full=tablet.addStick(frame,"DynamicThumbstickFrame",listener)
+ tablet.paintActions(w,canvas.h,true,true,false)
+ dock=clearOf(stock)
+ check(dock.x>=math.ceil(w/2)+8 and dock.x+dock.w==stock.x-8,"Full-width dynamic listener displaced the Jump gap")
+ tablet.removeJump(full)
+ local pad={x=0,y=860,w=412,h=319}
+ local stick=tablet.addStick(frame,"DynamicThumbstickFrame",pad)
+ tablet.paintActions(w,canvas.h,true,true,false)
+ clearOf(stock);clearOf(pad)
+ tablet.placement("Above")
+ tablet.paintActions(w,canvas.h,true,true,false)
+ dock=clearOf(stock)
+ check(dock.y+dock.h==stock.y-8,"Above Jump did not apply")
+ tablet.placement("Beside")
+ tablet.paintActions(w,canvas.h,true,true,false)
+ dock=clearOf(stock);clearOf(pad)
+ check(dock.x+dock.w==stock.x-8,"Beside Jump did not apply")
+ tablet.change(stick,"AbsoluteSize",{X=560,Y=319})
+ tablet.paintActions(w,canvas.h,true,true,false)
+ dock=clearOf(stock);clearOf({x=0,y=860,w=560,h=319})
+ check(dock.y+dock.h<=stock.y-8,"No-room fallback did not clear Jump")
+ tablet.removeJump(stick)
+ tablet.removeJump(jump)
+ tablet.placement("Auto")
+ tablet.actions(1179,761,true)
+ tablet.addJump({x=1009,y=609,w=120,h=120})
+ tablet.paintActions(1179,761,true,true,false)
+ check(relative(group,{x=0,y=58,w=1179,h=761}).x==741,"Rotated landscape did not recover")
+end
 for _,sample in ipairs({{959,541,789,331,120,685,346,521},{1339,740,1169,530,120,1065,545,901},
  {750,381,655,291,70,476,186,435}}) do
  local w,h,jx,jy,jumpSize,baseX,baseY,shiftedX=table.unpack(sample)
@@ -328,6 +425,9 @@ for _,size in ipairs({{667,317},{749,330},{844,390},{899,449}}) do
  phone.change(jump,'AbsolutePosition',{X=stock.x,Y=h+2})
  phone.paintActions(w,h,true,true,false)
  check(relative(group,rect).y==h-195,'Offscreen Jump retained phone actions')
+ phone.change(jump,'AbsolutePosition',{X=stock.x,Y=h-50})
+ phone.paintActions(w,h,true,true,false)
+ check(relative(group,rect).y==h-195,'Partly offscreen Jump retained phone actions')
  phone.change(jump,'AbsolutePosition',{X=stock.x,Y=stock.y})
  phone.paintActions(w,h,true,true,false)
  phone.change(jump,'Visible',false)
@@ -338,6 +438,49 @@ for _,size in ipairs({{667,317},{749,330},{844,390},{899,449}}) do
  phone.change(jump,'AbsolutePosition',{X=math.floor(w/2),Y=stock.y})
  phone.paintActions(w,h,true,true,false)
  check(relative(group,rect).y==h-195,'Unexpected Jump location moved actions into movement')
+end
+do
+ local phone=fixture()
+ local rect={x=0,y=0,w=390,h=640}
+ local group=phone.actions(rect.w,rect.h,true)
+ local _,frame,jump=phone.addJump({x=280,y=464,w=90,h=90})
+ local stick=phone.addStick(frame,"ThumbstickFrame",{x=12,y=346,w=159,h=230})
+ phone.paintActions(rect.w,rect.h,true,true,false)
+ local placed=relative(group,rect)
+ check(placed.x>=179 and placed.y+placed.h<=456,"Small screen failed to stack over Jump")
+ phone.change(jump,"Visible",false)
+ phone.paintActions(rect.w,rect.h,true,true,false)
+ check(relative(group,rect).x>=179,"Missing Jump disabled movement reservation")
+ phone.change(stick,"Visible",false)
+ phone.paintActions(rect.w,rect.h,true,true,false)
+ check(relative(group,rect).w==260,"Invisible movement pad consumed action space")
+end
+for _,size in {{280,452},{317,510},{320,510},{344,690},{374,608},{390,780},{480,240},{560,290},
+ {635,276},{666,316},{685,280},{748,360},{800,372},{819,1121},{1024,760},{1179,761},{1366,966}} do
+ local w,h=table.unpack(size)
+ local root={x=0,y=0,w=w,h=h}
+ local stock=math.min(w,h)>500 and {x=w-170,y=h-210,w=120,h=120} or {x=w-95,y=h-90,w=70,h=70}
+ local mobile=fixture()
+ local shortcut=mobile.shortcut()
+ local group,cast,dodge,sprint=mobile.actions(w,h,true)
+ local _,frame=mobile.addJump(stock)
+ local pad={x=0,y=h*.55,w=w*.5,h=h*.45}
+ mobile.addStick(frame,"DynamicThumbstickFrame",pad)
+ for _,preset in {"Auto","Beside","Above"} do
+  mobile.placement(preset)
+  mobile.paintActions(w,h,true,true,false)
+  local dock=relative(group,root)
+  check((shortcut.Visible or cast.Position.X.Offset==0) and cast.Size.X.Offset+cast.Position.X.Offset==dock.w,
+   "Hidden shortcut left a stale gap")
+  for _,obj in {cast,dodge,sprint} do
+   local r=relative(obj,dock)
+   check(r.x>=0 and r.y>=0 and r.x+r.w<=w and r.y+r.h<=h and r.w>=44 and r.h>=44,"Touch action out of bounds")
+   for _,zone in {stock,pad} do
+    check(r.x+r.w+8<=zone.x or r.x>=zone.x+zone.w+8 or r.y+r.h+8<=zone.y or r.y>=zone.y+zone.h+8,
+     "Touch action competes with movement on "..w.."x"..h.." "..preset)
+   end
+  end
+ end
 end
 do
  local phone=fixture()
@@ -499,7 +642,8 @@ print('PASS',checks,'actual HUD/baseline/data/geometry/passive assertions; mocke
 
 def pieces(source):
     hud = source[source.index('local hud=frame('):source.index('local zone=label(', source.index('local hud=frame('))]
-    progress = source[source.index('local function progressLabel('):source.index('connectClient(remotes.State', source.index('local function progressLabel('))]
+    number = 'local function hudNumber(' if 'local function hudNumber(' in source else 'local function progressLabel('
+    progress = source[source.index(number):source.index('local trackedQuestText=', source.index(number))]
     start = source.index(' refreshQuestObjects();stats.Text=')
     xp_update = source.index(' xpText.Text=progressLabel(', start)
     update = source[start:source.index('\n', xp_update)]
@@ -521,6 +665,8 @@ def fixture(source, name):
         short = next(line for line in source.splitlines() if 'local shortLandscape=' in line)
         compact_start = source.find(' local compactDesktop=not touch')
         sizing = source[compact_start:source.index(layout_call, compact_start)] if compact_start!=-1 else ''
+        portrait = source[source.index("function academy.portraitRail("):source.index("function academy.trackerLayout(")]
+        sizing = portrait + sizing
         status_layout = " if f.actions then f.actions(width,viewport.Y,touch) end\n" + short + '\n' + sizing + layout_call
     actions = ''
     if 'function academy.layoutActions(' in source:
@@ -528,9 +674,14 @@ def fixture(source, name):
         input_change = source[input_start:source.index(' if Config.ResonanceLayout then academy.layoutTravelPrompts',input_start)]
         start = source.index('function academy.layoutActions(')
         layout = source[start:source.index('\nlocal nextResidentUi', start)]
+        begin = source.index('  function academy.resizeCast(')
+        guard = source[source.index('  function academy.holdAvailable('):source.index('  function academy.holdRestriction(')]
+        shortcut = guard + source[begin:source.index('  academy.inputShortcut=shortcut', begin)]
+        begin = source.index('  academy.touchFlight=touchFlight')
+        flight = source[begin:source.index('  flightUp=false;flightDown=false', begin)]
         aim_start=source.index('function academy.shortAimInset(')
         aim_layout=source[aim_start:source.index('function academy.updateAimedBossPlate(',aim_start)]
-        launcher = source[source.index(' local splitTalkLane='):source.index('\n hud.Position=', source.index(' local splitTalkLane='))]
+        launcher = portrait + source[source.index(' local splitTalkLane='):source.index('\n hud.Position=', source.index(' local splitTalkLane='))]
         talk_size = next(line for line in source.splitlines() if line.startswith(' talkButton.Size='))
         talk_start = source.index(' if academy.stackedTouchActions then')
         talk_layout = source[talk_start:source.index('\n for _,passive',talk_start)]
@@ -602,6 +753,20 @@ def fixture(source, name):
  end
  function f.removeJump(node)
   playerGui.DescendantRemoving:Fire(node);f.reparent(node,nil)
+ end
+ function f.placement(mode)academy.touchPlacement=mode end
+ function f.flight(touchFlight)
+''' + flight + '''
+ end
+ function f.shortcut()
+  local shortcut={Position=UDim2.fromOffset(0,0),Size=UDim2.fromOffset(44,44)}
+''' + shortcut + '''
+  return shortcut
+ end
+ function f.addStick(frame,name,r)
+  local pad=mockNode(name,'Frame',{Visible=true,AbsolutePosition={X=r.x,Y=r.y},AbsoluteSize={X=r.w,Y=r.h}})
+  f.reparent(pad,frame)
+  return pad
  end
  function f.preferred(gamepad)
   local UIS={PreferredInput=gamepad}
@@ -675,7 +840,8 @@ def main():
             ('frame(track,"RecentLoss"', 'frame(hud,"RecentLoss"', 'Recent loss could mask current health'),
             ('if viewport.X>=310 and viewport.X<342 then','if false then','Daily button overlaps the status card'),
             ('health.Size=UDim2.fromOffset(warningX-30,18)', 'health.Size=UDim2.fromOffset(204,18)', 'Health value/track lanes overlap or shrank'),
-            ('coins.Text=data.coins.." coins"', 'coins.Text=math.floor(data.coins/1000).." coins"', 'Exact level/coin values changed'),
+            ('coins.Text=hudNumber(data.coins).." coins"', 'coins.Text=data.coins.." coins"', 'Large coin or XP digits were not grouped'),
+            ('hudNumber(data.xpNext)', 'tostring(data.xpNext)', 'Large coin or XP digits were not grouped'),
             ('data.level>=Config.MaxLevel and 1 or data.xp/data.xpNext', 'data.xp/data.xpNext', 'XP arithmetic/warning precedence changed'),
             ('if data.recoveryWarning and not data.testSession then', 'if false then', 'XP arithmetic/warning precedence changed'),
             ('levelBadge.Interactable=false', 'levelBadge.Interactable=true', 'New header is not passive'),
@@ -706,12 +872,18 @@ def main():
             ('else testTop=math.clamp(viewport.Y-148,0,14) end', 'else testTop=14 end', 'Compact desktop Test Tools overlaps Beams'),
             ('local toolsBesideMap=not touch and NoticeLayout.DesktopTestBesideMap(viewport.X,viewport.Y,miniLayout)', 'local toolsBesideMap=false', 'Compact desktop Test Tools overlaps Beams'),
             ('stackedActions and 84 or viewport.X<432', 'stackedActions and 112 or viewport.X<432', 'Test Tools overlaps a combat control'),
-            ('and top+jumpSize.Y<=viewport.Y+1', '', 'Offscreen Jump retained phone actions'),
+            ('and top+jump.h<=viewport.Y+1', '', 'Partly offscreen Jump retained phone actions'),
             ('and bottomFree and viewport.Y<450', 'and viewport.Y<450', 'Short phone actions cover tracker or portal'),
             (' academy.stockJumpDirty=true\n if Config.ResonanceLayout', ' if Config.ResonanceLayout', 'Gamepad retained phone controls'),
             ('and dockX>=viewport.X*.5+12 then', 'and true then', 'Unexpected Jump location moved actions into movement'),
             ('local dockX=math.floor(left-phoneWidth-8)', 'local dockX=math.floor(left-phoneWidth)', 'Measured Android tablet or narrow phone Jump placement regressed'),
-            ('and y+height>top and y<top+jumpSize.Y then', 'and false then', 'Tablet actions lost their authored row or safe Jump gap'),
+            ('and y+height>top-8 and y<top+jump.h+8', 'and false', 'Tablet actions lost their authored row or safe Jump gap'),
+            ('local clash=x+width>left-8', 'local clash=viewport.X>=820 and x+width>left-8', 'Portrait controls intersect a native touch region'),
+            ('if dynamic then table.insert(regions,dynamic) end', 'if dynamic and viewport.X<800 then table.insert(regions,dynamic) end', 'Full-width dynamic listener displaced the Jump gap'),
+            ('dynamic.w=math.min(right,viewport.X*.5,math.max(128,viewport.X-phoneWidth-14-8))', 'dynamic.w=viewport.X*.5', 'Portrait phone lost input shortcut'),
+            ('shortcut.Visible=inset>0 and not academy.touchFlight','shortcut.Visible=inset>0','Shortcut visible over flight controls'),
+            ('or academy.usedPlacement~=academy.touchPlacement', '', 'Above Jump did not apply'),
+            ('castButton.Position=UDim2.fromOffset(inset,0)', 'castButton.Position=UDim2.fromOffset(0,0)', 'Input shortcut covers Cast'),
             ('parent.ChildRemoved:Connect(changed)', 'parent.ChildAdded:Connect(changed)', 'Tablet actions lost their authored row or safe Jump gap'),
             ('local tabletPvp=pvpCard and viewport.X>=900','local tabletPvp=false','Tablet PvP targeting still covers the opponent'),
             ('(viewport.X<900 or tabletPvp)','(viewport.X<900 or viewport.X>=900)','Baseline tablet target must cover'),

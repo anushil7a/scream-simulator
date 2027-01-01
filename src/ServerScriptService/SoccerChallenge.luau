@@ -2,6 +2,7 @@
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local Rules=require(script.Parent.CombatRules)
+local Shot=require(game:GetService("ReplicatedStorage").Shared.SoccerShot)
 local Config=require(game:GetService("ReplicatedStorage").Shared.Config)
 local compact=Config.CompactCity and Config.CityLayout.Soccer
 local Soccer={}
@@ -13,9 +14,14 @@ local gates={V(638,2.2,530),V(653,2.2,555),V(633,2.2,578),V(676,2.2,559)}
 local obstacles={V(625,2.2,540),V(645,2.2,541),V(643,2.2,568),V(655,2.2,571)}
 local goals={V(664,2.2,550),V(606,2.2,518),V(690,2.2,517),V(617,2.2,576),V(686,2.2,575)}
 local center=V(647,4,547);local minimum=V(592,0,502);local maximum=V(704,0,587)
+local pitchSurface=1.2 -- CoastalCourt top in the original city
 if compact then
  origin=compact.origin;lost=compact.lost;gates=compact.gates;obstacles=compact.obstacles;goals=compact.goals
  center=compact.center;minimum=compact.min;maximum=compact.max
+ pitchSurface=minimum.Y
+ for _,spec in ipairs(Config.CityLayout.PartSpecs or {}) do
+  if spec.id=="FootballLawn" then pitchSurface=spec.position.Y+spec.size.Y*.5;break end
+ end
 end
 local lostClue=Config.CompactCity and "the north court approach, west beach and east promenade" or "the north beach loungers, east of the pier, and the path north of this court"
 local function sphere(parent,name,size,color)
@@ -43,6 +49,7 @@ end
 local function setPhase(run,phase,seconds)
  run.phase=phase;run.phaseStarted=os.clock();run.deadline=run.phaseStarted+seconds;run.stage=1;run.position=origin;run.velocity=Vector3.zero
  run.model:SetAttribute("Phase",phase);run.ball.Position=origin;run.goal.Position=origin
+ run.model:SetAttribute("Stage",run.stage)
  if phase~="Find" then
   run.ball.Transparency=0;run.goal.Transparency=.65;run.ball.Position=origin;run.goal.Position=target(run,os.clock())
  end
@@ -57,7 +64,10 @@ function Soccer.Collect(player,index)
   setPhase(run,"Dribble",90)
   for _,position in ipairs(obstacles) do
    for tier=1,3 do
-    local cone=sphere(run.cones,"TrainingCone",2-tier*.4,Color3.fromRGB(238,141,63));cone.Shape=Enum.PartType.Cylinder;cone.Size=V(.7,2-tier*.4,2-tier*.4);cone.CFrame=CFrame.new(position.X,(compact and .35 or 1.35)+tier*.6,position.Z)*CFrame.Angles(0,0,math.pi/2)
+    local cone=sphere(run.cones,"TrainingCone",2-tier*.4,Color3.fromRGB(238,141,63))
+    cone.Shape=Enum.PartType.Cylinder
+    cone.Size=V(.7,2-tier*.4,2-tier*.4)
+    cone.CFrame=CFrame.new(position.X,pitchSurface+(tier-.5)*cone.Size.X,position.Z)*CFrame.Angles(0,0,math.pi/2)
    end
   end
   run.notify("Nick: Found them! Return to the court. Four dribble gates in 90 seconds—steer around the orange cones. Soft mic shots help!")
@@ -67,9 +77,10 @@ end
 function Soccer.Start(player,notify,complete,failed)
  Soccer.Cancel(player)
  local model=Instance.new("Model");model.Name="SoccerAttempt_"..player.UserId;model:SetAttribute("OwnerUserId",player.UserId);model.Parent=workspace.ScreamSimulatorWorld
+ model:SetAttribute("PitchSurface",pitchSurface)
  local cones=Instance.new("Folder");cones.Name="CourseCones";cones.Parent=model
  local run={model=model,cones=cones,ball=sphere(model,"ChallengeBall",2.2,Color3.fromRGB(242,233,211)),goal=sphere(model,"Target",7,Color3.fromRGB(96,224,176)),found=0,collected={},lostParts={},notify=notify,complete=complete,failed=failed}
- run.ball.Transparency=1;run.goal.Transparency=1;run.goal.Material=Enum.Material.Neon
+ run.ball.Transparency=1;run.goal.Transparency=1;run.goal.Material=Enum.Material.Neon;run.goal.CastShadow=false
  caption(run.ball,player.DisplayName.." · Nick's challenge")
  setPhase(run,"Find",120);runs[player]=run
  for i,pos in ipairs(lost) do
@@ -84,41 +95,57 @@ function Soccer.Hit(player,beamOrigin,direction,length,width,power)
  local run=runs[player];if not run or run.phase=="Find" then return end
  if (run.position-beamOrigin).Magnitude>35 or not Rules.InBeam(beamOrigin,direction,run.position,length,width,1.1) then return end
  local flat=V(direction.X,0,direction.Z);if flat.Magnitude<.05 then return end
- run.velocity=flat.Unit*(12+math.clamp(power,0,1)*34)
+ run.velocity=flat.Unit*Shot.Speed(power)
  return true
 end
-local function segmentDistance(a,step,point)
- local denominator=step:Dot(step);local alpha=denominator>.000001 and math.clamp((point-a):Dot(step)/denominator,0,1) or 0
- return (a+step*alpha-point).Magnitude
+local segmentDistance=Shot.SegmentDistance
+local function failure(run,root,h,now)
+ local reason
+ if not root or not h then reason="Avatar reset"
+ elseif h.Health<=0 then reason="Knocked out"
+ elseif now>run.deadline then reason="Time's up"
+ elseif (root.Position-center).Magnitude>150 then reason="Left the court"
+ else return end
+ local score=if run.phase=="Find" then run.found.."/"..#lost.." balls"
+  elseif run.phase=="Dribble" then (run.stage-1).."/"..#gates.." gates"
+  else (run.stage-1).."/"..#goals.." targets"
+ local cost=run.phase=="Dribble" and run.penaltySeconds
+ local notice="Nick · "..reason.." · "..score
+ if cost then notice..=" · Cones cost "..cost.."s" end
+ return {reason=reason,score=score,notice=notice..". At the court, choose Retry or open Quests."}
 end
-Players.PlayerRemoving:Connect(Soccer.Cancel)
-Run.Heartbeat:Connect(function(dt)
+local function stepRuns(dt)
+ if next(runs)==nil then return end
  dt=math.min(dt,.1);local now=os.clock()
  for player,run in pairs(runs) do
   local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
   local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-  if not root or not h or h.Health<=0 or now>run.deadline or (root.Position-center).Magnitude>150 then
+  local result=failure(run,root,h,now)
+  if result then
    local failed=run.failed;Soccer.Cancel(player)
-   if failed then failed() else run.notify("Nick: Let's retry at the court!") end
+   if failed then failed(result) else run.notify(result.notice) end
    continue
   end
   if run.phase=="Find" then continue end
   local goal=target(run,now);run.goal.Position=goal
   local old=run.position;local step=run.velocity*dt;local nextPosition=old+step
   local blocked=false
-  if run.phase=="Dribble" and run.velocity.Magnitude>1 then
-   for _,cone in ipairs(obstacles) do if segmentDistance(old,step,cone)<2 then
+  if run.phase=="Dribble" and run.velocity.Magnitude>Shot.StopSpeed then
+   for _,cone in ipairs(obstacles) do if segmentDistance(old,step,cone)<Shot.ConeRadius then
     run.velocity=-run.velocity*.25;blocked=true
-    if now>(run.nextConePenalty or 0) then run.deadline-=3;run.nextConePenalty=now+2;run.notify("Cone clipped! -3 seconds. Use softer shots around it.") end
+    if now>(run.nextConePenalty or 0) then
+     run.deadline-=3;run.penaltySeconds=(run.penaltySeconds or 0)+3;run.nextConePenalty=now+2
+     run.notify("Cone clipped! -3 seconds. Use softer shots around it.")
+    end
     break
    end end
   end
   if nextPosition.X<minimum.X or nextPosition.X>maximum.X or nextPosition.Z<minimum.Z or nextPosition.Z>maximum.Z then
    run.position=origin;run.velocity=Vector3.zero;run.notify("Out of bounds! Ball reset; your completed gates remain, but the timer keeps running.")
   elseif not blocked then
-   run.position=nextPosition;run.velocity*=math.exp(-1.05*dt)
-   local radius=run.phase=="Dribble" and 4.5 or run.stage>=4 and 3.5 or 4.5
-   if run.velocity.Magnitude>1 and segmentDistance(old,step,goal)<radius then
+   run.position=nextPosition;run.velocity*=math.exp(-Shot.Drag*dt)
+   local radius=Shot.Radius(run.phase,run.stage)
+   if run.velocity.Magnitude>Shot.StopSpeed and segmentDistance(old,step,goal)<radius then
     run.stage+=1
     if run.phase=="Dribble" and run.stage>#gates then
      run.cones:ClearAllChildren();setPhase(run,"Targets",120)
@@ -127,6 +154,7 @@ Run.Heartbeat:Connect(function(dt)
      local complete=run.complete;Soccer.Cancel(player);complete();continue
     else
      run.velocity*=.3
+     run.model:SetAttribute("Stage",run.stage);run.goal.Position=target(run,now)
      if run.phase=="Targets" and run.stage==4 then run.velocity+=V(6,0,0);run.notify("Nick: My assist drifts RIGHT! Compensate before the moving target.")
      else run.notify((run.phase=="Dribble" and "Gate " or "Target ")..(run.stage-1).." cleared · "..math.ceil(run.deadline-now).."s left") end
     end
@@ -134,5 +162,9 @@ Run.Heartbeat:Connect(function(dt)
   end
   run.ball.CFrame=CFrame.new(run.position)*CFrame.Angles(0,0,now*run.velocity.Magnitude*.25)
  end
-end)
+end
+if not Config.ResonanceLayout then
+ Players.PlayerRemoving:Connect(Soccer.Cancel)
+ Run.Heartbeat:Connect(stepRuns)
+end
 return Soccer

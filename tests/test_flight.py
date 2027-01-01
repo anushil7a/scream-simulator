@@ -13,19 +13,21 @@ mt.__index=function(a,k)if k=='Magnitude'then return math.sqrt(a.X*a.X+a.Y*a.Y+a
 V.zero=V.new(0,0,0);local Vector3=V
 local typeof=function(v)return type(v)=='table' and getmetatable(v)==mt and 'Vector3' or type(v)end
 local function cf(pos)return setmetatable({Position=pos,LookVector=V.new(0,0,-1)},{__add=function(a,d)return cf(a.Position+d)end})end
-local studio=true;local game={GameId=0,PlaceId=0,GetService=function()return {IsStudio=function()return studio end}end}
+local onFrame;local time=0;local os={clock=function()return time end}
+local heartbeat={Connect=function(_,fn)onFrame=fn;return {Disconnect=function()onFrame=nil end} end}
+local studio=true;local game={GameId=0,PlaceId=0,GetService=function()return {IsStudio=function()return studio end,Heartbeat=heartbeat}end}
 local RaycastParams={new=function()return {}end};local Enum={RaycastFilterType={Exclude='Exclude'}}
 local obstruction;local casts=0
 local workspace={Blockcast=function(_,frame,size,delta,params)casts+=1;check(params.RespectCanCollide==true,'Collision filtering lost');return obstruction end}
 local function fixture(anchored)
- local c={Parent=true};local root={Parent=c,Anchored=anchored==true,CFrame=cf(V.new(0,10,0)),owner='original',auto=false}
+ local c={Parent=true};local root={Parent=c,Size=V.new(2,2,1),Anchored=anchored==true,CFrame=cf(V.new(0,10,0)),owner='original',auto=false}
  setmetatable(root,{__index=function(t,k)if k=='Position'then return t.CFrame.Position end end})
  function root:IsA(t)return t=='BasePart'end
  function root:GetNetworkOwnershipAuto()return self.auto end
  function root:GetNetworkOwner()return self.owner end
  function root:SetNetworkOwner(v)self.owner=v end
  function root:SetNetworkOwnershipAuto()self.auto=true end
- local h={Parent=c,Health=100,AutoRotate=true}
+ local h={Parent=c,Health=100,AutoRotate=true,HipHeight=2}
  function c:FindFirstChild(name)if name=='HumanoidRootPart'then return root end end
  function c:FindFirstChildOfClass(name)if name=='Humanoid'then return h end end
  local p={Character=c,attrs={}};function p:SetAttribute(k,v)self.attrs[k]=v end
@@ -51,7 +53,7 @@ check(not Flight.Start(p,s,true,bounds,0),'Duplicate start overwrote origin')
 for _,arg in ipairs({{x=2,y=0,z=0},{x=0,y=0,z=0,speed=99},{x=0,y=0,z=0,camera=1},{x=0,y=0},{x=0/0,y=0,z=0}})do check(not Flight.Input(p,s,arg,.01),'Invalid input accepted')end
 check(Flight.Input(p,s,{x=1,y=1,z=1},.01),'Valid input rejected')
 Flight.Step(p,s,true,bounds,.1,1)
-check(math.abs((root.Position-V.new(0,10,0)).Magnitude-3.2)<.00001,'Speed/diagonal/dt cap failed')
+check(math.abs((root.Position-V.new(0,10,0)).Magnitude-32*(.1-(1-math.exp(-2.4))/24))<.00001,'Speed/diagonal/dt cap failed')
 check(root.Position.Z<0,'Positive z did not move forward')
 local pos=root.Position;Flight.Step(p,s,true,bounds,.5,.1);check((root.Position-pos).Magnitude==0,'Stale input kept moving')
 check(not Flight.Input(p,s,{x=1,y=0,z=0},.1),'Old timestamp accepted')
@@ -59,6 +61,23 @@ Flight.Input(p,s,{x=1,y=0,z=0},.51);obstruction={Distance=.5};pos=root.Position;
 check(math.abs((root.Position-pos).Magnitude-.4)<.00001,'Blockcast did not stop at obstacle');obstruction=nil
 Flight.Stop(p,s);check(not Flight.Active(s) and not root.Anchored and h.AutoRotate and root.owner=='original' and not p.attrs.TestFlight,'Restore failed')
 check((root.Position-V.new(0,10,0)).Magnitude==0,'Original position not restored');Flight.Stop(p,s)
+-- Run the full-game callback at three frame rates over equal elapsed time.
+bounds.check=function(candidate)return candidate==p end
+for _,fps in {30,60,120} do
+ p,s,root,h=fixture();time=0;check(Flight.Start(p,s,true,bounds,0) and onFrame,'No Heartbeat driver')
+ check(Flight.Input(p,s,{x=.5,y=0,z=0},0),'Analog direction refused')
+ local last=0;local previousCallback=onFrame
+ for i=1,fps/5 do
+  time=i/fps;onFrame(1/fps)
+  check(root.Position.X>last and root.Position.X-last<=16/fps+.0001,'Dropped frame or velocity cap exceeded')
+  last=root.Position.X
+ end
+ check(math.abs(last-16*(.2-(1-math.exp(-4.8))/24))<.00001,'Frame rate changed total displacement')
+ Flight.Stop(p,s,true)
+ check(onFrame==nil and root.Position.X==last and not root.Anchored and h.AutoRotate and root.owner=='original','Voluntary stop snapped back or leaked flight')
+ previousCallback(.1);check(root.Position.X==last,'Stale frame moved landed player')
+end
+bounds.check=nil
 for _,mode in ipairs({'auth','baseline','death','respawn','root','studio'})do
  p,s,root,h=fixture();Flight.Start(p,s,true,bounds,1)
  if mode=='baseline'then s.testBaseline=nil elseif mode=='death'then h.Health=0 elseif mode=='respawn'then p.Character={} elseif mode=='root'then root.Parent=nil elseif mode=='studio'then studio=false end

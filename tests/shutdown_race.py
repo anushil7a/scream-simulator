@@ -30,7 +30,7 @@ local store={UpdateAsync=function(_,key,transform)
  end
  if result~=nil then records[key]=result end;return result
 end}
-local Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),MaxLevel=100,XPToNext=function()return 1000 end,Sounds={},Auras={Gold=true},
+local Config={StyleKit=require("../src/ReplicatedStorage/Shared/StyleKit"),Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),MaxLevel=100,XPToNext=function()return 1000 end,Sounds={},Auras={Gold=true},
  Quests={{id='garden',name='Garden',goal=3,coins=40,xp=100}},Progression={Challenges={},Normalize=function(l,x)return l or 1,x or 0 end},
  GetSound=function()return {id='TinyAah',level=1} end}
 Config.GetQuest=function(id)for _,q in ipairs(Config.Quests)do if q.id==id then return q end end end
@@ -81,6 +81,12 @@ pauseLoad=true
 local joining={UserId=3,Parent=true}
 local loadThread=coroutine.create(function()joinTracked(joining)end)
 check(step(loadThread)=='load' and joinsInFlight==1,'Join did not yield in actual profile load')
+-- A second startup notification must not queue another profile load behind
+-- the first lease, acquire a temporary fallback or extend shutdown.
+local duplicate=coroutine.create(function()joinTracked(joining)end)
+local queued=#queue
+step(duplicate)
+check(coroutine.status(duplicate)=='dead' and joinsInFlight==1 and #queue==queued,'Duplicate notification started another acquisition')
 duringSave=function()
  handler(late,'ClaimQuest','garden')
  coins(late,7);xp(late,9) -- also exercise late combat reward helpers
@@ -111,7 +117,9 @@ local reloaded,ok=Profiles.Load(2);check(ok and reloaded.coins==10 and not reloa
 check(#warnings==0,'Unexpected save/join warning')
 -- Track exceptions too, so BindToClose cannot wait forever on a failed load.
 closing=false;local originalLoad=Profiles.Load;Profiles.Load=function()error('injected load failure')end
-joinTracked({UserId=5,Parent=true});check(joinsInFlight==0 and #warnings==1,'Failed load leaked tracked join')
+local retry={UserId=5,Parent=true}
+joinTracked(retry);check(joinsInFlight==0 and #warnings==1,'Failed load leaked tracked join')
+joinTracked(retry);check(joinsInFlight==0 and #warnings==2,'Failed load blocked a later retry')
 Profiles.Load=originalLoad
 local function lateJoin(id,departed)
  closing=false;shutdownSaveDeadline=nil;pauseLoad=true
@@ -242,6 +250,8 @@ def run(source,expected=None):
 run(code)
 if '--negative-controls' in sys.argv:
     for old,new,expected in (
+        (' or joiningPlayers[p] then return end',' then return end','Duplicate notification started another acquisition'),
+        ('joiningPlayers[p]=nil','-- leaked admission','Failed load blocked a later retry'),
         ('s.testBaseline or s.data,true,deadline','s.testBaseline or s.data,true','Final worker started a new write after shutdown deadline'),
         ('task.wait(remaining and math.min(.05,remaining) or .05)','task.wait(.05)','Lock wait did not cap its sleep at the deadline'),
         ('commit(userId,session,operation,deadline)\n    if release','commit(userId,session,operation)\n    if release','Late failure started another write or claimed release'),

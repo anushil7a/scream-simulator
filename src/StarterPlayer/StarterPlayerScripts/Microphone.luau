@@ -35,7 +35,37 @@ function Microphone:Interrupt()
  self.interruptionEpoch+=1;self.ready=false;self.power=0;self:CancelCalibration();self:Cancel()
 end
 function Microphone:CancelCalibration()
- self.phase=nil;self.phaseStarted=nil;self.quiet={};self.spoken={}
+ self.phase=nil;self.phaseStarted=nil;self.quiet={};self.spoken={};self.calibrationMessage=nil
+end
+local function connectAnalyzer(input,analyzer)
+ local wire=Instance.new('Wire');wire.SourceInstance=input;wire.TargetInstance=analyzer;wire.Parent=analyzer
+ return wire
+end
+-- Assigned endpoints don't guarantee a connected audio graph. Silence on a
+-- connected wire is valid. Fence capture immediately, but allow startup time
+-- before showing a fault or repairing the wire once per interruption.
+function Microphone:WireReady()
+ if self.wire.Connected then
+  self.wireLostAt=nil;self.wireRetried=false
+  return true
+ end
+ local now=os.clock()
+ if not self.wireLostAt then
+  self.wireLostAt=now
+  self:Interrupt()
+ end
+ if now-self.wireLostAt>=MISSING_INPUT_GRACE then
+  self.signalUnavailable=true
+  self.status='Microphone signal unavailable. Check your input.'
+  if not self.wireRetried then
+   self.wireRetried=true
+   self.wire:Destroy()
+   self.wire=connectAnalyzer(self.input,self.analyzer)
+  end
+ else
+  self.status='Waiting for Roblox microphone connection…'
+ end
+ return false
 end
 function Microphone:FindInput(background)
  if self.destroyed then return nil end
@@ -62,8 +92,8 @@ function Microphone:FindInput(background)
  self.nextInputSearchAt=nil;self.inputMissingSince=nil;self.missingInput=false
  self.input=input
  local analyzer=Instance.new('AudioAnalyzer');analyzer.Name='ScreamInputMeter';analyzer.SpectrumEnabled=false;analyzer.Parent=Players.LocalPlayer
- local wire=Instance.new('Wire');wire.SourceInstance=input;wire.TargetInstance=analyzer;wire.Parent=analyzer
- self.analyzer=analyzer;self.wire=wire
+ self.analyzer=analyzer;self.wire=connectAnalyzer(input,analyzer)
+ self.wireLostAt=nil;self.wireRetried=false;self.signalUnavailable=false
  self.status='Microphone input found. Beams stay OFF until you turn them on.'
  return input
 end
@@ -73,8 +103,9 @@ function Microphone:Calibrate()
  if not self.eligible or not input then self.status='Enable Roblox voice and reconnect your microphone first.';return end
  if input.Muted then self:HandleMute();self.status='Unmute using the Roblox microphone control, then calibrate.';return end
  if input.Active==false then self:HandleInactive();return end
+ if not self:WireReady() then return end
  -- A new attempt supersedes the previous calibration, including failed retries.
- self:Cancel();self.model=Power.new();self.power=0;self.ready=false;self.phase='quiet';self.phaseStarted=os.clock();self.quiet={};self.spoken={}
+ self:Cancel();self:CancelCalibration();self.model=Power.new();self.power=0;self.ready=false;self.phase='quiet';self.phaseStarted=os.clock()
  self.status='Calibration 1/2: stay quiet for two seconds.'
 end
 function Microphone:Cancel()
@@ -85,17 +116,18 @@ function Microphone:Begin()
  local input=self:FindInput();if not input then return false end
  if input.Muted then self:HandleMute();return false end
  if input.Active==false then self:HandleInactive();return false end
- if not self.ready then return false end
+ if not self:WireReady() or not self.ready then return false end
  self.model:BeginCapture();self.captureStarted=os.clock();return true
 end
 function Microphone:CapturePower()
- return self.captureStarted and self.ready and self.model:CapturePower() or 0
+ return self.captureStarted and self.ready and self:WireReady() and self.model:CapturePower() or 0
 end
 function Microphone:Release()
  local input=not self.destroyed and self:FindInput()
  if not input then self:Cancel();return 0,'Microphone capture canceled. Try again.' end
  if input.Muted then self:HandleMute();return 0,'Microphone muted. Unmute in Roblox to continue.' end
  if input.Active==false then self:HandleInactive();return 0,self.status end
+ if not self:WireReady() then return 0,self.status end
  local started=self.captureStarted;self.captureStarted=nil
  if not started or not self.ready then self.model:BeginCapture();return 0,'Microphone capture canceled. Try again.' end
  local elapsed=os.clock()-started
@@ -111,6 +143,7 @@ function Microphone:HandleMute()
 end
 -- Active is publicly readable; only Roblox controls it. Do not use restricted IsReady.
 function Microphone:HandleInactive()
+ self.inactiveSince=self.inactiveSince or os.clock()
  if not self.wasInactive then self:Interrupt() end
  self.wasInactive=true;self.ready=false;self:CancelCalibration();self:Cancel();self.model:Reset();self.power=0
  self.status='Microphone input inactive. Check Roblox microphone controls and your input.'
@@ -123,6 +156,7 @@ function Microphone:Step(dt)
  end
  if not self.eligible then self.power=0;return end
  local input=self:FindInput(true)
+ if not input or input.Active~=false then self.inactiveSince=nil end
  if not input then
   self.missingInput=self.missingInput or (self.inputMissingSince~=nil and os.clock()-self.inputMissingSince>=MISSING_INPUT_GRACE)
   self.status=self.missingInput and 'No Roblox microphone input found. Check the microphone controls in Roblox Voice.'
@@ -133,6 +167,7 @@ function Microphone:Step(dt)
   self:HandleMute();return
  end
  if input.Active==false then self:HandleInactive();return end
+ if not self:WireReady() then return end
  if self.wasInactive then
   self.wasInactive=false
   if not self.model.calibrated and not self.phase then self.status='Microphone input active. Beams stay OFF until you turn them on.' end
@@ -155,8 +190,13 @@ function Microphone:Step(dt)
  if self.phase then
   table.insert(self.phase=='quiet' and self.quiet or self.spoken,rms)
   if os.clock()-self.phaseStarted>=2 then
-   if self.phase=='quiet' then self.phase='voice';self.phaseStarted=os.clock();self.status='Calibration 2/2: use a comfortable strong voice for two seconds.'
-   else local ok,message=self.model:Calibrate(self.quiet,self.spoken);self.phase=nil;self.ready=ok;self.status=ok and 'Calibration complete. Follow the voice meter to attack.' or message end
+   if self.phase=='quiet' then self.phase='voice';self.phaseStarted=os.clock();self.status='Speak comfortably for two seconds.'
+   else
+    local ok,message=self.model:Calibrate(self.quiet,self.spoken)
+    self:CancelCalibration() -- Discard the local volume samples immediately.
+    self.ready=ok;self.calibrationMessage=ok and '3 / 3   Aim, turn beams on, then speak.' or message
+    self.status=self.calibrationMessage
+   end
   end
  else self.ready=true;self.status='Microphone ready • live input detected' end
  if self.captureStarted and os.clock()-self.captureStarted<=1.25 then self.model:Capture(self.power) end

@@ -22,6 +22,9 @@ local Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),VoiceC
 for _,id in ipairs({'garden','practice_beams'})do table.insert(Config.Quests,{id=id,name=id,description='Task',goal=3,event='PracticeBeam',xp=60,coins=25,menuAvailable=id=='practice_beams'})end
 function Config.GetQuest(id)for _,q in ipairs(Config.Quests)do if q.id==id then return q end end end
 local p={};local s={activeQuest='garden',questAttempt=1,data={coins=2000,xp=0,aura='Blue',useCustomColor=false,amplifierOwned=false,amplifierEquipped=false,availableQuests={garden=true},quests={garden={progress=1,claimed=false},practice_beams={progress=2,claimed=false}},achievements={}}}
+local attrs={}
+function p:GetAttribute(key)return attrs[key]end
+function p:SetAttribute(key,value)attrs[key]=value end
 local sessions={[p]=s};local Soccer={Cancel=function()end};local Commerce={Multiplier=function()return 1 end}
 local function parts()return nil,nil end
 local function state()end;local function coins(_,v)s.data.coins+=v;return v end;local function xp(_,v)s.data.xp+=v;return v end
@@ -71,8 +74,10 @@ local function cancelCapture()effects.cancel+=1 end
 local function setSprint()effects.sprint+=1 end
 local mic={status="unavailable",eligible=false,checkPending=false,Check=function()effects.retry+=1 end,Calibrate=function()effects.calibrate+=1 end}
 local sustainedControl={SetArmed=function()effects.disarm+=1 end};local sustainedRules=require("../src/ReplicatedStorage/Shared/SustainedAttack")
+academy.gearPreview=require("../src/StarterPlayer/StarterPlayerScripts/GearPreview").new(Config.VoiceCombat,sustainedRules)
 local UIS={TouchEnabled=false,PreferredInput=Enum.PreferredInput.KeyboardAndMouse};Config.DodgeCooldown=3;Config.SprintDuration=4;Config.SprintRecovery=3;Config.SprintRegenDelay=1
 local attackAudio={level='NORMAL'};local gameplayAudio={enabled=true};local gameplayAudioSettings={Ready=function()return false end}
+local buttonFeedback={menu={enabled=true,SetEnabled=function(self,on)self.enabled=on end,Clear=function()end}}
 '''
 def assemble(client,server):
  shop_lifecycle=client[client.index('local shopUsed=false'):client.index('ownClient(clearShop)')] if 'local shopUsed=false' in client else ''
@@ -91,7 +96,7 @@ def assemble(client,server):
  gear=server[server.index(' elseif verb=="Gear" then'):server.index(' elseif verb=="Megaphone" then')]
  dispatch='local function dispatch(verb,arg) if false then return'+gear+branches+' end end\n'
  return '\n'.join([setup,stop,micro,dispatch,ui,shop_lifecycle,close,toggle,reward,render,convdecl,orderconv,closeconv,show,open_helper])+r'''
-local f={s=s,sent=sent,modal=modal,conversation=conversationPanel,effects=effects}
+local f={s=s,sent=sent,modal=modal,conversation=conversationPanel,effects=effects,attrs=attrs}
 function f.open(tab)snapshot();toggleTab(tab)end
 function f.tab(tab)tabs[tab].callback()end
 function f.rerender()snapshot();render()end
@@ -272,11 +277,23 @@ f=fixture();f.open('Settings');f.selectSetting('RetryVoiceAccess');f.finishMicCh
 check(f.focus().Name=='Settings','Removed setting did not fall back to its tab')
 f=fixture();f.open('Settings');f.selectSetting('Volume');f.open('Style')
 check(f.focus().Name=='Style','Settings focus leaked to another tab')
+-- A music control only exists while the local world track is available.
+f=fixture();f.open('Settings')
+check(not f.selectSetting('WorldMusic'),'Music button shown before a track is ready')
+f.attrs.WorldMusicReady=true;f.rerender()
+local track=f.selectSetting('WorldMusic')
+check(track and track.Text=='LOW','Ready track lost its default level')
+track.callback()
+check(track.Text=='NORMAL' and f.attrs.WorldMusicLevel=='NORMAL' and #f.sent==0,'Music setting did not stay local')
+f.attrs.WorldMusicReady=nil;f.rerender();track.callback()
+check(f.focus().Name=='Settings' and not f.selectSetting('WorldMusic'),'Retired music control kept focus')
+check(f.attrs.WorldMusicLevel=='NORMAL' and #f.sent==0,'Retired music callback changed the mix')
 print('PASS',n,'registered panel callbacks with actual quest/style server helpers; mocked GUI/session')
 '''
 def run(client,error=None,case=None,server=server):
  code=assemble(client,server).replace('return buttons.Choice.callback','return buttons.QuestChoice.callback')
- refresh=client[client.index(' if data.conversation then showConversation(data.conversation)'):client.index(' if modal.Visible then render() end\nend)',client.index(' if data.conversation then showConversation(data.conversation)'))] if ' if data.conversation then showConversation(data.conversation)' in client else ''
+ start=client.index(' if data.conversation then showConversation(data.conversation)')
+ refresh=client[start:client.index(' if academy.arcadeOpen then academy.arcade:Sync(data)',start)]
  code=code.replace('__VENDOR_STATE_REFRESH__',refresh)
  if not a.baseline:
   choice_start=client.index(' local function choice(text,callback)')
@@ -298,9 +315,11 @@ if a.baseline:
  def historical(client,error,case=None):
   run(client,error,case,server=server.replace(current_abandon,old_abandon))
  old=subprocess.check_output(['git','show','edc9442:'+path],cwd=R,text=True,encoding='utf-8');historical(old,'Stale menu abandon erased newer attempt','baseline')
- historical(old,'Menu stale abandon: hidden')
- # Isolate NPC/Style baseline cases so the first known failure cannot mask them.
+ # Isolate the historical lifecycle regressions. edc9442 also predates the
+ # current vendor affordability UI, which would mask the stale menu event.
  saved=checks
+ checks=saved[saved.index("for _,mode in ipairs"):]
+ historical(old,'Menu stale abandon: hidden')
  checks=checks[checks.index("for _,mode in ipairs",checks.index("for _,mode in ipairs")+1):];historical(old,'NPC stale accept: hidden')
  checks=saved[saved.index("for _,name in ipairs({'MicroSpeaker','BaseColor'})"):];historical(old,'Stale Style changed economy/color: closeMicroSpeaker')
  checks=checks.replace("{'MicroSpeaker','BaseColor'}","{'BaseColor','MicroSpeaker'}");historical(old,'Stale Style changed economy/color: closeBaseColor')
@@ -317,7 +336,9 @@ else:
   restore='GuiService.SelectedObject=replacement'
   assert c.count(restore)==1
   run(c.replace(restore,'GuiService.SelectedObject=tabs.Settings'),'Settings refresh discarded controller focus')
-  run(c.replace('if selected=="Settings" or selected=="Screams" or selected=="Quests" or (selected=="Map"','if selected=="Screams" or selected=="Quests" or (selected=="Map"'),'Settings refresh left selection offscreen')
+  reveal='if allowReading or selected=="Screams" or selected=="Quests" or (selected=="Map"'
+  assert c.count(reveal)==1
+  run(c.replace(reveal,reveal.replace('allowReading or ','')),'Settings refresh left selection offscreen')
   gear_intent='action:FireServer("Gear",{id=item.id,intent=canBuy and "buy" or equipped and "unequip" or "equip"})'
   assert c.count(gear_intent)==1
   run(c.replace(gear_intent,'action:FireServer("Gear",item.id)'),'Repeated Buy & Equip removed the purchased gear')

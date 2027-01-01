@@ -40,14 +40,22 @@ def prepare_overworld(work, *, local_review):
     server = work / "src/ServerScriptService"
     shared = work / "src/ReplicatedStorage/Shared"
     client = work / "src/StarterPlayer/StarterPlayerScripts"
-    for name in ("Arena", "Regions", "Nexus", "Expedition", "Ridgelines", "Districts", "StormbreakCove"):
+    for name in ("Arena", "Regions", "Nexus", "Market", "Expedition", "Ridgelines",
+                 "Districts", "StormbreakCove", "Venues", "CoastalDetail", "Groundworks"):
         shutil.copy2(STAGE / f"{name}.luau", server)
     shutil.copy2(STAGE / "Atmosphere.client.luau", client)
     shutil.copy2(STAGE / "Survey.client.luau", client)
     shutil.copy2(STAGE / "Clockwork.client.luau", client)
+    shutil.copy2(STAGE / "VenueResponse.client.luau", client)
+    shutil.copy2(STAGE / "Retry.client.luau", client)
+    shutil.copy2(STAGE / "WaterHazard.luau", server)
+    replace_once(server / "Bootstrap.server.luau", "local sessions={}",
+                 'local sessions={}\nrequire(script.Parent.WaterHazard)(sessions)')
     if local_review:
         script = server / "Bootstrap.server.luau"
         replace_once(script, "local TestFlight=", 'if not game:GetService("RunService"):IsStudio() or game.PlaceId ~= 0 or game.GameId ~= 0 then return end\nlocal TestFlight=')
+    replace_once(server / "World.luau", 'require(script.Parent.Map10Finish).Build(parent)',
+                 'require(script.Parent.Map10Finish).Build(parent,true)')
     replace_once(server / "Bootstrap.server.luau", "World.Build()", """World.Build()
 local stage = Instance.new("Folder")
 stage.Name = "MasterOverworld"
@@ -55,7 +63,12 @@ stage.Parent = workspace.ScreamSimulatorWorld
 require(script.Parent.Arena)(stage)
 require(script.Parent.Regions)(stage)
 require(script.Parent.Districts)(stage)
+require(script.Parent.Venues)(stage)
+require(script.Parent.CoastalDetail)(stage)
 require(script.Parent.Nexus)(stage)
+require(script.Parent.Market)(stage)
+require(script.Parent.Groundworks)(stage)
+require(script.Parent.Map10Finish).PersistSkyline(stage.Parent,stage.Parent.Map10Finishing,stage["Inferno Caldera"]["Caldera summit"])
 task.spawn(require(script.Parent.Ridgelines))""")
     prepare_daily(server, local_review=local_review)
     replace_once(shared / "CompactLayout.luau", 'name="1 Academy"', 'name="1 Nexus City"')
@@ -73,6 +86,11 @@ task.spawn(require(script.Parent.Ridgelines))""")
     apply_arena(shared, client)
     clear_old_planting_trim(server / "Map10FinishGeometry.luau")
     apply_nexus(server, client)
+    # Keep sea haze local to the island. The PvP skyline has its own lighting.
+    replace_once(server / "World.luau", "haze.Haze = 0.34",
+                 "haze.Density = 0.30; haze.Offset = 0.10; haze.Haze = 1.05")
+    from compact_island import apply as compact_island
+    compact_island(shared, server)
 
 
 def build():

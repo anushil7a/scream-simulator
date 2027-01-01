@@ -32,6 +32,8 @@ local hasGardens=Config.CompactCity==true
 local academy={
  guideMenu=function()end,
  NavigationCatalog={Resolve=function(kind,id,value)
+  if kind=="place" and id=="training" then return {} end
+  if kind=="place" and (id=="coast" or id=="market") then return {} end
   if hasGardens and kind=="place" and id=="gardens" then return {} end
   if kind=="quest" then return value.questNavigation and value.questNavigation[id] end
  end},
@@ -42,11 +44,13 @@ local content={Size={X={Offset=-40}}}
 MENU_CONTENT_WIDTH
 local messages,buttons,calls,cards,order={},{},{},{},{}
 local function info(text)table.insert(messages,text);table.insert(order,{kind="info",text=text})end
+local function frame()return {}end
 local function card()local c={labels={}};table.insert(cards,c);table.insert(order,{kind="card",card=c});return c end
 local function label(c,text)table.insert(messages,text);table.insert(c.labels,text);return {}end
 local function button(c,id,text,size,pos,fn)buttons[id]={text=text,call=fn,card=c,height=size.Y,pos=pos};c.button=id;return {}end
 local action={FireServer=function(_,verb,id)table.insert(calls,{verb,id})end}
-local function render(value,isNarrow)
+local render
+local function renderQuest(value,isNarrow)
  data=value;narrow=isNarrow;gui.AbsoluteSize.X=isNarrow and 390 or 1280;messages={};buttons={};calls={};cards={};order={}
 """
 if not args.baseline:
@@ -68,7 +72,7 @@ local function equal(a,b)
  for k in pairs(b)do if a[k]==nil then return false end end
  return true
 end
-local expected={nick={1,1800,1200},garden={3,130,80},beach={6,100,50},delivery={1,120,60},crowd={1,100,40},sprint={1,120,50},dodge={3,160,70},arena={1,180,80},practice_beams={3,60,25},arena_assist={1,120,50}}
+local expected={nick={1,1800,1200},garden={3,130,80},beach={6,130,60},delivery={1,120,60},crowd={1,100,40},sprint={1,120,50},dodge={3,160,70},arena={1,180,80},practice_beams={3,60,25},arena_assist={1,120,50}}
 check(#Config.Quests==10,'City quest definitions unexpectedly changed')
 if Config.HasGardenPvp() then
  check(Config.GetQuest('beach').description:find('lower Garden terraces',1,true)~=nil,'Beach quest hid the Garden route warning')
@@ -80,37 +84,57 @@ for _,q in ipairs(Config.Quests)do
  local e=expected[q.id];check(e and q.goal==e[1] and q.xp==e[2] and q.coins==e[3],'Quest identity/goal/rewards changed')
 end
 local catalog=copy(Config.Quests)
-local combat={crowd=true,dodge=true,arena=true,practice_beams=true,arena_assist=true}
+render=function()renderQuest(data,narrow)end
+local combat={crowd=true,dodge=true,arena=true,practice_beams=true,arena_assist=true,nick=true}
+local soloTitle,voiceTitle='NO MIC NEEDED','COMBAT  ·  Mic required for PvP'
 local function grouped(count)
  local group;local headings={};local seen={};local sequence={}
  for _,entry in ipairs(order)do
-  if entry.kind=='info' and (entry.text=='BEAM COMBAT TASKS' or entry.text=='OPTIONAL CITY ACTIVITIES')then
+  if entry.kind=='info' and (entry.text==voiceTitle or entry.text==soloTitle)then
    group=entry.text;table.insert(headings,group)
   elseif entry.kind=='card' and expected[entry.card.button]then
    local id=entry.card.button
    check(not seen[id],'Quest card duplicated');seen[id]=true;table.insert(sequence,id)
-   check(group==(combat[id] and 'BEAM COMBAT TASKS' or 'OPTIONAL CITY ACTIVITIES'),'Quest in wrong group')
+   check(group==(combat[id] and voiceTitle or soloTitle),'Quest in wrong group')
   end
  end
- check(#headings==2 and headings[1]=='BEAM COMBAT TASKS' and headings[2]=='OPTIONAL CITY ACTIVITIES','Combat quest group is not first')
+ check(#headings==2 and headings[1]==soloTitle and headings[2]==voiceTitle,'Solo quest group is not first')
  check(#sequence==count,'Visible quest count changed')
- check(sequence[1]=='crowd' and sequence[2]=='dodge' and sequence[3]=='arena','Combat quests not prioritized')
+ check(sequence[1]=='garden' and sequence[2]=='beach' and sequence[3]=='delivery','Solo quests not prioritized')
  return sequence
 end
 local function renderChecked(value,isNarrow)
- local before=copy(value);render(value,isNarrow)
+ local before=copy(value);renderQuest(value,isNarrow)
  check(equal(value,before),'Rendering mutated player quest/save state')
  check(equal(Config.Quests,catalog),'Rendering reordered or mutated quest catalog')
 end
 for _,isNarrow in ipairs({false,true})do
+ academy.creditOpen=false
+ renderChecked({level=1,quests={}},isNarrow)
+ local rookie=buttons.Guide_TrainingCourt
+ check(order[1].card==rookie.card and rookie.text=="GUIDE TO ROOKIE" and rookie.height==44 and rookie.pos[4]<=10,'Fresh profile guide below first screen')
+ rookie.call()
+ check(#calls==0 and routes[#routes][1]=="place" and routes[#routes][2]=="training",'Training guide changed progress or selected wrong target')
  local value={level=60,training='Elite',combatChallenges={fighters=2,cover=4,elite=1},quests={},availableQuests={}}
  renderChecked(value,isNarrow)
+ check(not table.concat(messages," "):find("10%+ damage",1,true) and buttons.Guide_TrainingCourt.text=="GUIDE TO ELITE","Credit not folded or wrong tier")
+ buttons.CreditHelp.call()
  local text=table.concat(messages,' | ')
  check(not text:find('Destroy 5',1,true) and not text:find('Help defeat 2',1,true),'Retired challenge displayed')
  local _,count=text:gsub('XP on completion','')
  check(count==1 and text:find('2/3',1,true),'Active training challenge missing or duplicated')
  check(text:find('deal 10%+ damage',1,true) and text:find('Each KO or assist counts once',1,true) and not text:find('Break objects',1,true),'Training credit or non-destruction guidance changed')
  check(text:find('no more than 20 levels above',1,true)~=nil,'Training help invents lower-level exclusion')
+ buttons.CreditHelp.call()
+ check(not academy.creditOpen and not table.concat(messages," "):find("10%+ damage",1,true),"Credit did not fold")
+ academy.residentStops={runner={area="coast",short="Runner"},pau={area="market",short="Pau"}}
+ renderChecked(value,isNarrow)
+ buttons.delivery.call()
+ check(#calls==0 and routes[#routes][1]=="pau" and routes[#routes][2]=="market","Delivery lost its guide")
+ buttons.sprint.call()
+ check(#calls==0 and routes[#routes][1]=="runner" and routes[#routes][2]=="coast","Dash lost its guide")
+ academy.residentStops=nil
+ renderChecked(value,isNarrow)
  check(not buttons.nick,'Hidden city quest exposed before discovery')
  local garden=table.concat(buttons.garden.card.labels,' | ')
  local beach=table.concat(buttons.beach.card.labels,' | ')
@@ -120,7 +144,7 @@ for _,isNarrow in ipairs({false,true})do
  grouped(8)
  for _,q in ipairs(Config.Quests)do if not q.retired and not q.hidden and q.menuAvailable~=true then
   local b=buttons[q.id];local cardText=table.concat(b.card.labels,' | ')
-  check(cardText:find(q.description,1,true) and cardText:find('To unlock:',1,true) and cardText:find(q.giver,1,true),'Locked card lacks objective or discovery instructions')
+  check(cardText:find(q.description,1,true) and cardText:find('Talk to ',1,true) and cardText:find(q.giver,1,true),'Locked card lacks objective or discovery instructions')
   local starter=hasGardens and (q.id=='garden' or q.id=='beach')
   local before,closed=#routes,menuCloses
   check(b.text==(starter and 'GUIDE TO MAR' or 'MEET NPC'),'Wrong undiscovered quest action')
@@ -135,7 +159,7 @@ for _,isNarrow in ipairs({false,true})do
  end end
  for _,id in ipairs({'arena_assist'})do
   local b=buttons[id];check(b and b.text=='ACCEPT','Direct-available combat quest locked')
-  check(not table.concat(b.card.labels,' | '):find('To unlock:',1,true),'Direct quest shows nonexistent giver lock')
+  check(not table.concat(b.card.labels,' | '):find('Talk to ',1,true),'Direct quest shows nonexistent giver lock')
   local before=#calls;b.call();check(#calls==before+1 and calls[#calls][1]=='AcceptQuest' and calls[#calls][2].id==id,'Direct quest acceptance missing')
  end
  calls={}
@@ -155,6 +179,10 @@ for _,isNarrow in ipairs({false,true})do
  for _,q in ipairs(Config.Quests)do if not q.retired then
   local b=buttons[q.id];check(b and b.text=='ACCEPT','Discovered quest cannot be accepted')
   check(b.card.labels[2]==q.description,'Discovered objective still has lock text or changed description')
+  if q.id=='beach' then
+   local text=table.concat(b.card.labels,'|')
+   check(text:find('+130 XP',1,true) and text:find('+60 coins',1,true),'Old beach reward advertised')
+  end
   local old=#calls;b.call();check(#calls==old+1 and calls[#calls][1]=='AcceptQuest' and calls[#calls][2].id==q.id,'Accept command changed')
  end end
  value.questNavigation={beach={label='Talk to Mar Soler'}}
@@ -169,6 +197,10 @@ for _,isNarrow in ipairs({false,true})do
  check(#calls==1 and calls[1][1]=='AcceptQuest' and calls[1][2].id=='beach','Gear-focused acceptance sent the wrong action')
  value.activeQuest='beach';value.questNavigation.beach.label='Hold to pick up bottle'
  renderChecked(value,isNarrow)
+ local resume=buttons.Guide_ResumeQuest
+ check(resume and resume.height==44 and resume.pos[4]<10 and not buttons.Guide_TrainingCourt,"No usable resume")
+ resume.call()
+ check(routes[#routes][1]=="quest" and routes[#routes][2]=="beach" and #calls==0,"Resume restarted or misrouted quest")
  check(buttons.Guide_beach~=nil,'Focused Beach did not show its guide after acceptance')
  if isNarrow then
   check(buttons.Guide_beach.pos[4]<=10 and buttons.Guide_beach.height==44,'Focused active guide fell below the compact card header')
@@ -288,7 +320,7 @@ for _,isNarrow in ipairs({false,true})do
      b.call();check(#calls==1 and calls[1][1]=='ClaimQuest' and calls[1][2]=='practice_beams','Retired earned reward action changed')
     else check(#calls==0,'Hidden retired state emitted action') end
     local sequence=grouped(earned and 9 or 8)
-    local wanted=earned and {'crowd','dodge','arena','practice_beams','arena_assist','garden','beach','delivery','sprint'} or {'crowd','dodge','arena','arena_assist','garden','beach','delivery','sprint'}
+    local wanted=earned and {'garden','beach','delivery','sprint','crowd','dodge','arena','practice_beams','arena_assist'} or {'garden','beach','delivery','sprint','crowd','dodge','arena','arena_assist'}
     check(equal(sequence,wanted),'Remaining catalog order changed')
    end
   end
@@ -313,7 +345,7 @@ if __name__=='__main__':
  if args.baseline:
   baseline="""end
 local value={level=60,quests={},availableQuests={}}
-render(value,false)
+renderQuest(value,false)
 local garden=table.concat(buttons.garden.card.labels,' | ')
 local beach=table.concat(buttons.beach.card.labels,' | ')
 check(buttons.garden.card.labels[2]==buttons.beach.card.labels[2],'Baseline does not reproduce shared generic description')
@@ -323,7 +355,9 @@ check(garden:find(Config.GetQuest('garden').description,1,true) and beach:find(C
  else:
   run(code)
   if args.negative_controls:
-   unwarned=code.replace('lower Garden terraces on the way.','path on the way.')
+   run(code.replace('academy.selectGuide("place","training");closeMenu()', 'academy.selectGuide("place","arena");closeMenu()'), 'Training guide changed progress or selected wrong target')
+   run(code.replace('if target then academy.selectGuide("quest",activeId) end','if false then return end'), 'Resume restarted or misrouted quest')
+   unwarned=code.replace('lower Garden terraces.','path.')
    assert unwarned!=code
    run(unwarned,'Beach quest hid the Garden route warning')
    focus=code.replace('if q.id==academy.menuQuestFocus and not (academy.sidebarMenu and q==reward) then c.LayoutOrder=-1 end','')
@@ -331,27 +365,27 @@ check(garden:find(Config.GetQuest('garden').description,1,true) and beach:find(C
    run(focus,'Focused quest stayed below unrelated cards')
    run(code.replace('canGuide=not focusedStart and academy', 'canGuide=academy'),
        'Gear-focused inactive Beach offered a return trip to Mar')
-   run(code.replace('(switching or focusedStart) and 44','switching and 44'),
+   run(code.replace('UDim2.fromOffset(116,44),UDim2.new(1,-130,0,actionY)','UDim2.fromOffset(116,focusedStart and 32 or 44),UDim2.new(1,-130,0,actionY)'),
        'Gear-focused acceptance lost its 44-pixel target')
    run(code.replace('local actionY=headerAction and 6 or narrow and rewardY+34 or 32',
                     'local actionY=narrow and rewardY+34 or 32'),
        'Gear-focused acceptance starts below the compact card header')
-   run(code.replace('headerGuide and actionY or actionY+46','actionY+46'),
+   run(code.replace('headerGuide and actionY or actionY+52','actionY+52'),
        'Focused active guide fell below the compact card header')
    run(code.replace(' and not (academy.sidebarMenu and q==reward)', ''),'Compact quest focus pushed the matching reward below the fold')
-   run(code.replace('local function render(value,isNarrow)','table.insert(Config.Progression.Challenges,{id="cover",name="Destroy 5 eligible cover objects",goal=5})\nlocal function render(value,isNarrow)'),'Retired challenge displayed')
+   run(code.replace('local function renderQuest(value,isNarrow)','table.insert(Config.Progression.Challenges,{id="cover",name="Destroy 5 eligible cover objects",goal=5})\nlocal function renderQuest(value,isNarrow)'),'Retired challenge displayed')
    run(code.replace('if q.hidden and not available then continue end','if false then continue end'),'Hidden city quest exposed before discovery')
    generic=code.replace('local description=q.retired==true and "Earned reward available." or q.description','local description=available and q.description or "Meet "..(q.giver or "a resident")')
    assert generic!=code
    run(generic,'Distinct undiscovered objectives missing')
    reversed_groups=code.replace('for _,group in ipairs(questGroups) do','for _,group in ipairs({questGroups[2],questGroups[1]}) do')
    assert reversed_groups!=code
-   run(reversed_groups,'Combat quest group is not first')
+   run(reversed_groups,'Solo quest group is not first')
    bypassed=code.replace('if available and not v.claimed then','if not v.claimed then')
    assert bypassed!=code
    run(bypassed,'Undiscovered quest action bypassed guard')
    run(code.replace('academy.selectGuide("mar","gardens");closeMenu();return','academy.selectGuide("place","gardens");closeMenu();return'),'Mar guide failed to select Mar and close menu')
-   run(code.replace('guideToMar and 44 or 38','38'),'Mar guide is undersized for touch')
+   run(code.replace('UDim2.fromOffset(116,44),UDim2.new(1,-130,0,actionY)','UDim2.fromOffset(116,guideToMar and 38 or 44),UDim2.new(1,-130,0,actionY)'),'Mar guide is undersized for touch')
    menu=code.replace('q.menuAvailable==true or (data.availableQuests and data.availableQuests[q.id])','(data.availableQuests and data.availableQuests[q.id])')
    assert menu!=code
    run(menu,'Direct-available combat quest locked')
@@ -380,7 +414,7 @@ check(garden:find(Config.GetQuest('garden').description,1,true) and beach:find(C
    active=code.replace('if data.activeQuest and not (current and current.retired==true) and (not reward or current~=reward) then','if data.activeQuest and (not reward or current~=reward) then')
    assert active!=code
    run(active,'Retired active objective exposed')
-   below=code.replace('  if reward then\n','  info("Before claim")\n  if reward then\n',1)
+   below=code.replace('  if reward then\n','  if reward then\n   info("Before claim")\n',1)
    assert below!=code
    run(below,'Ready reward does not render first')
    undiscovered=code.replace('local progress=available and data.quests[quest.id]','local progress=data.quests[quest.id]',1)

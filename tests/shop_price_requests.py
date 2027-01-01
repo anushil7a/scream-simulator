@@ -43,9 +43,10 @@ return f
 end
 '''
 checks=r'''
+local unconfigured=HISTORICAL and 'COMING SOON' or 'UNAVAILABLE'
 for _,narrow in ipairs({false,true})do
  local rendered=fixture();for i=1,120 do rendered.render(narrow)end
- check(rendered.labels['Yellow base. Saved colors are kept.'] and rendered.labels['One pass. Choose your beam hue.'],'Spectrum concise copy missing')
+ check(rendered.labels['Yellow base. Saved colors are kept.'] and rendered.labels['Pick your beam color.'],'Spectrum concise copy missing')
  check(not rendered.labels['Unlock the hue picker. Yellow is the base color; saved colors are kept.'],'Repeated hue instruction retained')
  check(#rendered.jobs==4 and #rendered.stats().views==4,'Full Render did not bound four product views/calls')
  rendered.shop.Clear();check(#rendered.stats().views==0,'Full Render clear retained views')
@@ -65,7 +66,7 @@ if not HISTORICAL then
    'Spectrum actions overlap in the short pane')
  end
  local disabled=fixture();disabled.items[1].id=0;disabled.render(true,'short')
- local buy=disabled.buttons[1];check(buy.Text=='COMING SOON' and not buy.Interactable,'Short hero obscured disabled availability')
+ local buy=disabled.buttons[1];check(buy.Text==unconfigured and not buy.Interactable,'Short hero obscured disabled availability')
  buy.callback();check(disabled.sent==0,'Disabled Spectrum prompted checkout in short hero')
 end
 
@@ -114,7 +115,7 @@ check(first.info==nil and f.buttons[#f.buttons].Text=='R$ 30','Obsolete ID recor
 -- Disabled/malformed transitions invalidate even when the same ID returns.
 for _,invalid in ipairs({0,-1,0/0,math.huge,1.5,'102',false})do
  f=fixture();f.draw();local first=f.jobs[1].args[1]
- f.items[2].id=invalid;b=f.draw();check(b.Text=='COMING SOON' and #f.jobs==1 and f.stats().flight==1,'Invalid config spawned or abandoned request')
+ f.items[2].id=invalid;b=f.draw();check(b.Text==unconfigured and #f.jobs==1 and f.stats().flight==1,'Invalid config spawned or abandoned request')
  f.items[2].id=102;b=f.draw();check(#f.jobs==2,'Disabled ID roundtrip reused obsolete request')
  f.finish(1,{IsForSale=true,PriceInRobux=90});check(first.info==nil and b.Text=='CHECKING PRICE.','Disabled ID result accepted')
  f.finish(2,{IsForSale=true,PriceInRobux=30});check(b.Text=='R$ 30' and f.stats().flight==0,'Reenabled fresh request failed')
@@ -146,14 +147,14 @@ for _,info in ipairs({{},true,{IsForSale=true},{IsForSale=true,PriceInRobux=-1},
  f=fixture();b=f.draw();f.finish(1,info);check(b.Text=='UNAVAILABLE','Malformed/not-for-sale price enabled');b.callback();check(f.sent==0,'Unconfirmed price prompted')
 end
 f=fixture();b=f.draw(2,true,false);f.finish(1,{IsForSale=true,PriceInRobux=10});b.callback();check(b.Text=='TEST / UNAVAILABLE' and f.sent==0,'Unsavable snapshot purchase enabled')
-f=fixture();f.items[2].id=0;b=f.draw();check(#f.jobs==0 and b.Text=='COMING SOON','Disabled product queried')
+f=fixture();f.items[2].id=0;b=f.draw();check(#f.jobs==0 and b.Text==unconfigured,'Disabled product queried')
 if not HISTORICAL then
  local f=fixture()
  f.config.MovementPassId=f.items[1].id
  local spectrum=f.draw(1)
  local movement=f.draw(4,false)
- check(#f.jobs==0 and spectrum.Text=='COMING SOON' and not spectrum.Interactable
-  and movement.Text=='COMING SOON' and not movement.Interactable,'Conflicting pass obtained a price request')
+ check(#f.jobs==0 and spectrum.Text==unconfigured and not spectrum.Interactable
+  and movement.Text==unconfigured and not movement.Interactable,'Conflicting pass obtained a price request')
  spectrum.callback();movement.callback();check(f.sent==0,'Conflicting pass fired a client checkout request')
  local product=f.draw(2,false);check(#f.jobs==1 and not product.Interactable,'Separate product checkout was affected by pass collision')
 end
@@ -179,7 +180,7 @@ if not HISTORICAL then
  f.links[2].callback();check(f.destination=='SpectrumFeature','Passes shortcut did not return to featured pass')
  for i=3,4 do
   local b=f.buttons[i]
-  check(b.Text=='COMING SOON' and not b.Interactable and b.size.y>=44 and b.holder.height<=132,'Unavailable showcase state or landscape fit')
+  check(b.Text==unconfigured and not b.Interactable and b.size.y>=44 and b.holder.height<=132,'Unavailable showcase state or landscape fit')
   b.callback()
  end
  check(f.sent==0 and #f.jobs==4,'Unconfigured showcase attempted purchase')
@@ -187,7 +188,7 @@ if not HISTORICAL then
  check(f.destination=='SpectrumFeature','Closed shop shortcut still directs scroll')
  for _,owner in ipairs({3,4}) do
   f=fixture();f.render(true,false,{savingAvailable=true,encorePass=owner==3,afterimagePass=owner==4})
-  check(f.buttons[owner].Text=='OWNED' and f.buttons[7-owner].Text=='COMING SOON','Showcase ownership conflated')
+  check(f.buttons[owner].Text=='OWNED' and f.buttons[7-owner].Text==unconfigured,'Showcase ownership conflated')
  end
  f=fixture();f.items[5].id=105;f.items[6].id=106
  f.render(false,false)
@@ -271,7 +272,7 @@ else:
   run(s.replace('owned=data.pulseFramePass','owned=data.routeLightsPass'),'Empty or missing owned section')
   run(s.replace('rail.Interactable=false','rail.Interactable=true'),'Pulse trim captured beam input')
 
-  run(s.replace('local id=Catalog.OfferId(item,Config.MovementPassId)\n local configured=id~=nil',
+  run(s.replace('local id=Catalog.SaleId(item,Config.MovementPassId)\n local configured=id~=nil',
                 'local id=item.key=="Movement" and Config.MovementPassId or item.id\n local configured=type(id)=="number" and id==id and id>0 and id<math.huge and id%1==0'),
       'Conflicting pass obtained a price request')
   worker=s[s.index('local function fetchPrice('):s.index('local function updatePrice(')]

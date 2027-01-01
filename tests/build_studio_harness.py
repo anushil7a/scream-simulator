@@ -28,6 +28,23 @@ def inline(path):
             raise RuntimeError(f"Unknown dependency {name} in {path}")
         return 'modules.'+name
     text=path.read_text()
+    if path.resolve()==(client/'GameplayAudio.luau').resolve():
+        binding='local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")'
+        if text.count(binding)!=1:
+            raise RuntimeError('Unrecognized GameplayAudio Shared binding')
+        text=text.replace(binding,'',1)
+        for name in ('GameplayAudioConfig','SoundBank'):
+            source=f'require(Shared:WaitForChild("{name}"))'
+            if text.count(source)!=1 or MODULES[name].parent!=shared:
+                raise RuntimeError('Unrecognized gameplay audio dependency')
+            text=text.replace(source,'modules.'+name,1)
+    if path.resolve()==(client/'BeamAccents.luau').resolve():
+        binding=(' local shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")\n'
+                 ' local module=shared:WaitForChild("SoundBank",5)\n'
+                 ' if module then bank=require(module) end')
+        if text.count(binding)!=1 or MODULES['SoundBank'].parent!=shared:
+            raise RuntimeError('Unrecognized BeamAccents bank binding')
+        text=text.replace(binding,' bank=modules.SoundBank',1)
     if 'require(travelModule)' in text and path.resolve() == (server/'Bootstrap.server.luau').resolve():
         # The standalone harness has no paired-place modules or travel settings.
         binding = (' local travelModule=script.Parent:FindFirstChild("TravelGate")\n'
@@ -35,6 +52,13 @@ def inline(path):
         if text.count(binding) != 1 or "TravelGate" in MODULES:
             raise RuntimeError("Review the standalone harness travel binding")
         text = text.replace(binding, " local travel=nil\n if travel then", 1)
+    if 'require(source)' in text and path.resolve() == (server/'Journey.luau').resolve():
+        # No routing information or event submissions in the stand-alone harness.
+        binding = ('    local source = script.Parent:FindFirstChild("TravelSettings")\n'
+                   '    if not source then return end\n    local pair = require(source)')
+        if text.count(binding) != 1 or "TravelSettings" in MODULES:
+            raise RuntimeError("Review the standalone journey binding")
+        text = text.replace(binding, "    local pair = nil\n    if not pair then return end", 1)
     # Accept the audited startup alias chain and bind it to bundled modules.
     if path.resolve()==(client/'Residents.client.luau').resolve() and 'require(configModule)' in text:
         binding='\n'.join([
@@ -44,16 +68,34 @@ def inline(path):
             'if destroyed then return end',
             'local Config=require(configModule)',
             'if destroyed then return end',
+            'if Config.ResonanceLayout then return end',
             'local trainingModule=shared:WaitForChild("TrainingRules")',
             'if destroyed then return end',
             'local TrainingRules=require(trainingModule)',
             'if destroyed then return end',
+            'local beamStyle=shared and shared.FindFirstChild and shared:FindFirstChild("BeamStyle")',
         ])
-        if text.count(binding)!=1 or not {'Config','TrainingRules'}.issubset(MODULES):
+        if text.count(binding)!=1 or not {'Config','TrainingRules','BeamStyle'}.issubset(MODULES):
             raise RuntimeError(f"Unsupported Residents dependency binding in {path}")
         text=text.replace(binding,
                           'local Config=modules.Config\nif destroyed then return end\n'
-                          'local TrainingRules=modules.TrainingRules\nif destroyed then return end',1)
+                          'if Config.ResonanceLayout then return end\n'
+                          'local TrainingRules=modules.TrainingRules\nif destroyed then return end\n'
+                          'local beamStyle=modules.BeamStyle',1)
+        text=text.replace('local style=require(beamStyle)','local style=beamStyle',1)
+    if path.resolve()==(client/'BossVisuals.client.luau').resolve():
+        binding='\n'.join([
+            'local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")',
+            'if stopped then return end',
+            'local configModule=Shared:WaitForChild("Config")',
+            'if stopped then return end',
+            'local Config=require(configModule)',
+        ])
+        if text.count(binding)!=1:
+            raise RuntimeError(f"Unsupported BossVisuals dependency binding in {path}")
+        text=text.replace(binding,'local Config=modules.Config',1)
+        for name in ('BossCatalog','BossPose'):
+            text=text.replace(f'require(Shared:WaitForChild("{name}"))',f'modules.{name}',1)
     if path.resolve()==(client/'RunAnimation.client.luau').resolve() and 'require(configModule)' in text:
         binding='\n'.join([
             'local replicated=game:GetService("ReplicatedStorage")',
@@ -123,7 +165,7 @@ server_order=common+[shared/'ProfileLease.luau',shared/'DestructionRules.luau',s
 (out/'StudioServerHarness.luau').write_text(bundle(server_order,server/'Bootstrap.server.luau'))
 (out/'StudioClientHarness.luau').write_text(bundle(common+[shared/'MicPower.luau',client/'Microphone.luau',client/'ScreamEffects.luau'],client/'Client.client.luau'))
 (out/'StudioAnimationsHarness.luau').write_text(
-    bundle(common+[shared/'TrainingRules.luau'],client/'RunAnimation.client.luau')+'\n'+inline(client/'Residents.client.luau'))
+    bundle(common+[shared/'TrainingRules.luau',shared/'BeamStyle.luau'],client/'RunAnimation.client.luau')+'\n'+inline(client/'Residents.client.luau'))
 (out/'StudioBossVisualHarness.luau').write_text(bundle([],client/'BossVisuals.client.luau'))
 print('Assembled server, client, boss visual and animation harnesses from current source')
 

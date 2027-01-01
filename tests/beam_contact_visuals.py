@@ -187,7 +187,7 @@ for _,level in ipairs({40,50,60,70,80,90,100}) do
    local tip=b.CFrame.Target
    local radius=math.sqrt(joint.X^2+joint.Y^2)
    check((b.CFrame.Position*2-tip-joint).Magnitude<.00001 and foot.Z<joint.Z and joint.Z<tip.Z,'Branch legs lost their common moving elbow')
-   check(radius<=5*.225+.00001 and radius>math.sqrt(foot.X^2+foot.Y^2) and radius>math.sqrt(tip.X^2+tip.Y^2)
+   check(radius<=r.artWidth*.225+.00001 and radius>math.sqrt(foot.X^2+foot.Y^2) and radius>math.sqrt(tip.X^2+tip.Y^2)
     and tip.Z<=30 and foot.Z>=0,'Branch escaped its near-shaft envelope')
    local sample=samples[slot]
    if not sample then sample={radius,radius,joint.Z-foot.Z,joint.Z-foot.Z,a.Size.Y,a.Size.Y};samples[slot]=sample end

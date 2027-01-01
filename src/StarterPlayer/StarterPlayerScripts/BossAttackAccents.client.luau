@@ -1,19 +1,32 @@
 -- One bounded accent set per nearby encounter. Authoritative warnings always remain.
 local Players=game:GetService("Players")
-local Run=game:GetService("RunService")
-local Gui=game:GetService("GuiService")
-local Effects=require(script.Parent:WaitForChild("BossAttackEffects"))
-local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local BossRules=require(Shared:WaitForChild("BossRules"))
 local states={};local stopped=false;local connection
+local visibleHint,visibleArenaHint,visibleHintSource
 local function clear(model)
  local s=states[model];if s and s.effect then s.effect:Destroy() end;states[model]=nil
 end
+script.Destroying:Connect(function()
+ stopped=true;if connection then connection:Disconnect() end
+ for model in pairs(states) do clear(model) end
+ if visibleHint then Players.LocalPlayer:SetAttribute("BossCombatHint",nil)end
+ if visibleArenaHint then Players.LocalPlayer:SetAttribute("ArenaBossCombatHint",nil)end
+ if visibleHintSource then Players.LocalPlayer:SetAttribute("BossCombatHintSource",nil)end
+end)
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared");if stopped then return end
+local configModule=Shared:WaitForChild("Config");if stopped then return end
+local Config=require(configModule);if stopped or Config.ResonanceLayout then return end
+local effectsModule=script.Parent:WaitForChild("BossAttackEffects");if stopped then return end
+local Effects=require(effectsModule);if stopped then return end
+local rulesModule=Shared:WaitForChild("BossRules");if stopped then return end
+local BossRules=require(rulesModule);if stopped then return end
+local timingModule=Shared:WaitForChild("BossAudioConfig");if stopped then return end
+local Timing=require(timingModule);if stopped then return end
+local Run=game:GetService("RunService")
+local Gui=game:GetService("GuiService")
 local function reduced()
  local ok,value=pcall(function()return Gui.ReducedMotionEnabled end)
  return not ok or value==true or Players.LocalPlayer:GetAttribute("BossReducedEffects")~=false
 end
-local visibleHint,visibleArenaHint,visibleHintSource
 local function updateHint(player,root,models,now)
  local message,arenaHint,source
  if root and models then
@@ -55,17 +68,21 @@ connection=Run.Heartbeat:Connect(function(dt)
  local now=workspace:GetServerTimeNow();local seen={};local count=0
  local models=root and bosses and bosses:GetChildren()
  updateHint(player,root,models,now)
- if models and not reduced() then
+ local moving=not reduced()
+ if models then
   for _,model in ipairs(models) do
    local core=model:FindFirstChild("Core")
-   if core and (core.Position-root.Position).Magnitude<=Effects.Distance and count<5 then
+   local style=model:GetAttribute("BossAttackStyle")
+   local rhythm=Timing.Rhythm(model.Name,style)
+   local serial=model:GetAttribute("BossAttackSerial")
+   local personal=rhythm and BossRules.WarningTargets(player.Character,model.Name,serial)
+   if (moving or personal) and core and (core.Position-root.Position).Magnitude<=Effects.Distance and count<5 then
     count+=1;seen[model]=true
-    local serial=model:GetAttribute("BossAttackSerial")
     local warning=model:FindFirstChild("DodgeWarning")
     local s=states[model]
     local sweepTarget=warning and model.Name=="metronome" and model:GetAttribute("BossAttackStyle")=="PendulumSweep"
      and BossRules.WarningTargets(player.Character,model.Name,serial) and player.Character or nil
-    if s and s.serial~=serial then clear(model);s=nil end
+    if s and (s.serial~=serial or s.rhythm~=rhythm or s.moving~=moving) then clear(model);s=nil end
     local deadline=model:GetAttribute("BossAttackAt")
     if not s and type(serial)=="number" and warning and model:GetAttribute("BossState")=="Windup"
      and BossRules.WarningTimeOpen(deadline,now) and deadline-now<=4
@@ -75,22 +92,33 @@ connection=Run.Heartbeat:Connect(function(dt)
      if warning:GetAttribute("BossAttackSerial")==serial and type(expected)=="number" and expected>=1 and expected<=16 then
       local children=warning:GetChildren()
       if #children==expected then
-       local markers={}
+       local markers=table.create(expected)
+       local received=0
        for _,p in ipairs(children) do
-        if p:IsA("Part") and p.Name=="Hazard" then
-         table.insert(markers,{position=p.Position,frame=p.CFrame,size=p.Size,disk=p.Shape==Enum.PartType.Cylinder})
+        -- A style attribute may still belong to the previous attack. Do not
+        -- draw its glyph on a newly replicated, differently shaped marker.
+        if not p:IsA("Part") or p.Name~="Hazard" then continue end
+        local surface=rhythm and p:FindFirstChild(style.."Top")
+        if not rhythm or surface then
+         -- Cinder Trail and Drum Roll travel in authored beat order.
+         -- GetChildren() can return a different order on every viewer.
+         local ordinal=p:GetAttribute("BossMarkerIndex")
+         if type(ordinal)=="number" and ordinal%1==0 and ordinal>=1 and ordinal<=expected and not markers[ordinal] then
+          markers[ordinal]={position=p.Position,frame=p.CFrame,size=p.Size,disk=p.Shape==Enum.PartType.Cylinder,surface=surface}
+          received+=1
+         end
         end
        end
-       if #markers==expected then
-        s={serial=serial,markers=markers,mode="warning",sweepTarget=sweepTarget,
-         effect=Effects.Build(workspace,model.Name,markers,false,sweepTarget and root.Position)};states[model]=s
+       if received==expected then
+        s={serial=serial,markers=markers,mode="warning",sweepTarget=sweepTarget,rhythm=rhythm,moving=moving,
+         effect=Effects.Build(workspace,model.Name,markers,false,sweepTarget and root.Position,rhythm and style)};states[model]=s
        end
       end
      end
     end
     if s then
      local impact=model:GetAttribute("BossAttackImpactSerial");local at=model:GetAttribute("BossAttackImpactAt")
-     if (s.mode=="warning" or s.mode=="awaiting" and now<=s.untilAt)
+     if moving and (s.mode=="warning" or s.mode=="awaiting" and now<=s.untilAt)
       and impact==serial and type(at)=="number" and now>=at and now-at<=Effects.Lifetime then
       if s.effect then s.effect:Destroy() end;s.effect=Effects.Build(workspace,model.Name,s.markers,true);s.mode="impact";s.at=at
      elseif s.mode=="warning" and (not warning or warning:GetAttribute("BossAttackSerial")~=serial
@@ -105,22 +133,18 @@ connection=Run.Heartbeat:Connect(function(dt)
       -- footprint and always resolve impact or cancellation before refreshing.
       s.effect:Destroy()
       s.sweepTarget=sweepTarget
-      s.effect=Effects.Build(workspace,model.Name,s.markers,false,sweepTarget and root.Position)
+      s.effect=Effects.Build(workspace,model.Name,s.markers,false,sweepTarget and root.Position,rhythm and style)
      end
      if s then
       if (s.mode=="impact" and now-s.at>Effects.Lifetime) or (s.mode=="awaiting" and now>s.untilAt) then clear(model)
-      elseif s.mode=="impact" then s.effect:Step(now-s.at) end
+      elseif s.mode=="impact" then s.effect:Step(now-s.at)
+      elseif moving and s.mode=="warning" and rhythm then
+       s.effect:Warn(Timing.Beat(rhythm,deadline-now),deadline-now,rhythm)
+      end
      end
     end
    end
   end
  end
  for model in pairs(states) do if not seen[model] then clear(model) end end
-end)
-script.Destroying:Connect(function()
- stopped=true;if connection then connection:Disconnect() end
- for model in pairs(states) do clear(model) end
- if visibleHint then Players.LocalPlayer:SetAttribute("BossCombatHint",nil)end
- if visibleArenaHint then Players.LocalPlayer:SetAttribute("ArenaBossCombatHint",nil)end
- if visibleHintSource then Players.LocalPlayer:SetAttribute("BossCombatHintSource",nil)end
 end)

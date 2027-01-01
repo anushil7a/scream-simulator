@@ -21,6 +21,13 @@ function Gear.Selected(data)
  if data.megaphoneOwned and data.megaphoneEquipped then return Gear.Get("Megaphone") end
 end
 function Gear.Multiplier(data) local item=Gear.Selected(data);return item and 1+item.bonus or 1 end
+-- Free practice fittings for the starter voice and its first accessory.
+-- Stance is a session choice, never an ownership or saved profile field.
+function Gear.Stance(data,choice)
+ if choice~="Focus" and choice~="Sweep" then return nil end
+ local selected=Gear.Selected(data)
+ if not selected or selected.id=="Megaphone" then return choice end
+end
 function Gear.PowerLabel(item)
  return string.format("+%d%%",math.floor(item.bonus*100+.5))
 end

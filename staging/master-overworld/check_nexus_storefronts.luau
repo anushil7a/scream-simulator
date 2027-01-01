@@ -1,5 +1,5 @@
 -- Server-side read-only probe for a disposable Master Overworld place.
-assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0)
+assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0,"Run in the disposable Overworld rehearsal")
 local world=assert(workspace:FindFirstChild("ScreamSimulatorWorld"))
 local nexus=assert(world.MasterOverworld:FindFirstChild("NexusCity"))
 local params=RaycastParams.new()
@@ -11,7 +11,7 @@ local exchange = assert(nexus:FindFirstChild("QuestExchange"))
 local sheets=0
 for _,p in exchange:GetChildren() do
 	if p.Name=="Dispatch sheet" then
-		assert(not p.CanCollide and not p.CanQuery and p.Anchored)
+		assert(not p.CanCollide and not p.CanQuery and p.Anchored,"Storefront trim must be anchored and nonphysical")
 		sheets+=1
 	end
 end
@@ -24,7 +24,7 @@ assert(light.Position.Y+light.Size.Y/2 >= rail.Position.Y-rail.Size.Y/2,
 	"Quest light strip is detached")
 local desk=exchange.CounterTop
 local terminal=assert(exchange.Attendant.Head:FindFirstChildOfClass("ProximityPrompt"))
-assert(terminal:GetAttribute("NexusTab")=="Quests" and terminal.Enabled)
+assert(terminal:GetAttribute("NexusTab")=="Quests" and terminal.Enabled,"Quest terminal must open the Quests tab")
 local start=desk.Position+Vector3.new(0,0,-15)
 assert(workspace:Blockcast(CFrame.new(start),Vector3.new(3,3,2),Vector3.new(0,0,10),params)==nil,
 	"Quest counter approach obstructed")
@@ -91,17 +91,17 @@ for _,spec in ipairs({
 	local shop=assert(nexus:FindFirstChild(name))
 	local desk=assert(shop:FindFirstChild("CounterTop"))
 	local prompt=assert(shop.Attendant.Head:FindFirstChild(name.."Terminal"))
-	assert(prompt:IsA("ProximityPrompt") and prompt.ActionText==action and prompt:GetAttribute("NexusTab")==tab)
-	assert(prompt.Enabled and prompt.MaxActivationDistance==9 and prompt.HoldDuration==0 and not prompt.RequiresLineOfSight)
-	assert((desk.Position-Vector3.new(x,36,z+4.6)).Magnitude<.01)
+	assert(prompt:IsA("ProximityPrompt") and prompt.ActionText==action and prompt:GetAttribute("NexusTab")==tab,"Service desk prompt points to the wrong action or tab")
+	assert(prompt.Enabled and prompt.MaxActivationDistance==9 and prompt.HoldDuration==0 and not prompt.RequiresLineOfSight,"Service desk prompt activation changed")
+	assert((desk.Position-Vector3.new(x,36,z+4.6)).Magnitude<.01,"Service desk moved off its approach")
 	local title=shop.SignRail:FindFirstChildOfClass("SurfaceGui")
 	local expectedTitle=name=="BeamAtelier" and "BEAM ATELIER" or "COLOR HOUSE"
 	assert(prompt.ObjectText==expectedTitle and title:FindFirstChildOfClass("TextLabel").Text==expectedTitle,
 		name.." sign and counter must identify the same shop")
 	local subtitle=shop["Service valance"]:FindFirstChildOfClass("SurfaceGui")
-	assert(title.Face==Enum.NormalId.Front and not title.AlwaysOnTop and not subtitle.AlwaysOnTop)
-	assert(subtitle:FindFirstChildOfClass("TextLabel").Text==service)
-	assert(shop.SignRail.Size.X>=24 and shop.SignRail.CFrame.LookVector.Z<-.99)
+	assert(title.Face==Enum.NormalId.Front and not title.AlwaysOnTop and not subtitle.AlwaysOnTop,"Shop signs must face the approach and respect occlusion")
+	assert(subtitle:FindFirstChildOfClass("TextLabel").Text==service,"Shop subtitle names the wrong service")
+	assert(shop.SignRail.Size.X>=24 and shop.SignRail.CFrame.LookVector.Z<-.99,"Shop sign rail is too short or faces away from the approach")
 	local street=Vector3.new(x,37.5,name=="BeamAtelier" and -247 or -229)
 	local camera=CFrame.lookAt(street,Vector3.new(x,39.3,z-9.55))
 	assert(not underStats(camera,shop.SignRail.CFrame,shop.SignRail.Size),name.." title intersects matched street stats")
@@ -111,7 +111,7 @@ for _,spec in ipairs({
 		local crest={}
 		for _,part in shop:GetChildren() do
 			if part.Name=="Atelier pulse crest" or part.Name=="Atelier pulse mount" then
-				assert(not part.CanQuery)
+				assert(not part.CanQuery,"Decorative shop trim intercepts spatial queries")
 				table.insert(crest,part)
 			end
 		end
@@ -134,7 +134,7 @@ for _,spec in ipairs({
 	for _,part in ipairs(shop:GetChildren()) do
 		if part.Name==display then
 			displays+=1
-			assert(part.Anchored and not part.CanCollide and not part.CanTouch and not part.CanQuery)
+			assert(part.Anchored and not part.CanCollide and not part.CanTouch and not part.CanQuery,"Decorative frontage changes physics or spatial queries")
 		end
 	end
 	assert(displays==count,"Meaningful display fixture missing")
@@ -149,11 +149,11 @@ for _,spec in ipairs({
 end
 for name, spec in {BeamAtelier={-233,-215,"Screams","Beam technician"},ColourHouse={-315,-193,"Style","Color stylist"},QuestExchange={-366,-190,"Quests","Quest dispatcher"}} do
 	local shop=nexus[name]
-	local attendant=assert(shop.Attendant)
-	assert(attendant:GetAttribute("Role")==spec[4] and attendant.PrimaryPart==attendant.Torso)
+	local attendant=assert(shop.Attendant,"Service attendant missing")
+	assert(attendant:GetAttribute("Role")==spec[4] and attendant.PrimaryPart==attendant.Torso,"Attendant role or pose root changed")
 	local caret=attendant.Head
 	local prompt=assert(caret:FindFirstChildOfClass("ProximityPrompt"))
-	assert(prompt:GetAttribute("NexusTab")==spec[3] and caret.CFrame.LookVector.Z<-.99)
+	assert(prompt:GetAttribute("NexusTab")==spec[3] and caret.CFrame.LookVector.Z<-.99,"Service prompt tab or caret direction changed")
 	assert((caret.Position-Vector3.new(spec[1],38.18,spec[2]+7.08)).Magnitude<.01,"Attendant misplaced")
 	local prompts,bodyParts=0,0
 	for _,node in shop:GetDescendants() do
@@ -175,14 +175,14 @@ for name, floors in {BeamAtelier=3,ColourHouse=2,QuestExchange=1} do
 	for _,part in nexus[name]:GetChildren() do
 		if part.Name=="Center mullion" then
 			mullions+=1
-			assert(not part.CanCollide and not part.CanQuery and not part.CanTouch)
+			assert(not part.CanCollide and not part.CanQuery and not part.CanTouch,"Decorative mullion changes physics or spatial queries")
 		elseif part.Name=="Balcony" then
 			slabs+=1
-			assert(part.CanCollide and part.Size.Y==.5)
+			assert(part.CanCollide and part.Size.Y==.5,"Balcony slab lost its walkable section")
 		end
-		assert(part.Name~="BalconyLip" and part.Name~="Mullion")
+		assert(part.Name~="BalconyLip" and part.Name~="Mullion","Retired balcony trim returned")
 	end
-	assert(mullions==floors and slabs==floors)
+	assert(mullions==floors and slabs==floors,"Balcony floors, mullions and slabs disagree")
 end
 print("PASS both storefront services, prompt contracts, merchandise, approach clearances and matched sign sightlines")
 local finish=world.Map10Finishing.North
@@ -196,10 +196,10 @@ end
 local sculpture=assert(nexus:FindFirstChild("AcademyResonator"))
 local spokes=0
 for _,part in sculpture:GetChildren() do
-	assert(part:IsA("BasePart") and part.Anchored and not part.CanCollide and not part.CanTouch and not part.CanQuery)
+	assert(part:IsA("BasePart") and part.Anchored and not part.CanCollide and not part.CanTouch and not part.CanQuery,"Resonator spoke changes physics or spatial queries")
 	if part.Name=="Resonator arm" then spokes+=1 end
 end
-assert(spokes==4)
+assert(spokes==4,"Expected four resonator spokes")
 local crystal=assert(sculpture:FindFirstChild("Resonator crystal"))
 local facets=0
 local coveredQuadrants={}
@@ -208,14 +208,14 @@ for _,part in sculpture:GetChildren() do
 		facets+=1
 		assert(part:IsA("CornerWedgePart"))
 		local tip=part.CFrame*Vector3.new(part.Size.X/2,part.Size.Y/2,-part.Size.Z/2)
-		assert((tip-Vector3.new(crystal.Position.X,50,crystal.Position.Z)).Magnitude<.001)
-		assert(math.abs(part.Position.Y-part.Size.Y/2-(crystal.Position.Y+crystal.Size.Y/2))<.001)
-		assert(part.Size.X*2==crystal.Size.X and part.Size.Z*2==crystal.Size.Z)
+		assert((tip-Vector3.new(crystal.Position.X,50,crystal.Position.Z)).Magnitude<.001,"Crystal facets no longer meet at the apex")
+		assert(math.abs(part.Position.Y-part.Size.Y/2-(crystal.Position.Y+crystal.Size.Y/2))<.001,"Crystal facet detached from the body")
+		assert(part.Size.X*2==crystal.Size.X and part.Size.Z*2==crystal.Size.Z,"Crystal facet extends beyond its quadrant")
 		local localCenter=crystal.CFrame:PointToObjectSpace(part.Position)
-		assert(math.abs(math.abs(localCenter.X)-crystal.Size.X/4)<.001)
-		assert(math.abs(math.abs(localCenter.Z)-crystal.Size.Z/4)<.001)
+		assert(math.abs(math.abs(localCenter.X)-crystal.Size.X/4)<.001,"Crystal facet misses its quarter-width seat")
+		assert(math.abs(math.abs(localCenter.Z)-crystal.Size.Z/4)<.001,"Crystal facet misses its quarter-depth seat")
 		assert(math.abs(part.CFrame.RightVector:Dot(crystal.CFrame.RightVector))>.999
-			or math.abs(part.CFrame.RightVector:Dot(crystal.CFrame.ZVector))>.999)
+			or math.abs(part.CFrame.RightVector:Dot(crystal.CFrame.ZVector))>.999,"Crystal facet facing changed")
 		local quadrant=(localCenter.X>0 and 2 or 0)+(localCenter.Z>0 and 1 or 0)
 		assert(not coveredQuadrants[quadrant],"Crystal facet footprints must not overlap")
 		coveredQuadrants[quadrant]=true
@@ -224,10 +224,10 @@ end
 assert(facets==4,"Four crystal facets must meet at the point")
 local basin=world.FountainBasin
 local coping=sculpture["Limestone coping"]
-assert(coping.Shape==Enum.PartType.Cylinder and not coping.CastShadow and coping.Size.Y==basin.Size.Y)
-assert(coping.Position.X==basin.Position.X and coping.Position.Z==basin.Position.Z)
+assert(coping.Shape==Enum.PartType.Cylinder and not coping.CastShadow and coping.Size.Y==basin.Size.Y,"Limestone coping shape, shade or diameter changed")
+assert(coping.Position.X==basin.Position.X and coping.Position.Z==basin.Position.Z,"Limestone coping moved away from the basin")
 local mosaic=world.Map10Finishing.Landmark.LandmarkMosaicField
-assert(mosaic.Position.X==basin.Position.X and mosaic.Position.Z==basin.Position.Z and mosaic.Size.Y>basin.Size.Y)
+assert(mosaic.Position.X==basin.Position.X and mosaic.Position.Z==basin.Position.Z and mosaic.Size.Y>basin.Size.Y,"Court mosaic no longer surrounds the basin")
 local fieldY=mosaic.Position.Y+mosaic.Size.X/2
 local inlays=0
 for _,p in sculpture:GetChildren() do
@@ -243,19 +243,136 @@ local crown=sculpture["Bowl crown"]
 local bowl=world.FountainBowl
 local water=world.Map10Finishing.North.NorthFountainUpperWater
 local top=crown.Position.Y+crown.Size.X/2
-assert(top>bowl.Position.Y+bowl.Size.X/2+.04 and top<water.Position.Y+water.Size.X/2-.04
-	and top-crown.Size.X<bowl.Position.Y+bowl.Size.X/2,"Bowl rim must clear the bowl and leave the water visible")
+assert(top>bowl.Position.Y+bowl.Size.X/2+.04 and top-crown.Size.X<bowl.Position.Y+bowl.Size.X/2,
+	"Bowl crown must meet the original stonework")
+assert(water.Transparency==1 and not water.CastShadow and not water.CanCollide,"Visible substitute upper water disc")
 local foot=sculpture["Pool footing"]
 assert(math.abs(foot.Position.Y-foot.Size.X/2-fieldY)<.03 and foot.Size.Y>basin.Size.Y,"Detached fountain footing")
 assert(not nexus:FindFirstChild("Medallion border",true) and not nexus:FindFirstChild("Medallion paving",true),
 	"Extra discs would sit underneath the existing mosaic")
-assert(basin.CanCollide and basin.Position==Vector3.new(-300,33,-300) and basin.Size==Vector3.new(2,38,38))
-assert(not world.FountainWater.CanCollide and world.FountainWater.Size==Vector3.new(.2,32,32))
+assert(basin.CanCollide and basin.Position==Vector3.new(-300,33,-300) and basin.Size==Vector3.new(2,38,38),"Original basin geometry or collision changed")
+assert(not world.FountainWater.CanCollide and world.FountainWater.Size==Vector3.new(.2,32,32),"Water anchor size or collision changed")
+do
+	local probe=RaycastParams.new()
+	probe.FilterType=Enum.RaycastFilterType.Include
+	probe.FilterDescendantsInstances={workspace.Terrain}
+	probe.IgnoreWater=false
+	local function sample(position)
+		local from=Vector3.new(position.X,38,position.Z)
+		return workspace:Raycast(from,Vector3.new(0,-6,0),probe)
+	end
+	local caps=0
+	for _,p in nexus.AcademySpillways:GetChildren() do
+		if p.Name~="Upper coping" then continue end
+		caps+=1
+		local radial=Vector3.new(p.Position.X+300,0,p.Position.Z+300).Unit
+		local hit=workspace:Raycast(bowl.Position+radial*4+Vector3.new(0,6,0),Vector3.new(0,-6,0),probe)
+		assert(hit and hit.Material==Enum.Material.Water and hit.Position.Y>top+.18
+			and hit.Position.Y<p.Position.Y+p.Size.Y/2+.04,"Missing upper water or overtopped rim")
+		assert(p.CanCollide and p.CanQuery and not p.CanTouch and math.abs(p.Position.Y-p.Size.Y/2-41)<.01,
+			"Upper coping detached")
+		assert(not workspace:Raycast(bowl.Position+radial*10+Vector3.new(0,6,0),Vector3.new(0,-8,0),probe),
+			"Leak outside upper spillways")
+	end
+	assert(caps==12,"Missing upper pool stonework")
+	local air=workspace.Terrain:ReadVoxelChannels(Region3.new(Vector3.new(-308,36,-308),
+		Vector3.new(-292,40,-292)),4,{"LiquidOccupancy"}).LiquidOccupancy
+	for x=1,4 do
+		for z=1,4 do
+			if x==2 or x==3 or z==2 or z==3 then
+				assert(air[x][1][z]==0,"Upper water merged into basin through pedestal")
+			else
+				assert(air[x][1][z]>.95,"Spillway missing native liquid column")
+			end
+		end
+	end
+	local lining=world.FountainWater
+	assert(lining.Material==Enum.Material.Glass and math.abs(lining.Transparency-.2)<.0001
+		and math.abs(lining.Reflectance-.12)<.0001 and not lining.CastShadow and not lining.CanQuery and not lining.CanTouch
+		and not nexus.AcademySpillways:FindFirstChild("Wetted spillway channel"),"Wrong basin lining")
+	local streams=0
+	for _,arc in nexus.AcademySpillways:GetDescendants() do
+		if not arc:IsA("Beam") then continue end
+		assert(arc.Attachment0.Parent.Name=="Limestone spillway" and arc.Attachment1.Parent.Name=="Water landing ripple"
+			and arc.CurveSize0>0 and arc.CurveSize1>0 and arc.Segments==12 and arc.FaceCamera,"Detached or straight fountain arc")
+		streams+=1
+	end
+	assert(streams==4 and not bowl:FindFirstChildOfClass("Beam"),"Expected four working arcs without duplicate streams")
+	local floorY=lining.Position.Y+lining.Size.X/2
+	local landings,blocks=0,0
+	for _,p in nexus.AcademySpillways:GetChildren() do
+		if p.Name=="Water landing ripple" then
+			local hit=sample(p.Position)
+			assert(hit and hit.Material==Enum.Material.Water and hit.Position.Y>floorY+.15
+				and hit.Position.Y<=36.1,"Spillway must reach shallow exposed terrain water")
+			assert(math.abs(hit.Position.Y-p.Position.Y)<.18,"Detached splash")
+			landings+=1
+		elseif p.Name=="Basin coping" then
+			assert(p.CanCollide and not p.CanTouch and p.CanQuery,"Feet sink into the raised rim")
+			assert(p.Position.Y+p.Size.Y/2<36 and math.abs(p.Position.Y-p.Size.Y/2-34)<.01,"Basin rim must sit flush on its foundation")
+			local radial=Vector3.new(p.Position.X+300,0,p.Position.Z+300).Unit
+			local inner=sample(basin.Position+radial*13)
+			assert(inner and inner.Material==Enum.Material.Water and inner.Position.Y>floorY+.15
+				and inner.Position.Y<p.Position.Y+p.Size.Y/2,"Basin empty or overtopped")
+			assert(not sample(basin.Position+radial*19.2),"Fountain leaked onto plaza")
+			blocks+=1
+		end
+	end
+	assert(blocks==32 and landings==4,"Broken basin enclosure")
+end
 print("PASS resonator silhouette, decor collision flags and fountain basin and water extents")
 
 -- The two listening gardens sit outside the mosaic and leave the training and arrival lanes open.
 local V=Vector3.new
 local stage=world.MasterOverworld
+-- Leave a clear skyline and retain the original nonphysical plaza finishes.
+do
+	local excluded={
+		["Festival garland"]=true,["Festival mast"]=true,["Festival pennant"]=true,
+		["Tension line"]=true,["Banner spar"]=true,["Woven panel"]=true,["Banner hem"]=true,
+		["Rhythm embroidery"]=true,["Court valance"]=true,["Gilt hem"]=true,["Festival rail"]=true,
+		Bunting=true,["Woven pennant"]=true,["Anthem standard"]=true,["Pennant point"]=true,
+		["Pitch fork"]=true,["Fork bridge"]=true,FestivalString=true,FestivalPennant=true,
+	}
+	local masts,lenses=0,0
+	for _,p in world:GetDescendants() do
+		assert(not excluded[p.Name],"Unexpected hanging decoration: "..p:GetFullName())
+		if p.Name=="Floodlight mast" then
+			assert(p.Anchored and p.CanCollide and p.CanQuery,"Floodlight mast lost physical support or query flags")
+			masts+=1
+		elseif p.Name=="Floodlight lens" then
+			assert(p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch,"Floodlight lens changes physics or spatial queries")
+			lenses+=1
+		end
+	end
+	assert(masts==4 and lenses==4,"Arena light mounts missing")
+	local count,flowers,beats=0,0,0
+	for _,name in {"Plaza paving","West garden planting","East garden planting","Plaza lantern"} do
+		local model=assert(nexus:FindFirstChild(name),name)
+		assert(model.ModelStreamingMode==Enum.ModelStreamingMode.Atomic,"Plaza sections must stream together")
+		for _,p in model:GetChildren() do
+			assert(p:IsA("BasePart") and p.Anchored and not (p.CanCollide or p.CanTouch or p.CanQuery),
+				"Interactive plaza decoration: "..p.Name)
+			assert(p.Material~=Enum.Material.Neon and #p:GetChildren()==0,"Unexpected plaza effect")
+			count+=1
+			local at=p.CFrame.Position
+			if name=="Plaza paving" then
+				assert(at.Y>32 and at.Y<32.35 and not p.CastShadow,"Paving above guide markings")
+				if p.Name=="Beat stone" then
+					assert(math.abs((at-V(-300,at.Y,-300)).Magnitude-26.8)<.02 and at.Y>32.28,"Beat stone left the raised plaza ring")
+					beats+=1
+				end
+			elseif p.Name=="Fire lily" then
+				local soil=stage[name:match("^(%w+)").." listening garden"].Underplanting
+				local offset=soil.CFrame:PointToObjectSpace(at)
+				assert(math.abs(offset.X)<soil.Size.X/2 and math.abs(offset.Z)<soil.Size.Z/2,"Flower outside bed")
+				flowers+=1
+			end
+		end
+	end
+	assert(flowers==12 and beats==8 and count<=72,"Plaza detail or budget regression")
+	print("PASS plaza sightlines, planting and nonphysical art budget",count)
+end
 local forum=nexus.NexusForum
 for _,board in {forum.Header,forum.RankingBoard} do
 	local sides={}
@@ -306,7 +423,7 @@ local ground=RaycastParams.new()
 ground.FilterType=Enum.RaycastFilterType.Include
 ground.FilterDescendantsInstances={plateau}
 for _,strip in stage["Nexus record walk"]:GetChildren() do
-	assert(strip.Anchored and not strip.CanCollide and not strip.CanQuery and not strip.CanTouch)
+	assert(strip.Anchored and not strip.CanCollide and not strip.CanQuery and not strip.CanTouch,"Listening garden strip changes physics or spatial queries")
 	assert(math.abs(strip.Position.Y-strip.Size.Y/2-32)<.01,"Promenade above plateau")
 end
 for _,side in {"West","East","West promenade","Center promenade","East promenade"} do
@@ -314,12 +431,12 @@ for _,side in {"West","East","West promenade","Center promenade","East promenade
 	local bed=assert(garden:FindFirstChild("Jade bed"))
 	local soil=assert(garden:FindFirstChild("Underplanting"))
 	local tree=assert(garden:FindFirstChild("Shade tree"))
-	assert(tree:FindFirstChild("Pine trunk base").CanCollide and tree:FindFirstChild("Crown"))
+	assert(tree:FindFirstChild("Pine trunk base").CanCollide and tree:FindFirstChild("Crown"),"Pine needs a solid trunk base and a crown")
 	local sink=soil.Position.Y+soil.Size.Y/2-tree:GetPivot().Y
 	assert(sink>.25 and sink<.5,"Tree root not bedded")
 	checkFans(garden,soil)
 	for _,foot in {bed,garden["Seat plinth"]} do
-		assert(foot.CanCollide and foot.CanQuery)
+		assert(foot.CanCollide and foot.CanQuery,"Garden bed or seat footing lost collision or query")
 		for _,x in {-1,1} do for _,z in {-1,1} do
 			local corner=foot.CFrame*V(x*foot.Size.X/2,-foot.Size.Y/2,z*foot.Size.Z/2)
 			local hit=workspace:Raycast(corner+V(0,1,0),V(0,-2,0),ground)
@@ -393,24 +510,24 @@ for _,grove in stage:GetChildren() do
 		assert(sink>0 and sink<.2,"Floating promenade planting")
 	end
 end
-assert(groves==6)
+assert(groves==6,"Expected six planted groves")
 local flows=0
 for _,piece in terrace:GetChildren() do
 	if piece.Name=="Foaming lip" then
 		flows+=1
 		local drops=piece:FindFirstChildOfClass("ParticleEmitter")
-		assert(drops and drops.Enabled and drops.EmissionDirection==Enum.NormalId.Bottom)
+		assert(drops and drops.Enabled and drops.EmissionDirection==Enum.NormalId.Bottom,"Listening garden droplets must fall downward")
 		local t=drops.Lifetime.Max
 		local stop=piece.Position.Y-drops.Speed.Max*t+drops.Acceleration.Y*t*t/2
 		assert(math.abs(stop-1.68)<.02,"Water falls past catch pool")
 	end
 end
-assert(flows==3)
+assert(flows==3,"Expected three listening garden flows")
 print("PASS terrace grade, promenade paving, groves and foam")
 
 -- Ground-level roads share the exact rectangles used by both maps.
 local walk=stage["Anthem walk"]
-assert(#layout.CourtWalks==6)
+assert(#layout.CourtWalks==6,"Expected six configured court walks")
 for _,road in layout.CourtWalks do
 	local p=walk[road.name]
 	assert(table.find(layout.MapRoads,road) and p.Anchored and not p.CanCollide and not p.CanQuery
@@ -446,7 +563,7 @@ for _,g in stage:GetChildren() do
 	assert(depth>0 and depth<.2,"Floating court planting")
 	checkFans(g,g.Soil)
 end
-assert(beds==6 and stage["Harbor bandstand"].Stage.CanCollide)
+assert(beds==6 and stage["Harbor bandstand"].Stage.CanCollide,"Missing planted beds or bandstand collision")
 print("PASS six mapped court lanes, 54 grade points and six planted beds")
 
 -- Default Nexus arrival in the 1179 x 819 tablet viewport with the map expanded.
@@ -458,7 +575,7 @@ local function rightEdge(frame,size)
 		for _,y in {-1,1} do
 			for _,z in {-1,1} do
 				local point=camera:PointToObjectSpace(frame*Vector3.new(x*size.X/2,y*size.Y/2,z*size.Z/2))
-				assert(point.Z<0)
+				assert(point.Z<0,"Target sign corner sits behind the camera")
 				right=math.max(right,1179/2+point.X*819/(-2*point.Z*math.tan(math.rad(35))))
 			end
 		end
@@ -473,20 +590,16 @@ assert(rightEdge(previous,rookie.Size)>1005,"Old board should reproduce the cove
 -- The standalone art stage has the same directory but no linked Hall.
 if game:GetService("ServerScriptService"):FindFirstChild("CityPortal") then
 	local portal=assert(world:FindFirstChild("HallGateway"))
-	local arena=assert(portal:FindFirstChild("ArenaDirection"))
-	local header=assert(portal:FindFirstChild("Destination"))
-	assert(rightEdge(header.CFrame,header.Size)<=1005-6,"Hall destination behind tablet map")
-	assert(math.abs(header.Position.X-arena.Position.X)<.01 and math.abs(header.Position.Z-arena.Position.Z)<.01)
-	assert(math.abs(header.Position.Y-header.Size.Y/2-arena.Position.Y-arena.Size.Y/2)<.01,"Hall title detached from directory")
-	local oldHall=CFrame.lookAt(Vector3.new(-287.55,40.52,-260),Vector3.new(-288.55,40.52,-259))
-	assert(rightEdge(oldHall,Vector3.new(5.3,1.55,.18))>1005,"Old Hall title should reach the tablet HUD")
-	assert(math.abs(arena.Position.X-rookie.Position.X)<.02 and math.abs(arena.Position.Z-rookie.Position.Z)<.2)
-	assert(arena.Position.Y-arena.Size.Y/2>rookie.Position.Y+rookie.Size.Y/2)
+	assert(not portal:FindFirstChild("ArenaDirection") and not portal:FindFirstChild("Destination"),
+		"Portal duplicates directions on the training sign")
+	assert(portal.HallPortalAnchor:FindFirstChildOfClass("ProximityPrompt").ObjectText=="Resonance Hall","Hall portal prompt names the wrong destination")
+	assert(math.abs(finish.NorthAcademyMarqueePostL.Position.Y+finish.NorthAcademyMarqueePostL.Size.Y/2
+		-(rookie.Position.Y+rookie.Size.Y/2))<.3,"Post protrudes above training blade")
 end
-assert(rookie.Position.Y-rookie.Size.Y/2>city.Position.Y+city.Size.Y/2)
+assert(rookie.Position.Y-rookie.Size.Y/2>city.Position.Y+city.Size.Y/2,"Rookie sign overlaps the city marquee")
 for _,post in {finish.NorthAcademyMarqueePostL,finish.NorthAcademyMarqueePostR} do
 	local foot=post.Position-Vector3.yAxis*post.Size.Y/2
 	local hit=workspace:Raycast(foot+Vector3.yAxis*2+Vector3.zAxis,Vector3.yAxis*-4,params)
-	assert(post.CanCollide and hit and hit.Instance.Name:match("^AcademyPlateau") and math.abs(hit.Position.Y-foot.Y)<.3)
+	assert(post.CanCollide and hit and hit.Instance.Name:match("^AcademyPlateau") and math.abs(hit.Position.Y-foot.Y)<.3,"Sign support does not meet the Academy ground")
 end
 print("PASS tablet directory map clearance, old occlusion control, grounded posts and stacked directions")

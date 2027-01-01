@@ -47,4 +47,31 @@ check(not mix:Pulse(6,12,0,false),"Queued event recreated destroyed mixer")
 local unavailable=Mix.new(settings,function()return nil end,function()error("Unexpected update")end,function()error("Unexpected destruction")end)
 check(not unavailable:Pulse(1,0,0,true) and unavailable.count==0,"Unconfigured asset allocated an entry")
 unavailable:Step(1,.1,true);unavailable:Destroy()
+-- Early interruption must not complete a fade-in during release. The old
+-- ramp nearly tripled a short attack after a confirmed stop.
+local early=new()
+early:Pulse(1,0,1,true,10,0,1);early:Step(.02,.02,false)
+local entry=early.entries[1];local quiet=entry.sound.volume
+early:Stop(1,.02,1);early:Step(.06,.04,false)
+check(entry.sound.volume<quiet,"Canceled attack got louder during release")
+early:Destroy()
+local crowd=new()
+for i,d in {0,8,36,68} do crowd:Pulse(i,0,d,i==1,10,d,1) end
+crowd:Step(.18,.18,false)
+local localBeam=crowd.entries[1].sound
+local remote=crowd.entries[2].sound
+local medium=crowd.entries[3].sound
+local far=crowd.entries[4].sound
+check(localBeam.volume>remote.volume and remote.volume>medium.volume and medium.volume>far.volume,
+ "Distant beams masked the player's own cast")
+check(localBeam.volume+remote.volume+medium.volume+far.volume<=settings.TotalVolume,"Weighted cast mix exceeded cap")
+local previous=localBeam.volume
+for i=2,4 do crowd:Remove(i) end
+crowd:Step(.19,.01,false)
+check(localBeam.volume>previous and localBeam.volume<previous*1.25,"Remaining voice surged after crowd exit")
+crowd:Step(.21,.02,true)
+check(localBeam.volume<=settings.LowVolume*settings.LocalMultiplier*crowd.duck+.000001,"Crowd recovery masked voice")
+crowd:Step(.23,.02,true,true)
+check(localBeam.volume==0,"Crowd smoothing leaked during calibration")
+crowd:Destroy()
 print("PASS "..checks.." attack audio mix checks; synthetic handles, no listening evidence")

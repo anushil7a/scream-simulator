@@ -43,6 +43,9 @@ def assemble(c):
  context=r'''
 local ShopUI=m.shop;local selected='Shop';local render;local closeMenu;local clientDestroyed=false;local clientConnections={};local button=ui.button
 local modal={Visible=false};local gui={AbsoluteSize={X=720,Y=720},Destroy=function()f.destroyed=true end}
+local p={GetAttribute=function(_,key)assert(key=="WorldMusicReady");return nil end}
+-- These cases exercise the shop itself with no pass preview overlay.
+function gui:FindFirstChild(name)assert(name=="PassPreview");return nil end
 local GuiService={}
 local buttonFeedback={play=function()end}
 local textFocus;local UIS={PreferredInput={Name="KeyboardAndMouse"},InputBegan={},GetFocusedTextBox=function()return textFocus end}
@@ -51,11 +54,17 @@ local content={Size={X={Offset=-40}},CanvasPosition={X=0,Y=40},AbsoluteCanvasSiz
 -- Passive tab decoration is exercised by menu_icons.py; retain real tab callbacks here.
 local academy={tabIcons={},tabIcon=function()return {},{} end,refreshTestLauncher=function()end,canShowTestLauncher=function()return not clientDestroyed and not modal.Visible end,gearUpgrade=function()return nil end}
 academy.starterCoinAction=function()end
+-- The deck has its own Lune coverage. Keep the real Home visibility and
+-- teardown paths here, with a passive deck shell and no product requests.
+academy.deck={root={Visible=false},first={},cards={},Progress=function()end}
+academy.homeButton={}
 local tabs={};local panel={};local title={};local subtitle={};local mapDot;local narrow=false
 local devPanel={Visible=false};local data={level=1,xp=0,xpNext=100,savingAvailable=true,settings={},quests={},aura='Gold',shop={ready=true,inventory={},ends={},serverNow=100}}
 local destroyed={};local script={Destroying={Connect=function(_,fn)table.insert(destroyed,fn);return {Disconnect=function()end}end}}
 local Run={Heartbeat={Wait=function()coroutine.yield()end}}
-local oldGet=game.GetService;function game:GetService(name)if name=='HttpService'then return {JSONEncode=function()return 'stable'end}end;return oldGet(self,name)end
+local oldGet=game.GetService;function game:GetService(name)if name=='HttpService'then return {JSONEncode=function(_,fields)
+ return tostring(fields.mastery)..':'..tostring(fields.canBuyMastery)..':'..tostring(fields.masteryLevel)
+end}end;return oldGet(self,name)end
 local function cancelCapture()end;local function setSprint()end;local mic={Calibrate=function()end};local sustainedControl=nil
 local function closeConversation()end
 local openMicSetup;local micSetupOpen=false;local micPanel={Visible=false}
@@ -89,6 +98,14 @@ f.toggle=toggle;f.tab=toggleTab;f.content=content;f.modal=modal
 f.destroy=function()for _,fn in ipairs(destroyed)do fn()end end
 f.activateTab=function(name)tabs[name].callback()end
 f.selected=function()return selected end
+f.home=function()
+ return modal.Visible and selected=='Home' and academy.deck.root.Visible and not content.Visible and not academy.homeButton.Visible
+end
+f.ready=function(value)academy.starterGearReady=value end
+f.card=function(name)
+ check(f.home(),'Card launch requested outside Home')
+ toggleTab(name,true)
+end
 f.redrawFocus=function(mode)
  local card={Name="RemovedAction",IsA=function()return true end,IsDescendantOf=function(_,ancestor)return ancestor==content end}
  function tabs.Settings:IsDescendantOf()return false end
@@ -231,6 +248,10 @@ f.jumpBetweenSections=function(mode)
  return scroll,after==(mode=="unrelated" and tabs.Shop or down)
 end
 f.addSavedBoost=function()data.shop.inventory.xp=1 end
+f.masteryKey=function(level,owns,canBuy)
+ data.level=level;data.shop.voiceMasteryPass=owns;data.shop.canBuyVoiceMastery=canBuy
+ return menuKey()
+end
 f.tick=function()ShopUI.Tick()end
 f.flushScroll=function()for _,job in ipairs(f.jobs)do if #job.args==0 and coroutine.status(job.co)=='suspended'then assert(coroutine.resume(job.co))end end end
 f.priceJobs=function()local out={};for _,job in ipairs(f.jobs)do if #job.args>0 then table.insert(out,job)end end;return out end
@@ -241,6 +262,13 @@ end
  register=registration_start(c)
  return setup+shop+tailSetup+context+owner+'\n'+state+'\n'+open_helper+'\nmodal.Visible=true;(function() '+x+' end)();check(not modal.Visible,"Early X close failed")\n'+key+toggle+'\n'+head+renderbody+tail+'\n'+input_setup+c[c.index('connectClient(UIS.InputBegan,function(input,processed)'):c.index('connectClient(UIS.InputEnded,function(input)')]+'\n'+c[register:c.index('\nlocal conversationNPC',register)]+'\n'+finish
 checks=r'''
+do
+ local f=fixture();f.tab("Shop")
+ local locked=f.masteryKey(49,false,true)
+ check(locked~=f.masteryKey(49,true,true),"Mastery purchase did not invalidate the shop")
+ check(locked~=f.masteryKey(49,false,false),"Mastery eligibility did not invalidate the shop")
+ check(locked~=f.masteryKey(50,false,true),"Level 50 did not invalidate the shop")
+end
 for _,route in ipairs({'closeX','toggle','keyB','sameTab','closeConversation','destroy'})do
  local f=fixture();f.tab('Shop');check(#f.stats().views==4,'Opening did not render Shop')
  f.blockedKeys();check(f.modal.Visible,'Processed/menu/typing B closed modal')
@@ -280,20 +308,33 @@ for _,result in ipairs({'error','success'})do
  for _,name in ipairs({'Screams','Quests','Style','Map','Settings','Shop'})do
   f.activateTab(name);check(f.selected()==name and f.modal.Visible,'Visible tab switch failed: '..name)
   f.activateTab(name);check(f.selected()==name and not f.modal.Visible,'Visible selected tab did not close: '..name)
-  f.toggle();check(f.selected()==name and f.modal.Visible,'Menu did not reopen the selected tab: '..name)
+  local priorRequests=f.sent
+  f.toggle();check(f.home(),'Menu did not reopen Home after '..name)
+  check(#f.stats().views==0 and #f.stats().connections==0 and f.sent==priorRequests,'Home retained shop or gear work: '..name)
+  f.card(name);check(f.selected()==name and f.modal.Visible,'Home card did not restore page: '..name)
  end
  check(#f.stats().views==4,'Visible Shop switch missing views')
  f.closeX();f.destroy();f.modal.Visible=true;f.activateTab('Style')
  check(#f.stats().connections==0 and f.selected()=='Shop','Destroyed tab callback rebuilt subscriptions')
 end
 local fresh=fixture();fresh.toggle()
-check(fresh.modal.Visible and fresh.selected()=='Style' and #fresh.priceJobs()==0 and fresh.sent==0,'Fresh menu did not open earned gear first')
-fresh.activateTab('Shop')
+check(fresh.home() and #fresh.priceJobs()==0 and fresh.sent==0,'Fresh menu did not open Home without a shop request')
+local ready=fixture()
+ready.tab("Shop");ready.closeX()
+ready.ready(true);ready.toggle()
+check(ready.modal.Visible and ready.selected()=="Style" and #ready.stats().connections==3 and #ready.stats().views==0 and ready.sent==1,
+ "Gear Ready lost priority over Home or restored Store")
+ready.closeX();ready.ready(false);ready.toggle();ready.flushScroll()
+check(ready.home() and #ready.stats().connections==0 and ready.sent==1,"Expired Gear Ready kept the old page active")
+ready.destroy()
+fresh.card('Shop')
 check(fresh.modal.Visible and fresh.sent==1 and #fresh.priceJobs()==4,'Moving to Shop missed its refresh')
 fresh.activateTab('Shop')
 check(not fresh.modal.Visible and fresh.sent==1 and #fresh.stats().views==0,'Tapping selected Shop failed to close and clear views')
 fresh.toggle()
-check(fresh.modal.Visible and fresh.selected()=='Shop' and fresh.sent==2,'Reopening did not respect the last tab')
+check(fresh.home() and fresh.sent==1 and #fresh.stats().views==0,'Menu reopened Store and issued a hidden refresh')
+fresh.card('Shop')
+check(fresh.modal.Visible and fresh.selected()=='Shop' and fresh.sent==2 and #fresh.stats().views==4,'Explicit Store entry lost refresh or views')
 check(fresh.redrawFocus('gamepad'),'Redrawing a focused card jumped to a different tab')
 check(not fresh.redrawFocus('other tab'),'Redraw stole intentional focus on another tab')
 check(not fresh.redrawFocus('mouse'),'Redraw forced controller focus in mouse mode')
@@ -378,10 +419,11 @@ else:
  if a.negative_controls:
   callback_guard='if clientDestroyed or not modal.Visible then return end\n  toggleTab(name)'
   mutants=[(callback_guard, 'toggleTab(name)', 'Hidden tab callback rebuilt subscriptions or changed selection: Shop'),(callback_guard, 'if not modal.Visible then return end; toggleTab(name)', 'Destroyed tab callback rebuilt subscriptions'),('elseif k==Enum.KeyCode.B then buttonFeedback.play();toggle()','elseif k==Enum.KeyCode.B then do end','Close wiring retained views: keyB'),(next(line for line in client.splitlines() if line.startswith('button(modal,"Close","X"')),next(line for line in client.splitlines() if line.startswith('button(modal,"Close","X"')).replace('closeMenu()','modal.Visible=false'),'Close wiring retained views: closeX'),('if modal.Visible then closeMenu()\n elseif academy.starterGearReady','if modal.Visible then modal.Visible=false\n elseif academy.starterGearReady','Close wiring retained views: toggle'),('if not opening then closeMenu();return end','if not opening then modal.Visible=false;return end','Close wiring retained views: sameTab'),('cancelCapture();closeMenu();if devPanel','cancelCapture();modal.Visible=false;if devPanel','Close wiring retained views: closeConversation'),('renderedMenuKey=nil;renderRevision+=1','renderRevision+=1','Unchanged key reopen lost subscriptions'),('renderedMenuKey=nil;renderRevision+=1','renderedMenuKey=nil','Pending scroll survived close'),('ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)','ownClient(function() modal.Visible=false;renderedMenuKey=nil end)','Pending scroll survived close: destroy'),
-   ('local selected="Style";local render','local selected="Shop";local render','Fresh menu did not open earned gear first'),
+   ('else toggleTab("Home",true) end','else toggleTab(selected,true) end','Menu did not reopen Home after Screams'),
+   ('elseif academy.starterGearReady then toggleTab("Style",true)','elseif academy.starterGearReady then toggleTab("Home",true)','Gear Ready lost priority over Home or restored Store'),
    (callback_guard, 'if clientDestroyed or not modal.Visible then return end; selected=name;render()', 'Visible selected tab did not close: Screams'),
    (callback_guard, 'if clientDestroyed or not modal.Visible then return end; if selected~=name then toggleTab(name) end','Visible selected tab did not close: Screams'),
-   ('   GuiService.SelectedObject=tabs[selected]\n','',
+   ('   GuiService.SelectedObject=academy.compactMenu and selected~="Rewards" and academy.homeButton or tabs[selected]\n','',
     'Redrawing a focused card jumped to a different tab'),
    ('or selected=="Map" or selected=="Style"','or selected=="Map"','Gear purchase redraw lost the selected item'),
    ('selected=="Settings" or selected=="Shop" or selected=="Map"','selected=="Settings" or selected=="Map"','Store redraw lost the selected Boosts action'),
@@ -389,7 +431,7 @@ else:
    ('replacement.Selectable=true','do end','Store redraw lost or clipped the reading focus: BoostCoins quoted'),
    ('replacement=replacement.Parent','do end','Store redraw lost or clipped the reading focus: BuyMovement'),
    (' or sameQuestGuide','', 'Quest guide focus: same -> tab'),
-   ('(string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel")','true', 'Quest guide focus: claim -> action'),
+   ('(string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel"\n    or focused.Name=="CreditHelp" or string.sub(focused.Name,-4)=="Duel")','true', 'Quest guide focus: claim -> action'),
    (' or focused.Name=="WorldTravel"','', 'World travel focus: Quests / same -> tab'),
    ('or selected=="Map" or selected=="Style"','or selected=="Style"','World travel focus: Map / same -> tab'),
    ('or selected=="Screams" or selected=="Quests" or (selected=="Map"', 'or selected=="Quests" or (selected=="Map"', 'Beam resize lost the visible sound action'),

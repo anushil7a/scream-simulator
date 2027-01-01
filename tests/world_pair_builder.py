@@ -43,7 +43,7 @@ local game={
         return {IsStudio=function() return studio end}
     end,
 }
-local tag={Air="Air",Water="Water",Rock="Rock",Slate="Slate",
+local tag={Air="Air",Water="Water",Rock="Rock",Slate="Slate",Grass="Grass",
     Limestone="Limestone",Basalt="Basalt",Sand="Sand",Sandstone="Sandstone"}
 local Enum={Material=tag}
 local Color3={fromRGB=function(...) return {...} end}
@@ -56,6 +56,11 @@ local CFrame={new=vec}
 local Region3={new=function(lo,hi) return {lo=lo,hi=hi} end}
 local ocean,coves=0,0
 local ranges={}
+local peaks={0,0,0}
+local mixed=0
+local skyline={
+    {-1112,-516,-640,384}, {-628,-1072,380,-600}, {436,-704,980,240},
+}
 local terrain={}
 function terrain:FillBlock(center,size,material)
     assert(material==tag.Water and center.Y==-10 and size.Y==12)
@@ -65,35 +70,82 @@ function terrain:SetMaterialColor(material)
     assert(material==tag.Sandstone)
 end
 function terrain:WriteVoxelChannels(region,resolution,channels)
-    assert(ocean==1 and not next(ranges))
-    assert(resolution==4 and region.lo.Y==-16)
-    if coves==0 then
-        assert(region.lo.X==368 and region.hi.X==468 and region.hi.Y==4
-            and region.lo.Z==472 and region.hi.Z==512, "Stormbreak bounds")
-    elseif coves==1 then
-        assert(region.lo.X==-592 and region.hi.X==-536 and region.hi.Y==20
-            and region.lo.Z==-444 and region.hi.Z==272, "Nexus shore bounds")
-    else
-        assert(coves==2 and region.lo.X==-204 and region.hi.X==364 and region.hi.Y==16
-            and region.lo.Z==464 and region.hi.Z==584, "Pier beach bounds")
+    assert(ocean==1 and resolution==4)
+    local lo,hi=region.lo,region.hi
+    local width,rows,depth=(hi.X-lo.X)/4,(hi.Y-lo.Y)/4,(hi.Z-lo.Z)/4
+    local stone,fill,water=channels.SolidMaterial,channels.SolidOccupancy,channels.LiquidOccupancy
+    for _,grid in {stone,fill,water} do
+        assert(#grid==width and #grid[1]==rows and #grid[1][1]==depth)
     end
-    for _,grid in {channels.SolidMaterial,channels.SolidOccupancy,channels.LiquidOccupancy} do
-        assert(#grid==(region.hi.X-region.lo.X)/4 and #grid[1]==(region.hi.Y-region.lo.Y)/4
-            and #grid[1][1]==(region.hi.Z-region.lo.Z)/4)
+    if lo.Y==-40 then
+        assert(coves==4 and width<=24 and depth<=24,"Ridges must follow the shorelines in bounded tiles")
+        local id
+        for k,r in skyline do
+            if lo.X>=r[1] and lo.Z>=r[2] and hi.X<=r[3] and hi.Z<=r[4] then id=k end
+        end
+        local r=assert(skyline[id],"Offshore terrain escaped its region")
+        for x=1,width do
+            local wx=lo.X+x*4-2
+            for z=1,depth do
+                local wz=lo.Z+z*4-2
+                local height=lo.Y
+                for y=1,rows do
+                    local f,w,m=fill[x][y][z],water[x][y][z],stone[x][y][z]
+                    local level=lo.Y+4*(y-1)
+                    assert(f>=0 and f<=1 and m and (m==tag.Air)==(f==0),"Invalid ridge cell")
+                    assert(w==(level>=-16 and level< -4 and 1-f or 0),"Void or spill at the tide")
+                    if w>0 and f>0 then mixed+=1 end
+                    if f>0 then
+                        assert(height==level,"Unattached ridge voxel")
+                        height+=4*f
+                        ranges[m]=true
+                    end
+                end
+                if height> -4 then
+                    assert(math.min(wx-r[1],wz-r[2],r[3]-wx,r[4]-wz)>=40,"Clipped island")
+                    assert(math.max(-600-wx,wx-304,-536-wz)>=120,"Ridge entered the map buffer")
+                    peaks[id]=math.max(peaks[id],height)
+                end
+            end
+        end
+        return
+    end
+    assert(not next(ranges) and region.lo.Y==-16)
+    if coves==0 then
+        assert(region.lo.X==188 and region.hi.X==288 and region.hi.Y==4
+            and region.lo.Z==344 and region.hi.Z==384, "Stormbreak bounds")
+    elseif coves==1 then
+        assert(region.lo.X==-592 and region.hi.X==-492 and region.hi.Y==20
+            and region.lo.Z==-444 and region.hi.Z==272, "Nexus shore bounds")
+    elseif coves==2 then
+        assert(region.lo.X==-252 and region.hi.X==188 and region.hi.Y==16
+            and region.lo.Z==312 and region.hi.Z==424, "Pier beach bounds")
+    else
+        assert(coves==3 and lo.X==272 and hi.X==328 and lo.Z==-256 and hi.Z==344 and hi.Y==4,
+            "East beach overlaps the cove or headland")
+        local dry,wet,materials=0,0,{}
+        for x=1,width do for z=1,depth do
+            local surface=lo.Y
+            for y=1,rows do
+                local f=fill[x][y][z]
+                assert(water[x][y][z]==(y<=3 and 1-f or 0),"Eastern tide changed")
+                surface+=4*f
+                if f>0 then materials[stone[x][y][z]]=true end
+            end
+            assert(surface<=-3,"Eastern beach lost its native terrain meshing margin")
+            if x==width then assert(surface< -6,"East shore clips the ocean") end
+            if x>=3 and surface> -4 then dry+=1 end
+            if x>=3 and surface< -4 then wet+=1 end
+        end end
+        assert(dry>350 and wet>550 and materials.Rock and materials.Sandstone and materials.Sand,
+            "Missing the wet/dry east beach transition")
     end
     coves+=1
-end
-function terrain:WriteVoxels(_,resolution,materials)
-    assert(coves==3 and resolution==4, "Ridgelines must follow all three shorelines")
-    for _,column in materials do
-        for _,row in column do
-            for _,material in row do ranges[material]=true end
-        end
-    end
 end
 local workspace={Terrain=terrain}
 local task={spawn=function(callback) callback() end,wait=function() end}
 local script={Parent={StormbreakCove="StormbreakCove",Ridgelines="Ridgelines"}}
+function script.Parent:FindFirstChild(name) assert(name=="CivicTrees");return nil end
 local modules={}
 local function require(name) return assert(modules[name],name) end
 """ + f"modules.StormbreakCove=(function()\n{cove}\nend)()\n"
@@ -101,8 +153,10 @@ local function require(name) return assert(modules[name],name) end
         + f"local function start()\n{guard}\n{launch}\nend\n" + """
 start()
 if mode=="live" or mode=="local" then
-    assert(ocean==1 and coves==3 and ranges.Rock and ranges.Limestone and ranges.Basalt,
+    assert(ocean==1 and coves==4 and ranges.Rock and ranges.Limestone and ranges.Basalt and ranges.Grass,
         "Missing ocean, shoreline or a distant ridgeline")
+    assert(mixed>100 and math.min(table.unpack(peaks))>112 and math.max(table.unpack(peaks))<196,
+        "Missing water under the ridges or skyline out of range")
 else
     assert(ocean==0 and coves==0 and not next(ranges), "Wrong target ran Overworld terrain")
 end
@@ -349,6 +403,81 @@ assert(not commerce.Busy(player) and not commerce.HasTransactions() and dbCalls=
     assert result["rootPlaceId"] == hall and result["universeId"] == universe
     assert [(p["placeId"], p["destinationPlaceId"]) for p in result["places"]] == [(hall, world), (world, hall)]
 print("PASS isolated target rejection, both role guards, QA profile store and inert marketplace")
+
+# Dec 14 retains its actual root ID. The executable guards and portal peers
+# must be generated for the new roles, not swapped after packaging.
+with tempfile.TemporaryDirectory() as directory:
+    destination = Path(directory)
+    membership = destination / "dec14.json"
+    start_id, child_id = 113152333117169, 140676738075387
+    membership.write_text(json.dumps({"universeId":10787608691, "rootPlaceId":start_id,
+                                      "placeIds":[child_id, start_id]}))
+    seen = set()
+    def inspect_entry(command, **options):
+        if command[0] != "rojo":
+            return
+        src = Path(command[2]).parent / "src"
+        server = src / "ServerScriptService"
+        hall_build = (server / "Arena.server.luau").exists()
+        here, peer = (child_id, start_id) if hall_build else (start_id, child_id)
+        assert (server / "CityPortal.luau").exists() != hall_build
+        assert f"source={here},destination={peer}" in (server / "TravelSettings.luau").read_text(), "Wrong Dec 14 portal"
+        assert builder.QA_STORE in (server / "Profiles.luau").read_text()
+        assert "allowed=function() return false end" in (server / "Commerce.luau").read_text()
+        scripts = [s for s in src.rglob("*.luau") if s.name.endswith((".server.luau",".client.luau"))]
+        assert scripts and all(f"game.GameId~=10787608691 or game.PlaceId~={here} then return end" in
+                               s.read_text(encoding="utf-8").splitlines()[1] for s in scripts)
+        seen.add(here)
+        Path(command[-1]).write_bytes(str(here).encode())
+    with patch.object(builder.subprocess, "run", side_effect=inspect_entry):
+        folder = builder.build_pair(destination, child_id, membership, isolated=True)
+    record = json.loads((folder / "pair.json").read_text())
+    assert seen == {start_id, child_id}
+    assert record["startRole"] == "Overworld" and record["rootPlaceId"] == start_id
+    assert {p["role"]:p["placeId"] for p in record["places"]} == {"Overworld":start_id,"Hall":child_id}
+    # Candidate must explicitly prove owner and exact membership, and cannot
+    # reuse an isolated build or accidentally include an early-tester panel.
+    def candidate(**options):
+        return builder.build_pair(destination, child_id, membership, public=True, **options)
+    expect_error(candidate, "exact Dec 14")
+    public_record = {**json.loads(membership.read_text()), "creatorTargetId":218290636, "creatorType":"User"}
+    for drift in ({"creatorTargetId":1}, {"creatorType":"Group"}, {"placeIds":[start_id,child_id,3]}):
+        membership.write_text(json.dumps({**public_record, **drift}))
+        expect_error(candidate, "exact Dec 14")
+    membership.write_text(json.dumps(public_record))
+    expect_error(lambda: candidate(isolated=True), "forbids QA")
+    expect_error(lambda: candidate(tester_code_file=membership), "forbids QA")
+    seen.clear()
+    def inspect_public(command, **options):
+        if command[0] != "rojo":
+            return
+        src = Path(command[2]).parent / "src"
+        server = src / "ServerScriptService"
+        here = child_id if (server / "Arena.server.luau").exists() else start_id
+        def read(name):
+            return (server / name).read_text(encoding="utf-8")
+        assert read("DeveloperAccess.luau")==builder.PUBLIC_ACCESS
+        assert "function Entitlements.CanTestPasses() return false end" in read("Entitlements.luau")
+        assert 'or "ScreamSimulator_v1"' in read("Profiles.luau") and builder.QA_STORE not in read("Profiles.luau")
+        assert 'remotes:SetAttribute("DailySignalMode", "Public")' in read("Bootstrap.server.luau")
+        assert 'allowed=function() return false end' in read("Commerce.luau")
+        assert "EarlyTesterCode" not in Path(command[2]).read_text(encoding="utf-8")
+        seen.add(here)
+        Path(command[-1]).write_bytes(str(here).encode())
+    with patch.object(builder.subprocess, "run", side_effect=inspect_public):
+        public_dir = candidate()
+    assert public_dir!=folder and seen=={start_id,child_id}
+    assert json.loads((public_dir/"pair.json").read_text())["mode"]=="public-candidate"
+    membership.write_text(json.dumps({"universeId":10787608691, "rootPlaceId":child_id,
+                                      "placeIds":[child_id, start_id]}))
+    expect_error(lambda: builder.build_pair(destination, start_id, membership, isolated=True), "Dec 14")
+    membership.write_text(json.dumps({"universeId":99100001, "rootPlaceId":99100002,
+                                      "placeIds":[99100002,99100003,child_id]}))
+    expect_error(lambda: builder.isolated_targets(99100003, membership), "Dec 14")
+    membership.write_text(json.dumps({"universeId":builder.UNIVERSE_ID,"rootPlaceId":builder.HALL_ID,
+                                      "placeIds":[builder.HALL_ID,child_id]}))
+    expect_error(lambda: builder.confirmed_overworld(child_id, membership), "distinct child")
+print("PASS Dec 14 Overworld start, Hall child, all executable guards, checkout isolation and reciprocal travel")
 
 # A role overlay can change the final policy even when the source checkout passes.
 with tempfile.TemporaryDirectory() as directory:

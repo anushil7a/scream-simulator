@@ -17,11 +17,13 @@ setup='''
 local h={Health=100};local attrs={};local character={FindFirstChildOfClass=function()return h end}
 local p={Character=character,GetAttribute=function(_,k)return attrs[k]end}
 local windowFocused=true;local mic={ready=true};local GuiService={MenuIsOpen=false,MenuClosed={}};local gui={}
+function gui:FindFirstChild(name)return self[name] end
 local typing=false;local UIS={GetFocusedTextBox=function()return typing and {} or nil end}
 local micPanel={Visible=false};local modal={Visible=false};local devPanel={Visible=false};local conversationPanel={Visible=false}
 local workspace={GetServerTimeNow=function()return 10 end}
 local academy={}
 local data={micReady=true}
+local Config={};local function blocked()return modal.Visible end
 local controls={};local activateHud={}
 local UDim2={fromOffset=function()end}
 local function button(parent,name,_,_,_,activate)
@@ -56,7 +58,8 @@ local function closeConversation()conversationPanel.Visible=false end
 local function beginCapture(source)captureSource=source end
 local function releaseCapture(source)if captureSource==source then captureSource=nil;table.insert(actions,'release') end end
 local function cancelCapture()captureSource=nil;table.insert(actions,'cancel')end
-local messages={};local action={FireServer=function(_,verb,arg)assert(verb=='Sprint');table.insert(messages,arg)end}
+local boardRequests=0
+local messages={};local action={FireServer=function(_,verb,arg)if verb=='EchoBoard' then assert(arg==nil);boardRequests+=1;return end;assert(verb=='Sprint');table.insert(messages,arg)end}
 '''
 dispatch=s[s.index('function buttonFeedback.play('):s.index('local function button(')]
 dispatch+=s[s.index('academy.noticeTriggerDown={}'):s.index('connectClient(p.CharacterRemoving,',s.index('connectClient(UIS.InputBegan,'))]
@@ -64,6 +67,8 @@ voice=s[s.index('local function toggleVoice('):s.index('local function screamTog
 disconnect=s[s.index('connectClient(UIS.GamepadDisconnected,'):s.index('\ndo\n local scope')]
 focus_start=s.index('do\n local scope')
 focus=s[focus_start:s.index('connectClient(p:GetAttributeChangedSignal("ProtectionEnds")',focus_start)]
+party_start=s.index('local function suspendGameplay()')
+party=s[party_start:s.index('connectClient(UIS.WindowFocusReleased,',party_start)]
 checks='''
 local count=0;local function check(v,msg)assert(v,msg);count+=1 end
 setSprint(true);check(sprinting and #messages==1 and messages[1],'Start was not transmitted')
@@ -78,6 +83,7 @@ local cases={
  function(v)attrs.KnockdownEnds=v and 11 or 0 end,
  function(v)h.PlatformStand=v end,function(v)h.Sit=v end,
  function(v)h.SeatPart=v and {} or nil end,
+ function(v)academy.partyOpen=v end,
 }
 for i,block in ipairs(cases) do
  setSprint(true);block(true);setSprint(true)
@@ -97,6 +103,16 @@ for i=1,20 do began(shift,false);ended(shift) end
 check(not sprinting and #messages==sent+41,'Tap dispatch lost starts/stops')
 began(shift,true);check(not sprinting,'Processed key started sprint')
 began({KeyCode=Enum.KeyCode.V},false);check(not sprinting,'Removed view key changed sprint')
+keys.G='G';keys.DPadRight='Right';data.echoBoardPass=true
+began({KeyCode=keys.G},false);began({KeyCode=keys.DPadRight},false)
+check(boardRequests==2,'Ride shortcuts missing')
+modal.Visible=true;began({KeyCode=keys.G},false);modal.Visible=false
+GuiService.SelectedObject=controls.Sprint;began({KeyCode=keys.DPadRight},false);GuiService.SelectedObject=nil
+Config.ResonanceLayout=true;began({KeyCode=keys.G},false);Config.ResonanceLayout=nil
+data.echoBoardPass=false;began({KeyCode=keys.G},false)
+check(boardRequests==2,'Board shortcut captured blocked input')
+attrs.EchoBoardRiding=true;activateHud.Sprint({UserInputType={Name='Touch'}},1);attrs.EchoBoardRiding=nil
+check(boardRequests==3 and not sprinting,'Dismount started sprint')
 setSprint(true) -- Same transition as the on-screen toggle.
 began(shift,false);ended(shift)
 check(sprinting,'Keyboard release canceled the on-screen sprint toggle')
@@ -156,13 +172,13 @@ GuiService.SelectedObject=nil
 
 press(keys.ButtonY);press(keys.ButtonR1);press(keys.ButtonL1);press(keys.ButtonL2)
 check(table.concat(actions,',')=='menu,voice,dodge,talk','Controller actions were not dispatched')
-check(menuCues==1,'Controller menu did not request a single cue')
+check(menuCues==0,'Controller menu played a click')
 press(keys.B,keyboard);press(keys.M,keyboard)
-check(menuCues==3 and actions[#actions-1]=='menu' and actions[#actions]=='Map','Keyboard navigation missed its menu cues')
+check(menuCues==0 and actions[#actions-1]=='menu' and actions[#actions]=='Map','Keyboard navigation failed or played a click')
 academy.hideMap=true;press(keys.M,keyboard);academy.hideMap=false
-check(menuCues==3,'Unavailable map shortcut played navigation feedback')
+check(menuCues==0,'Unavailable map shortcut played navigation feedback')
 failMenuCue=true;press(keys.B,keyboard);failMenuCue=false
-check(menuCues==3 and actions[#actions]=='menu','Missing audio broke keyboard navigation')
+check(menuCues==0 and actions[#actions]=='menu','Missing audio broke keyboard navigation')
 check(sustainedControl.armed,'Controller did not arm the voice double')
 disconnected(secondary);check(sustainedControl.armed,'An unrelated controller disarmed voice')
 disconnected(primary);check(not sustainedControl.armed,'Arming controller disconnect left voice armed')
@@ -301,6 +317,119 @@ devPanel.Visible=false;modal.Visible=true;academy.updateControllerFocus()
 check(GuiService.SelectedObject==tabs.Style,'Menu did not take focus from closed Test Tools')
 modal.Visible=false;academy.updateControllerFocus()
 check(GuiService.SelectedObject==nil,'Menu restored the closed Test Tools selection')
+-- The shop preview is a sibling of the base modal. Exercise the real focus
+-- and input handlers against its controls, including input changes mid-preview.
+do
+ selected='Shop';tabs.Shop=widget(modal);modal.Visible=true
+ local function preview(twin,origin)
+  local layer=widget(gui);gui.PassPreview=layer
+  local panel=widget(layer);layer.Stage=panel
+  local controls=widget(panel);panel.Controls=controls
+  controls.Variant=widget(controls);controls.Variant.Selectable=twin
+  controls.Exit=widget(controls);panel.ClosePreview=widget(panel)
+  function layer:Destroy()
+   self.Parent=nil;gui.PassPreview=nil
+   if origin then GuiService.SelectedObject=origin end
+  end
+  return panel
+ end
+ GuiService.SelectedObject=nil
+ local panel=preview(true,nil)
+ academy.updateControllerFocus()
+ check(GuiService.SelectedObject==panel.Controls.Variant,'Preview with no initial selection focused Store')
+ for _,item in {panel.Controls.Exit,panel.ClosePreview,panel.Controls.Variant} do
+  GuiService.SelectedObject=item;academy.updateControllerFocus()
+  check(GuiService.SelectedObject==item,'Preview selection was reset')
+ end
+ GuiService.SelectedObject=tabs.Shop;academy.updateControllerFocus()
+ check(GuiService.SelectedObject==panel.Controls.Variant,'Preview let focus escape to Store')
+ press(keys.ButtonB,primary,true)
+ GuiService.MenuIsOpen=true;press(keys.ButtonB);GuiService.MenuIsOpen=false
+ windowFocused=false;press(keys.ButtonB);windowFocused=true
+ check(gui.PassPreview and modal.Visible,'Blocked Back dismissed the preview')
+ press(keys.ButtonB);academy.updateControllerFocus()
+ check(not gui.PassPreview and modal.Visible and GuiService.SelectedObject==tabs.Shop,'Controller Back closed Shop instead of preview')
+ local origin=widget(modal)
+ panel=preview(false,origin)
+ GuiService.SelectedObject=origin;academy.updateControllerFocus()
+ check(GuiService.SelectedObject==panel.Controls.Exit,'Static preview focused its disabled variant')
+ press(keys.B,keyboard);academy.updateControllerFocus()
+ check(not gui.PassPreview and modal.Visible and GuiService.SelectedObject==origin,'Keyboard Back lost the preview launcher')
+ press(keys.ButtonB);academy.updateControllerFocus()
+ check(not modal.Visible and not GuiService.SelectedObject,'Second Back left the Shop open')
+ selected='Style'
+end
+do
+ keys.P='P'
+ local opened=0
+ local pending={}
+ local playerGui={}
+ function playerGui:SetAttribute(name,value)self[name]=value end
+ local launcher={IsA=function(_,kind)return kind=='BindableEvent' end}
+ function playerGui:FindFirstChild(name)if name=='OpenParty' then return launcher end end
+ function playerGui:GetAttribute(name)return self[name]end
+ function playerGui:GetAttributeChangedSignal(name)return name end
+ local function connectClient(name,callback)pending[name]=callback end
+ local notices={}
+ local notifications={Remove=function(_,key)notices[key]=nil end}
+ local function notify(text,_,key)notices[key]=text end
+ local function render()end
+ function launcher:Fire()
+  check(not modal.Visible,'Party opened over a visible Shop')
+  opened+=1;playerGui.PartyOpen=true;pending.PartyOpen()
+ end
+ press(keys.P,keyboard);check(opened==0,'Hall exposed party shortcut')
+ academy.partyWorld=true
+ -- PARTY IMPLEMENTATION
+ local badge={}
+ academy.invite={FindFirstChild=function(_,name)assert(name=="ReviewBadge");return badge end}
+ playerGui.PartyInviteCount=2;pending.PartyInviteCount()
+ check(badge.Visible and badge.Text=="2","Incoming Review count missing")
+ check(notices.partyInvite and academy.partyInvites==2 and not academy.partyOpen,'Party invite lost or opened panel')
+ press(keys.P,keyboard,true)
+ typing=true;press(keys.P,keyboard);typing=false
+ GuiService.MenuIsOpen=true;press(keys.P,keyboard);GuiService.MenuIsOpen=false
+ modal.Visible=true;press(keys.P,keyboard)
+ check(opened==0,'Party shortcut bypassed input guard')
+ academy.openParty()
+ check(opened==1 and academy.partyOpen and not notices.partyInvite,'Settings did not hand off to party')
+ local calls=#actions;local selectedInParty=widget({})
+ GuiService.SelectedObject=selectedInParty
+ for _,key in {keys.ButtonY,keys.ButtonB,keys.ButtonR1,keys.ButtonL1,keys.ButtonL3,keys.P,keys.B} do press(key) end
+ academy.updateControllerFocus()
+ check(not sprinting and #actions==calls and opened==1 and GuiService.SelectedObject==selectedInParty,'Party leaked gameplay, menu or focus')
+ playerGui.PartyOpen=false;pending.PartyOpen()
+ setSprint(true)
+ press(keys.P,keyboard)
+ check(opened==2 and not sprinting,'Party hotkey did not interrupt sprint')
+ playerGui.PartyOpen=false;pending.PartyOpen()
+ playerGui.PartyInviteCount=0;pending.PartyInviteCount()
+ check(academy.partyInvites==0 and not notices.partyInvite,'Expired party invite left badge')
+ check(not badge.Visible,"Review badge retained after expiry")
+ playerGui.RallyRequest="Typhon";pending.RallyRequest()
+ check(badge.Visible and badge.Text=="1" and notices.partyRally,"Rally Review missing")
+ playerGui.RallyRequest=nil;pending.RallyRequest()
+ academy.invite=nil
+ local oldSelect,oldResolve,oldClear=academy.selectGuide,academy.resolveGuide,academy.clearGuide
+ academy.selectGuide=function(kind,id)academy.guideSelection={kind=kind,id=id}end
+ academy.clearGuide=function()academy.guideSelection=nil end
+ academy.resolveGuide=function(_,id)return id=='typhon' end
+ academy.selectGuide('place','mar')
+ playerGui.PartyGuide='typhon';pending.PartyGuidePress()
+ check(academy.guideSelection.id=='typhon','Party guide lost')
+ playerGui.PartyGuide=nil;pending.PartyGuide()
+ check(academy.guideSelection.id=='mar','Party expiry lost personal guide')
+ playerGui.PartyGuide='typhon';pending.PartyGuidePress()
+ academy.selectGuide('place','coast')
+ playerGui.PartyGuide=nil;pending.PartyGuide()
+ check(academy.guideSelection.id=='coast','Party overrode newer guide')
+ playerGui.MasteryGuide="typhon";playerGui.MasteryHint="Dodge";pending.MasteryGuide()
+ check(academy.guideSelection.id=="typhon" and academy.masteryReminder.selection==academy.guideSelection,"Medal did not select boss route")
+ check(not playerGui.MasteryGuide and not academy.rallySelection,"Medal guide took ownership of party navigation")
+ academy.selectGuide,academy.resolveGuide,academy.clearGuide=oldSelect,oldResolve,oldClear
+ academy.guideSelection=nil
+ academy.partyWorld=false;GuiService.SelectedObject=nil
+end
 for _,panel in ipairs({modal,conversationPanel}) do
  gui.restoreLauncher=launcher;GuiService.SelectedObject=launcher
  panel.Visible=true;academy.updateControllerFocus()
@@ -333,6 +462,7 @@ for _,panel in ipairs({modal,conversationPanel,devPanel}) do
 end
 print('PASS '..count..' actual sprint and controller input checks with mocked UI/character state')
 '''
+checks=checks.replace('-- PARTY IMPLEMENTATION',party)
 def run(handler,disconnect_handler=disconnect,focus_handler=focus,voice_handler=voice,controls=s[start:end],hud_button=hud,cast_button=cast_hud,dodge_button=dodge_hud,hud_focus=hud_focus_logic):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.sprint_input_',dir=root/'tests',delete=False) as f:
         path=Path(f.name);f.write(setup+voice_handler+controls+hud_focus+'\n'+cast_button+'\n'+dodge_button+'\n'+hud_button+'\n'+handler+disconnect_handler+checks.replace("-- FOCUS IMPLEMENTATION", focus_handler))
@@ -345,6 +475,12 @@ result=run(dispatch)
 assert result.returncode==0,result.stdout+result.stderr
 print(result.stdout.strip())
 for wrong,correct,failure in (
+    ('local passPreview=active==modal and gui:FindFirstChild("PassPreview")','local passPreview=nil',
+     'Preview with no initial selection focused Store'),
+    ('visibleSelection(buttons.Variant,passPreview) and buttons.Variant or buttons.Exit','buttons.Variant',
+     'Static preview focused its disabled variant'),
+    ('buttonFeedback.play("Close");passPreview:Destroy()','buttonFeedback.play("Close");closeMenu()',
+     'Controller Back closed Shop instead of preview'),
     ('elseif devPanel.Visible then buttonFeedback.play("Close");devPanel.Visible=false', 'elseif devPanel.Visible then return', 'Controller Back left Test Tools open'),
     (' or devPanel.Visible and devPanel)', ')', 'Test Tools did not contain controller focus'),
     ('-- A launcher left selected keeps the left stick in GUI navigation.\n   GuiService.SelectedObject=nil',
@@ -410,7 +546,7 @@ for replacement,failure in (
 ):
     result=run(dispatch,hud_button=hud.replace(hud_sprint_owner,replacement))
     assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
-print('PASS 22 controller input negative controls')
+print('PASS 25 controller input negative controls')
 
 for old,new,failure in (
     ('if input.KeyCode==Enum.KeyCode.ButtonR2 then academy.pageNoticeTrigger(input,processed);return end','',

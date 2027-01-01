@@ -22,7 +22,9 @@ assert 'local remotes={ChildAdded=inertSignal,ChildRemoved=inertSignal,' in sour
 assert 'WaitForChild=function() return actionMock end' in source and '"ScreamRemotes"' not in source
 assert 'DataStoreService' not in source and 'modules.Microphone.new()' not in source
 assert 'SelectedObject=' not in tail and 'CanvasPosition=' not in tail and 'InputBegan' not in tail
-view=(R/'src/StarterPlayer/StarterPlayerScripts/NoticeView.luau').read_text().replace('require(script.Parent.NoticeLayout)','modules.NoticeLayout')
+view=(R/'src/StarterPlayer/StarterPlayerScripts/NoticeView.luau').read_text()
+for dependency in ('NoticeLayout', 'MasteryPortrait'):
+    view=view.replace(f'require(script.Parent.{dependency})',f'modules.{dependency}')
 assert view in source,'Current NoticeView not embedded exactly except dependency resolution'
 client=out/'NoticeInputReview.client.luau';client.write_text(source,encoding='utf8')
 subprocess.run(['luau-compile',str(client)],stdout=subprocess.DEVNULL,check=True)

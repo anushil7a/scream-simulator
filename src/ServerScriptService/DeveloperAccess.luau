@@ -17,6 +17,7 @@ local WORLD_PAIR_OWNER_TOOLS = true
 local WORLD_PAIR_OWNER_USER_ID = 218290636
 local WORLD_PAIR_UNIVERSE_ID = 10776634121
 local QA_UNIVERSE_ID = 10784958849
+local DEC14_UNIVERSE_ID = 10787608691
 -- Key by the actual Player, never a client-supplied ID. A rejoin starts locked.
 local testers = setmetatable({}, {__mode = "k"})
 
@@ -24,12 +25,17 @@ local function isWorldPairPreview(creatorType, creatorId, isStudio, universeId, 
     return WORLD_PAIR_OWNER_TOOLS and isStudio == false and creatorType == Enum.CreatorType.User
         and creatorId == WORLD_PAIR_OWNER_USER_ID
         and ((universeId == WORLD_PAIR_UNIVERSE_ID and (placeId == 129633453937072 or placeId == 115277690549844))
-            or (universeId == QA_UNIVERSE_ID and (placeId == 115056949592469 or placeId == 92579552592229)))
+            or (universeId == QA_UNIVERSE_ID and (placeId == 115056949592469 or placeId == 92579552592229))
+            or (universeId == DEC14_UNIVERSE_ID and (placeId == 113152333117169 or placeId == 140676738075387)))
 end
 
 function Access.IsAuthorized(player, creatorType, creatorId, isStudio, universeId, placeId)
     if player == nil then return false end
     if isStudio == true then return true end
+    if universeId == DEC14_UNIVERSE_ID then
+        return player.UserId == WORLD_PAIR_OWNER_USER_ID
+            and isWorldPairPreview(creatorType, creatorId, isStudio, universeId, placeId)
+    end
     if universeId == WORLD_PAIR_UNIVERSE_ID or universeId == QA_UNIVERSE_ID then
         return (player.UserId == WORLD_PAIR_OWNER_USER_ID or testers[player] == true)
             and isWorldPairPreview(creatorType, creatorId, isStudio, universeId, placeId)
@@ -41,6 +47,7 @@ function Access.IsAuthorized(player, creatorType, creatorId, isStudio, universeI
 end
 
 local function testerCode(creatorType, creatorId, isStudio, universeId, placeId)
+    if universeId == DEC14_UNIVERSE_ID then return nil end
     if not isWorldPairPreview(creatorType, creatorId, isStudio, universeId, placeId) then return nil end
     local code = game:GetService("ServerStorage"):GetAttribute("EarlyTesterCode")
     if type(code) == "string" and #code >= 4 and #code <= 64 then return code end

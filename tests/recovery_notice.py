@@ -4,7 +4,7 @@ import subprocess,tempfile,sys
 root=Path(__file__).resolve().parents[1]
 client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 server=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
-a=client.index('local function saveStatus()');b=client.index('connectClient(remotes.State',a)
+a=client.index('local function saveStatus()');b=client.index('local trackedQuestText=',a)
 checks=r'''
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
 data={recoveryWarning=true,savingAvailable=true}

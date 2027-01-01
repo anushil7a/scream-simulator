@@ -27,9 +27,10 @@ mix:Step(.08,.03)
 local function volume()local v=0;for _,h in ipairs(handles)do if not h.destroyed then v+=h.volume end end;return v end
 check(volume()<=config.TotalVolume+.000001,"Overlaps multiplied gain")
 mix:SetContext(true,false);mix:Step(.1,.02)
-check(volume()<=config.TotalVolume*config.VoiceDuck+.000001,"Voice ducking not immediate")
+local ducked=volume()
+check(ducked>0 and ducked<=config.TotalVolume*config.VoiceDuck+.000001,"Voice ducking not immediate")
 mix:SetContext(false,false);mix:Step(.12,.02)
-check(volume()>config.TotalVolume*config.VoiceDuck,"Duck did not recover")
+check(volume()>ducked,"Duck did not recover")
 mix:SetContext(false,true)
 check(#mix.entries==0 and not mix:Play("Break",.2,10),"Calibration retained or created sound")
 mix:SetContext(false,false)
@@ -67,7 +68,7 @@ local interaction=new(settings)
 check(interaction:Play("Hit",0),"Warm combat cue was unavailable")
 interaction:SetContext(false,false,true)
 check(#interaction.entries==0 and not interaction:Play("Hit",1),"Mic loss kept combat cues active")
-check(interaction:Play("MenuClick",1),"Missing mic silenced navigation")
+check(not interaction:Play("MenuClick",1),"Retired navigation cue played")
 check(not interaction:Play("MenuClick",1.01),"Rapid activation doubled the click")
 check(not interaction:ObserveReceipt("questClaim","Ready to claim",1),"Claim reminder played a reward cue")
 check(not interaction:ObserveReceipt("questReceipt",nil,1),"Absent receipt played a cue")
@@ -88,14 +89,35 @@ check(not interaction:ObserveReceipt("bossReceipt","Boss reward",5),"Muted recei
 check(not interaction:ObserveReceipt("bossReceipt","Level and reward",6,true),"One reward event stacked two confirmations")
 check(not interaction:ObserveReceipt("bossReceipt","Level and reward",6.7),"Repeated state replayed a receipt already covered by level-up")
 interaction:Destroy()
+local stalled=new(settings)
+-- Only Sprint expires in the simulated stall. Hit now ends even sooner.
+for _,kind in {"BeamUnlock","Dodge","Break","LevelUp","Sprint","Rise"} do
+ check(stalled:Play(kind,20,12),"Failed to fill live mix before frame stall")
+end
+check(not stalled:Play("DailyClaim",20.01),"Ordinary cue exceeded the six-source cap")
+check(stalled:Play("DailyClaim",20.18),"Expired sprint swallowed Daily between two frames")
+check(#stalled.entries==settings.Limit and stalled.entries[1].handle.kind=="BeamUnlock","Frame stall damaged live mix")
+stalled:Destroy()
 local crowdedSettings=table.clone(settings);crowdedSettings.Cues={}
 for kind,cue in pairs(settings.Cues)do crowdedSettings.Cues[kind]=table.clone(cue);crowdedSettings.Cues[kind].Cooldown=0 end
 crowdedSettings.Asset=function(kind)return crowdedSettings.Cues[kind] and "rbxassetid://123" end
 local crowded=new(crowdedSettings)
 for _=1,config.Limit do check(crowded:Play("Hit",10),"Reached cap too early") end
 check(not crowded:Play("Hit",10),"Exceeded simultaneous source cap")
+local oldest=crowded.entries[1].handle
+check(crowded:Play("SelfDodge",10) and oldest.destroyed and #crowded.entries==config.Limit,"Crowd masked local dodge or exhausted voice cap")
 crowded:Step(10.05,.05);check(volume()<=config.TotalVolume+.000001,"Dense cue budget exceeded")
 crowded:Step(11,1);check(#crowded.entries==0,"Dense cues leaked")
+-- Input can arrive during a stalled render frame. Release spent voices
+-- before deciding whether a fresh local action has to steal any live one.
+check(crowded:Play("BeamUnlock",12),"Unlock unavailable")
+local unlock=crowded.entries[1].handle
+for _=2,config.Limit do check(crowded:Play("Sprint",12),"Sprint unavailable") end
+check(crowded:Play("DailyClaim",12.18),"Expired voices blocked the Daily cue")
+check(crowded.entries[1].handle==unlock and #crowded.entries==2,"Dropped unlock or kept expired notices")
+for _=3,config.Limit do check(crowded:Play("Sprint",12.18),"Sprint unavailable") end
+check(crowded:Play("SelfDodge",12.36) and not unlock.destroyed,"Dodge stole the live unlock over expired sprint cues")
+crowded:Clear()
 mix:Clear();mix:Clear();mix:Destroy();mix:Destroy();mix:SetEnabled(true)
 check(not mix:Play("Hit",20),"Destroyed mixer recreated audio")
 observed:Destroy();crowded:Destroy();unavailable:Destroy()

@@ -15,30 +15,41 @@ local Settings = {
  Limit = 4,
  Range = 70,
  NearDistance = 6,
+ RemoteKnee = 16, -- distance where other players start taking less of the shared headroom
+ RemoteFloor = .20,
+ RemoteWithLocal = .54,
+ ShareRecovery = .11, -- seconds, gain reductions always take effect immediately
  Timeout = .5,
  FadeIn = .12,
  FadeOut = .16,
  OwnerLoadGrace = .22,
  MaxLifetime = 4.5, -- independent cleanup if an end packet is lost
 }
--- The shared stock sample supplies a loud body after its impact transient.
-local fallbackAsset="rbxasset://sounds/impact_explosion_03.mp3"
-local function cue(startSpeed,endSpeed,sweepTime,flangeRate,pulseRate,pulseDepth)
- return {Asset=fallbackAsset,StartSpeed=startSpeed,EndSpeed=endSpeed,SweepTime=sweepTime,
-  FlangeRate=flangeRate,PulseRate=pulseRate,PulseDepth=pulseDepth}
+-- Short loop windows chosen for similar phase at both ends. They provide
+-- pitched, rough carriers without replaying the original impact.
+local grain={
+ {.4198186,.4457370}, -- tight, bright edge
+ {.5261224,.5814059}, -- buzzing mid-band
+ {.5090930,.6034921}, -- wide, low rush
+}
+local function cue(index,peak,settle,fall,flange,rate,depth)
+ local span=grain[index]
+ return {Asset="rbxasset://sounds/impact_explosion_03.mp3",LoopStart=span[1],LoopEnd=span[2],
+  StartSpeed=peak*.48,PeakSpeed=peak,EndSpeed=settle,SweepTime=fall,
+  FlangeRate=flange,PulseRate=rate,PulseDepth=depth}
 end
 local fallbackByLevel = {
- [1] = cue(1.65, 1.30, .14, 1.1, 2, .11),
- [10] = cue(1.72, .96, .27, 3, 4, .36),
- [20] = cue(1.10, 1.42, .34, 6, 6, .24),
- [30] = cue(1.50, 1.15, .65, .65, 2.8, .28),
- [40] = cue(.82, 1.19, .46, 8, 8, .18),
- [50] = cue(1.30, .81, .29, 2, 3.4, .26),
- [60] = cue(.69, 1.16, .71, 10, 6.8, .34),
- [70] = cue(.78, .94, .42, 4.2, 5.4, .40),
- [80] = cue(.94, .56, .89, .52, 1.8, .25),
- [90] = cue(.59, .87, .34, 6.7, 7.4, .43),
- [100] = cue(.46, .62, 1.15, .28, 2.4, .29),
+ [1]  =cue(1,2.98,1.52,.30,2.3,3.4,.17),
+ [10] =cue(1,3.15,1.85,.24,3.6,4.5,.22),
+ [20] =cue(2,2.88,1.72,.36,1.3,2.6,.28),
+ [30] =cue(1,3.72,2.32,.19,4.4,6.5,.26),
+ [40] =cue(2,3.28,1.40,.38,3.1,3.8,.20),
+ [50] =cue(1,3.86,1.98,.46,1.5,5.3,.22),
+ [60] =cue(2,3.60,2.20,.24,2.7,3.1,.32),
+ [70] =cue(3,3.20,2.35,.16,5.1,7.5,.36),
+ [80] =cue(2,2.75,1.32,.56,.7,1.7,.26),
+ [90] =cue(2,3.55,2.27,.28,3.7,4.1,.20),
+ [100]=cue(3,3.70,2.45,.48,1.8,2.9,.21),
 }
 function Settings.AssetForLevel(level)
  if type(level)~="number" or level%1~=0 then return nil end

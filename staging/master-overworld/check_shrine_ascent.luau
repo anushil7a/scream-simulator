@@ -1,8 +1,14 @@
 -- Run on the server of a disposable Master Overworld Studio place.
-assert(game:GetService("RunService"):IsStudio() and game.PlaceId == 0)
+assert(game:GetService("RunService"):IsStudio() and game.PlaceId == 0 and game.GameId == 0,"Run in the disposable Overworld rehearsal")
 local world = workspace:WaitForChild("ScreamSimulatorWorld")
+local layout = require(game.ReplicatedStorage.Shared.CompactLayout)
+local homes = layout.BossHomes
+local dx, dz = homes.ignis.x - 350, homes.ignis.z + 80
+assert(homes.conductor.x==228 and homes.conductor.z==-440,"Conductor home coordinates changed")
+assert(not world:FindFirstChild("ShrineAscent") and not world:FindFirstChild("ShrineApproach")
+	and not world:FindFirstChild("IslandCoreViaduct") and not world.MasterOverworld:FindFirstChild("Astral Viaduct"),"Retired shrine approaches remain")
 local sign=assert(world:FindFirstChild("EastShrineMarquee",true))
-assert(sign.CFrame.LookVector.X>.99 and not sign.CanCollide and not sign.CanQuery)
+assert(sign.CFrame.LookVector.X>.99 and not sign.CanCollide and not sign.CanQuery,"Shrine sign must face the approach and remain nonphysical")
 for _,side in {-1,1} do
 	local cap=assert(world:FindFirstChild("EastPortalCapital"..side,true))
 	local offset=cap.CFrame:PointToObjectSpace(sign.Position)
@@ -12,21 +18,30 @@ for _,side in {-1,1} do
 		"Shrine sign lost its mounting or faces into the capital")
 end
 local region = world.MasterOverworld["Inferno Caldera"]
-local entrance = world.ShrineAscent
-local ground = RaycastParams.new()
-ground.RespectCanCollide = true
-local characters = {}
-for _, player in game:GetService("Players"):GetPlayers() do
-	if player.Character then table.insert(characters, player.Character) end
-end
-ground.FilterDescendantsInstances = characters
-
--- A valid detour on the navmesh can coexist with a buried bridge entrance.
-for x = 438, 462, 2 do
-	for z = -270, -252, 2 do
-		local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -110, 0), ground)
-		assert(hit and hit.Instance == entrance, ("Shrine ascent buried at %d,%d"):format(x, z))
+-- The stock camera can sit under a hollow step when the player fights near
+-- the ring edge. Test the reproduced low camera and its six rotated peers.
+local sight = RaycastParams.new()
+sight.FilterType = Enum.RaycastFilterType.Include
+local steps = {}
+for _, segment in {0, 1, 3, 4, 5, 6, 7} do
+	for tier = 0, 2 do
+		table.insert(steps, assert(world:FindFirstChild("ShrineTier" .. tier .. segment)))
 	end
+end
+sight.FilterDescendantsInstances = steps
+local focus = Vector3.new(homes.conductor.x,86,homes.conductor.z)
+for _, step in steps do
+	local bottom = step.Position.Y - step.Size.Y / 2
+	local top = bottom + step.Size.Y
+	local expected = if step.Name:match("Tier1") then 70 else 67
+	if step.Name:match("Tier2") then
+		local eye = step.CFrame * Vector3.new(1.72, 68.87 - step.Position.Y, -.56)
+		for _, target in {focus, focus + Vector3.yAxis * 6.7} do
+			assert(not workspace:Raycast(eye, target - eye, sight), step.Name .. " hides the Conductor")
+		end
+	end
+	assert(step.CanCollide and math.abs(bottom - 64) < .01 and math.abs(top - expected) < .06,
+		step.Name .. " must meet the shrine deck and preserve jumpable steps")
 end
 
 local plateaus = {world.VolcanoPlateau0, world.VolcanoPlateau1, world.VolcanoPlateau2}
@@ -51,7 +66,7 @@ for i = 0, 10 do
 	end
 end
 
-local summit = assert(region:FindFirstChild("Caldera summit"), "Missing summit")
+local summit = assert(world.OverworldSkyline:FindFirstChild("Caldera summit"), "Missing persistent summit")
 local vent = assert(summit:FindFirstChild("Summit vent"), "Missing throat")
 assert(not region:FindFirstChild("Caldera core") and not region:FindFirstChild("Crater flank"), "Old summit collision remains")
 assert(vent.Anchored and not vent.CanCollide and not vent.CanQuery and not vent.CanTouch, "Throat became a platform")
@@ -98,7 +113,7 @@ for _,patch in exposures do
 	deep=deep or offset.Y< -5
 end
 assert(west and east and deep,"Breach no longer reaches both approach faces and the upper shoulder")
-assert(math.abs(throat.X-363)<.05 and math.abs(throat.Z+164)<.05, "Summit moved toward the route")
+assert(math.abs(throat.X-(363+dx))<.05 and math.abs(throat.Z-(-164+dz))<.05, "Summit moved toward the route")
 for _,dir in {Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis} do
 	local last = -math.huge
 	for _,r in {21,17,13,10} do
@@ -109,8 +124,8 @@ for _,dir in {Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis} do
 	end
 end
 local floor = surface(throat.X+.3,throat.Z+.2)
-local lip = surface(365,-157.3)
-local crest = surface(357.2,-168.9)
+local lip = surface(365 + dx, -157.3 + dz)
+local crest = surface(357.2 + dx, -168.9 + dz)
 assert(floor < throat.Y and throat.Y-floor < 4 and lip > throat.Y+1 and crest > lip+5,
 	"Crater lost its recessed throat, low breach or high basalt rim")
 local overlaps = OverlapParams.new()
@@ -124,66 +139,42 @@ for _, part in world:GetDescendants() do
 	end
 end
 assert(links > 0, "Missing eastern shrine tether")
-local viaduct = world.MasterOverworld:FindFirstChild("Astral Viaduct")
-assert(viaduct and #viaduct:GetChildren() > 0, "Missing viaduct dressing")
-local landfall = 0
-for _, part in viaduct:GetChildren() do
-	assert(part:IsA("BasePart") and part.Anchored and not part.CanCollide
-		and not part.CanQuery and not part.CanTouch, "Gameplay-affecting viaduct part: " .. part.Name)
-	if part.Name:match("^Landfall ") then
-		local cf, size = part.CFrame, part.Size
-		local extent = (math.abs(cf.RightVector.X) * size.X + math.abs(cf.UpVector.X) * size.Y
-			+ math.abs(cf.LookVector.X) * size.Z) / 2
-		assert(part.Position.X - extent > 415.75 and part.Position.X + extent <= 431.01,
-			"Landfall art reaches beyond the exposed approach")
-		landfall += 1
+local chain = world.MasterOverworld["Astral Chains"]
+local deck = world.FloatingShrine
+local joint=deck.Position.Y-deck.Size.X/2
+for i=0,4 do
+	local layer=world["ShrineUnderFacet"..i]
+	assert(math.abs(layer.Position.Y+layer.Size.Y/2-joint)<.01, "Gap under shrine layer "..i)
+	joint=layer.Position.Y-layer.Size.Y/2
+end
+assert((deck.Position-Vector3.new(homes.conductor.x,57,homes.conductor.z)).Magnitude < .1,"Shrine deck is off the Conductor home")
+local previous
+local minGap,maxGap=20,0
+local ray=RaycastParams.new()
+ray.FilterType=Enum.RaycastFilterType.Include
+ray.FilterDescendantsInstances={world,workspace.Terrain}
+ray.RespectCanCollide=true
+for i=0,15 do
+	local pad=chain["Beat"..i]
+	local top=pad.Position+Vector3.yAxis*pad.Size.Y/2
+	assert(pad.Anchored and pad.CanCollide and pad.CanQuery and pad.Transparency==0,"Shrine stepping pad lost its visible walkable surface")
+	local surfaceHit=workspace:Raycast(top+Vector3.yAxis*8,-Vector3.yAxis*9,ray)
+	assert(surfaceHit and surfaceHit.Instance==pad,"Covered tread "..i)
+	if previous then
+		local delta=pad.Position-previous.Position
+		local direction=Vector3.new(delta.X,0,delta.Z)
+		local rise=delta.Y
+		local gap=direction:Dot(pad.CFrame.LookVector)-(previous.Size.Z+pad.Size.Z)/2
+		assert(gap>4.25 and gap<5.7 and rise>1 and rise<3 and direction.Magnitude<10.1,"Shrine chain spacing exceeds the traversal envelope")
+		minGap,maxGap=math.min(minGap,gap),math.max(maxGap,gap)
+		local middle=pad.Position:Lerp(previous.Position,.5)
+		local below=workspace:Raycast(middle,-Vector3.yAxis*90,ray)
+		assert(below and below.Material==Enum.Material.Water,"Dry shortcut under gap "..i)
 	end
+	previous=pad
 end
-assert(landfall == 13, "Missing the landfall bridge trim")
-local approach = world.ShrineApproach
-local turn = approach.CFrame * CFrame.new(0, 0, -approach.Size.Z / 2)
-local turnPaving = assert(viaduct:FindFirstChild("Turn paving"))
-local landfallPaving = assert(viaduct:FindFirstChild("Landfall paving"))
-local function pavingBounds(part)
-	local center = turn:PointToObjectSpace(part.Position)
-	assert(part.Material == Enum.Material.Slate and part.Size.X >= approach.Size.X - 1.25
-		and part.CFrame.LookVector:Dot(turn.LookVector) > .999, "Approach paving moved off its deck")
-	return center.Z - part.Size.Z / 2, center.Z + part.Size.Z / 2, center.Y + part.Size.Y / 2
+assert(links==64 and #chain:GetChildren()<220 and not chain:FindFirstChild("Shackle"),"Shrine links or geometry budget changed")
+for _,p in chain:GetChildren() do
+	assert(p.CanCollide==(p.Name:match("^Beat%d+$")~=nil),p.Name.." is an unexpected foothold")
 end
-local turnStart, turnEnd, turnTop = pavingBounds(turnPaving)
-local landfallStart, landfallEnd, landfallTop = pavingBounds(landfallPaving)
-assert(math.abs(turnStart) < .01 and math.abs(turnEnd - landfallStart) < .01
-	and math.abs(landfallEnd - 33.55) < .01 and math.abs(turnTop - landfallTop) < .005,
-	"Approach paving leaves a gap or step between the elbow and shrine")
-local arrow, headCount = assert(viaduct:FindFirstChild("Turn arrow stem")), 0
-local stem = turn:PointToObjectSpace(arrow.Position)
-assert(stem.Y + arrow.Size.Y / 2 > turnTop + .02, "Paving buries the turn arrow")
-for _, part in viaduct:GetChildren() do
-	if part.Name ~= "Turn arrow head" then continue end
-	local head = turn:PointToObjectSpace(part.Position)
-	assert(head.Z > stem.Z and head.Y + part.Size.Y / 2 > turnTop + .02,
-		"Turn arrow head is buried or points away from the shrine")
-	headCount += 1
-end
-assert(headCount == 2, "Turn arrow head is incomplete")
--- Both branches of the elbow should land on their original collision deck.
-for _, sample in {{446, -417, world.ShrineApproach}, {452, -419, entrance}} do
-	local hit = workspace:Raycast(Vector3.new(sample[1], 85, sample[2]), Vector3.new(0, -30, 0), ground)
-	assert(hit and hit.Instance == sample[3], "Changed footing at the viaduct turn")
-end
-for _, x in {420, 424, 428, 432} do
-	for _, z in {-430, -420, -410} do
-		local hit = workspace:Raycast(Vector3.new(x, 85, z), Vector3.new(0, -30, 0), ground)
-		assert(hit and hit.Instance == world.ShrineApproach and math.abs(hit.Position.Y - 64.08) < .01,
-			"Landfall art changed the original approach deck")
-	end
-end
-local path = game:GetService("PathfindingService"):CreatePath({AgentRadius = 3, AgentHeight = 6, AgentCanJump = false})
-path:ComputeAsync(Vector3.new(450, 35, -192), Vector3.new(450, 50, -328))
-local status, points = path.Status, path:GetWaypoints()
-path:Destroy()
-assert(status == Enum.PathStatus.Success and #points > 1, "No walking route to the ascent")
-for _, point in points do
-	assert(math.abs(point.Position.X - 450) <= 13, "Guide leaves the marked approach")
-end
-return ("130 ramp rays, 12 landfall rays, %d tether elements, %d guide waypoints"):format(links, #points)
+return {links=links, jumps=15, minGap=minGap, maxGap=maxGap, sightlines=14, summon=deck.Name}

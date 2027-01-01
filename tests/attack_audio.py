@@ -25,8 +25,16 @@ local Instance={new=function(class)
  table.insert(nodes,node);return node
 end}
 local soundService={};local workspace={}
+local task,content
+local queued,preloads={},{}
+local function enablePreloads()
+ task={spawn=function(callback)table.insert(queued,callback) end}
+ content={PreloadAsync=function(_,sounds)table.insert(preloads,sounds) end}
+end
 local game={GetService=function(_,name)
  if name=="SoundService" then return soundService end
+ if name=="ContentProvider" and content then return content end
+ assert(name=="ReplicatedStorage")
  return {
   WaitForChild=function(_,child)
    assert(child=="Shared")
@@ -47,6 +55,12 @@ local checks=0;local function check(ok,message)assert(ok,message);checks+=1 end
 local mixer=Audio.new()
 check(#nodes==2 and nodes[1].class=="SoundGroup" and nodes[2].Parent==nodes[1],"Effects escaped their group")
 check(nodes[1].Volume==settings.GroupVolume and nodes[2].MidGain<0 and nodes[2].HighGain<0,"Voice-space mix missing")
+mixer:Step(.1,.1,false,false,true)
+check(nodes[2].MidGain< -5 and nodes[2].HighGain< -5 and nodes[2].LowGain==-3,"Warning did not carve out the beam's midrange")
+mixer:Step(.2,.1,false,false,false)
+check(nodes[2].MidGain< -5,"Warning filter lifted at impact")
+for i=1,32 do mixer:Step(.2+i*.1,.1,false,false,false) end
+check(nodes[2].MidGain==-3 and nodes[2].HighGain==-4,"Warning filter stuck on exploration")
 local starter=mixer:Pulse(90,0,10,true,1)
 mixer:Step(.12,.12,false)
 local starterSound=mixer.entries[90] and mixer.entries[90].sound.sound
@@ -263,6 +277,7 @@ for _,tier in ipairs({1,10,20,30,40,50,60,70,80,90,100}) do
  mixer:SetLevel("OFF")
  check(handle.anchor.destroyed and sound.stops==1 and not mixer:Pulse(91,start+.29,10,true,tier),"OFF left fallback alive")
  mixer:SetLevel("NORMAL")
+ mixer:Remove(90) -- independent fixture session, reset the repeated sequence five
 end
 check(mixer:Pulse(90,150,10,true,10,10,6),"Cancellation fixture did not start")
 local canceledFallback=mixer.entries[90].sound.sound
@@ -462,6 +477,35 @@ do
 end
 print("PASS "..checks.." actual attack audio adapter checks with mocked instances")
 '''
+prepared_preload_checks = r'''
+end)()
+enablePreloads()
+local mixer=Audio.new()
+mixer:PrepareLocal(10,10)
+local equipped=nodes[#nodes]
+mixer:PrepareLocal(10,20)
+local released=nodes[#nodes]
+mixer:PrepareLocal(10,nil)
+mixer:PrepareLocal(10,20)
+local preview=nodes[#nodes]
+mixer:PrepareLocal(10,20)
+mixer:SetLevel("LOW")
+assert(released.destroyed and #queued==3 and #preloads==0,"Expected deferred preload once per new prepared cue")
+for _,callback in queued do callback() end
+assert(#preloads==2 and #preloads[1]==1 and preloads[1][1]==equipped
+ and #preloads[2]==1 and preloads[2][1]==preview,"Released cue was preloaded or live cue was omitted")
+table.clear(queued)
+mixer:PrepareLocal(10,30)
+local pending=nodes[#nodes]
+assert(#queued==1,"Changing preview did not queue a preload")
+mixer:Destroy()
+queued[1]()
+assert(pending.destroyed and #preloads==2,"Destroyed mixer preloaded a cue")
+for _,sound in {equipped,released,preview,pending} do
+ assert(sound.Name=="PreparedBeamCue" and sound.plays==0 and sound.Volume==0,"Preload played a prepared cue")
+end
+print("PASS held beam preload is deferred, skips released cues, and runs once per retained sound")
+'''
 mix = (root/'src/StarterPlayer/StarterPlayerScripts/BeamAudioMix.luau').read_text()
 client = (root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 clip_branch = client[client.index(' if kind=="SustainedBeam" then'):client.index(' local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root or (root.Position-pos).Magnitude>180 then return end')]
@@ -469,9 +513,9 @@ clip_call = clip_branch.split("sustainedBeams:Remove(id);")[1].split(";return")[
 capability = client[client.index('function academy.testToolsAllowed()'):client.index('\ndevPanel=frame')]
 refresh_preview = client[client.index('  function academy.refreshTesterTools()'):client.index('  connectClient(remotes:GetAttributeChangedSignal("TestToolsAvailable")')]
 
-def run(mixer_source, clip=clip_call, audio_source=source, prepare_client=capability + refresh_preview):
+def run(mixer_source, clip=clip_call, audio_source=source, prepare_client=capability + refresh_preview, cases=checks):
     clip = clip.replace("attackAudio:", "mixer:").replace("os.clock()", "now")
-    fixture = checks.replace('__CLIP_CALL__', clip).replace('__PREPARE_CLIENT__', prepare_client)
+    fixture = cases.replace('__CLIP_CALL__', clip).replace('__PREPARE_CLIENT__', prepare_client)
     with tempfile.NamedTemporaryFile(mode='w', suffix='.luau', prefix='.attack_audio_', dir=root/'tests', delete=False) as f:
         path = Path(f.name)
         f.write(setup.replace('__MIX__', mixer_source) + audio_source + fixture)
@@ -483,7 +527,579 @@ def run(mixer_source, clip=clip_call, audio_source=source, prepare_client=capabi
 result = run(mix)
 assert result.returncode == 0, result.stderr
 print(result.stdout.strip())
+result=run(mix,cases=prepared_preload_checks)
+assert result.returncode==0,result.stderr
+print(result.stdout.strip())
+accent_source=(root/'src/StarterPlayer/StarterPlayerScripts/BeamAccents.luau').read_text()
+accent_source=accent_source.replace('require(script.Parent:WaitForChild("CombatAudioPosition"))',
+                                    '(function()\n'+position_source+'\nend)()')
+accent_checks=r'''
+end)()
+local beam={enabled=true,level="NORMAL"}
+local gameMix={enabled=true,voiceActive=false,suppressed=false}
+local fx=Audio.new(beam,gameMix)
+local function plays()
+ local count=0
+ for _,v in fx.voices do count+=v.sound.plays end
+ return count
+end
+local function sample(now)
+ fx:Step(now)
+ local volume=0
+ for _,v in fx.voices do volume+=v.sound.Volume end
+ assert(volume>=0 and volume<=.044001,"Accent exceeded shared budget")
+ return volume
+end
+local signatures={}
+for i=0,10 do
+ local level=math.max(1,i*10)
+ local at=i*6
+ local prior=plays()
+ fx:Pulse(44,at,12,true,level,8,i+1)
+ local signature={}
+ local regions,previous=0,0
+ for frame=1,36 do
+  local volume=sample(at+frame/120)
+  local v=fx.voices[1]
+  if previous==0 and volume>0 then regions+=1 end
+  previous=volume
+  table.insert(signature,string.format("%.4f/%.3f/%d/%d/%d",volume,v.sound.PlaybackSpeed,
+   v.eq.LowGain,v.eq.MidGain,v.eq.HighGain))
+ end
+ assert(regions>0 and previous==0,"Silent or lingering accent")
+ if i==3 then assert(regions==2,"Expected double crack") end
+ if i==7 then assert(regions==3,"Expected three clicks") end
+ local key=table.concat(signature,",")
+ assert(not signatures[key],"Duplicate tier envelope and filtering")
+ signatures[key]=true
+ fx:Pulse(44,at+.35,14,true,level,8,i+1)
+ assert(plays()==prior+(i==10 and 2 or 1),"Pulse replayed an onset")
+end
+local count=plays()
+fx:Pulse(45,68,12,false,100,50,11)
+fx:Pulse(45,68.1,12,false,100,10,11)
+assert(plays()==count,"Distant cast played late")
+fx:Pulse(46,69,12,false,100,26,11)
+assert(plays()==count+1,"Remote helix should simplify to one layer")
+fx:Pulse(47,69,12,false,20,9,11)
+fx:Pulse(48,69,12,false,20,9,11)
+fx:Pulse(49,69,12,false,20,9,11)
+assert(plays()==count+3,"Unbounded remote voices")
+fx:Pulse("test:9",69,12,true,100,2,1)
+assert(plays()==count+5,"Remote voices starved local helix")
+local normal=sample(69.09)
+beam.warningGain=.49
+assert(normal>0 and math.abs(sample(69.09)-normal*.49)<1e-6,"Accent masked boss warning")
+beam.warningGain=nil
+beam.level="LOW"
+local low=sample(69.09)
+gameMix.voiceActive=true
+assert(sample(69.09)<low and low<normal,"Duck or LOW ignored")
+gameMix.voiceActive=false
+beam.enabled=false
+assert(sample(69.1)==0,"Beam mute retained accents")
+beam.enabled=true
+beam.level="NORMAL"
+fx:Pulse(55,70,12,true,30,1,4)
+fx:Stop(55,70,3)
+assert(sample(70.02)>0,"Stale end stopped current accent")
+fx:Stop(55,70.02,4)
+assert(sample(70.03)==0,"Matching end ignored")
+local s=fx.feedback.sound
+fx:Interrupt("SustainedNoHit",1,71)
+assert(s.plays==0,"Empty air made a sound")
+fx:Interrupt("SustainedCover",1,71)
+fx:Interrupt("SustainedCover",1,71.05)
+sample(71.06)
+assert(s.plays==1 and s.Volume>0 and s.PlaybackSpeed<1,"Cover knock duplicated or missing")
+fx:Interrupt("SustainedEvaded",1,71.2)
+sample(71.3)
+assert(s.plays==2 and s.Volume>0 and s.PlaybackSpeed>1,"Evaded sound indistinguishable from cover")
+gameMix.enabled=false
+sample(71.31)
+fx:Interrupt("SustainedCover",2,72)
+assert(s.Volume==0 and s.plays==2,"Game sounds OFF ignored")
+gameMix.enabled=true
+gameMix.suppressed=true
+count=plays()
+fx:Pulse(66,73,12,true,100,1,7)
+fx:Interrupt("SustainedCover",3,73)
+assert(s.plays==2 and plays()==count,"Calibration leaked an accent")
+gameMix.suppressed=false
+fx:Clear()
+fx.voices[1].sound.IsLoaded=false
+fx:Pulse(66,74,12,true,30,1,8)
+fx.voices[1].sound.IsLoaded=true
+fx:Pulse(66,74.1,12,true,30,1,8)
+assert(plays()==count,"Cold load queued a late transient")
+fx:Destroy()
+fx:Destroy()
+for _,n in nodes do
+ if n.class=="Sound" then
+  if n==fx.feedback.sound then
+   assert(n.SoundId=="rbxasset://sounds/impact_explosion_03.mp3" and not n.Looped,"Changed cover feedback")
+  else
+   assert(n.SoundId=="rbxasset://sounds/impact_explosion_03.mp3" and n.Looped and n.PlaybackRegionsEnabled
+    and n.LoopRegion.Min==.5090930 and n.LoopRegion.Max==.6034921,"Launch must omit both the menu and impact onset")
+  end
+  assert(n.destroyed,"Leaked accent")
+ elseif n.class=="Part" then
+  assert(n.destroyed and not n.CanQuery and not n.CanTouch and not n.CanCollide,"Leaked or physical anchor")
+ end
+end
+print("PASS eleven accent envelopes, interruption identity, settings, concurrency, range, teardown. Mocked sounds only.")
+'''
+normal=client[client.index('  attackAudio:Pulse(id,os.clock(),pos,'):client.index('\n  return',client.index('  attackAudio:Pulse(id,os.clock(),pos,'))]
+preview=client[client.index('   attackAudio:Pulse(key,now,pos,'):client.index('\n  end',client.index('   attackAudio:Pulse(key,now,pos,'))]
+interruption=client[client.index(' if kind=="SustainedCover" or'):client.index(' if kind=="SustainedHit" then')]
+accent_checks+=r'''
+local attackAudio={accents=Audio.new(beam,gameMix)}
+local selected={}
+function attackAudio:Pulse(_,_,_,_,tier) table.insert(selected,tier) end
+local p={UserId=9,GetAttribute=function(_,name)if name=="SustainedActive" then return true end return 3 end}
+local style={level=1}
+local id,pos,attackLevel,distance,audioSequence=9,12,100,8,3
+'''+normal+r'''
+assert(selected[1]==1 and attackAudio.accents.voices[2].sound.plays==1,"Milestone replaced equipped style or lost second sweep")
+local key,now,tier="test:9",os.clock(),30
+'''+preview+r'''
+assert(selected[2]==30 and attackAudio.accents.voices[3].sound.plays==1,"Test Beam lost preview tier")
+local hitFeedback={sequence=1,discardedThrough=1,total=0}
+local academy={}
+local function receive(kind,id,aura)
+'''+interruption+r'''
+end
+receive("SustainedCover",2,0)
+receive("SustainedNoHit",3,0)
+assert(attackAudio.accents.feedback.sound.plays==0,"Stale or empty contact produced feedback")
+receive("SustainedCover",3,0)
+receive("SustainedCover",3,0)
+receive("SustainedEvaded",3,0)
+assert(attackAudio.accents.feedback.sound.plays==2,"Interruptions duplicated or lost")
+attackAudio.accents:Destroy()
+print("PASS live client source slices with mocked mixer and events")
+'''
+result=run(mix,audio_source=accent_source,cases=accent_checks)
+assert result.returncode == 0,result.stderr
+print(result.stdout.strip())
+bank_env=r'''
+local platformType=typeof
+local function typeof(x) return if x==game then "Instance" else platformType(x) end
+local shared={WaitForChild=function(_,name)assert(name=="SoundBank");return "bank"end}
+local services=game.GetService
+game.GetService=function(self,name)
+ if name=="ReplicatedStorage" then return {WaitForChild=function(_,n)assert(n=="Shared");return shared end} end
+ return services(self,name)
+end
+local function require(name)
+ assert(name=="bank")
+ return {asset=function(key)
+  assert(key:match("^beam%d%d%d$"))
+  return "rbxassetid://9000"..key:sub(-3)
+ end}
+end
+'''
+bank_tests=r'''
+end)()
+enablePreloads()
+local beam={enabled=true,level="NORMAL"}
+local gameMix={enabled=true}
+local fx=Audio.new(beam,gameMix)
+assert(#queued==1 and #preloads==0,"Expected one deferred launch preload")
+queued[1]()
+assert(#preloads==1 and #preloads[1]==11,"Expected all prepared beam accents in one preload")
+local loaded={}
+for _,sound in preloads[1] do
+ assert(sound.Name=="PreparedBeamAccent" and sound.Parent==soundService and sound.plays==0
+  and sound.Volume==0 and not loaded[sound],"Unexpected sound or playback in launch preload")
+ loaded[sound]=true
+end
+local function step(t)
+ fx:Step(t)
+ local audible,total=0,0
+ for _,sound in nodes do
+  if sound.IsPlaying then audible+=1;total+=sound.Volume end
+ end
+ assert(audible<=3 and total<=.044001,"Authored launch bypassed shared budget")
+ return total
+end
+for i=0,10 do
+ local level=math.max(1,i*10)
+ local source=fx.samples[level]
+ assert(loaded[source],"A prepared beam accent was not preloaded")
+ assert(source.SoundId==string.format("rbxassetid://9000%03d",level),"Incorrect beam key")
+ assert(source.Parent==soundService and source.Volume==0 and source.plays==0)
+ source.TimeLength=.32+.05*i
+ local now=i*6
+ fx:Pulse(10,now,12,true,level,7,i)
+ local v=fx.voices[1]
+ assert(v.sound==source and v.fallback and not v.fallback.IsPlaying)
+ assert(source.Parent==v.anchor and source.PlaybackSpeed==1 and source.TimePosition==0 and not source.Looped and not source.PlaybackRegionsEnabled)
+ assert(source.plays==1 and step(now+.06)>.04399,"Dry sample missing or competing with another layer")
+ fx:Pulse(10,now+.1,13,true,level,7,i)
+ assert(source.plays==1 and source.Parent.Position==13,"Pulse replayed or failed to spatialize")
+ local tail=step(now+source.TimeLength-.025)
+ assert(tail>.020 and tail<.024,"Sample cut off at procedural life or missing release")
+ assert(step(now+source.TimeLength+.005)==0 and not source.IsPlaying and source.Parent==soundService)
+ fx:Pulse(10,now+.98,14,true,level,7,i)
+ assert(source.plays==1,"Expired sample played late")
+end
+local cold=fx.samples[20]
+cold.IsLoaded=false
+fx:Pulse(11,90,12,true,20,8,1)
+local fallback=fx.voices[1].sound
+assert(fallback.SoundId=="rbxasset://sounds/impact_explosion_03.mp3" and step(90.06)>0)
+cold.IsLoaded=true
+fx:Pulse(11,90.08,12,true,20,8,1)
+assert(fx.voices[1].sound==fallback and not cold.IsPlaying,"Late clip replaced active fallback")
+fx:Stop(11,90.09,1)
+fx:Pulse(11,91,12,true,20,8,2)
+assert(cold.IsPlaying and not fallback.IsPlaying)
+fx:Pulse(12,91,12,false,20,8,1)
+assert(fx.voices[2].sound~=cold and cold.Parent==fx.voices[1].anchor,"Remote stole local clip")
+fx:Pulse(13,91,12,false,70,8,1)
+assert(step(91.08)>0)
+beam.level="LOW"
+assert(step(91.09)<=.026001)
+gameMix.voiceActive=true
+assert(step(91.10)<=.010401)
+beam.warningGain=.5
+assert(step(91.11)<=.005201)
+gameMix.suppressed=true
+assert(step(91.12)==0 and not cold.IsPlaying)
+gameMix.suppressed=false
+fx:Pulse(11,92,12,true,20,8,3)
+assert(cold.IsPlaying)
+fx:Stop(11,92.05,3)
+assert(not cold.IsPlaying and cold.Parent==soundService)
+fx:Pulse(11,93,12,true,20,8,4)
+fx:Remove(11)
+assert(not cold.IsPlaying and cold.Volume==0)
+fx.samples[40].TimeLength=0
+fx:Pulse(12,94,12,true,40,8,2)
+assert(fx.voices[1].sound==fallback,"Denied clip did not fall back")
+fx:Clear()
+fx:Pulse(11,95,12,true,20,8,5)
+beam.enabled=false
+assert(step(95.05)==0 and not cold.IsPlaying)
+fx:Destroy()
+for _,obj in nodes do
+ if obj.class=="Part" or obj.class=="Sound" then assert(obj.destroyed and not obj.IsPlaying,"Leaked prepared launch") end
+end
+local cancelled=Audio.new(beam,gameMix)
+assert(#queued==2,"Expected a deferred preload for a new accent pool")
+cancelled:Destroy()
+queued[2]()
+assert(#preloads==1,"Destroyed accent pool ran its preload")
+print("PASS 11 original beam keys, deferred preload and teardown, release tails, denials, cold fallback, shared budget, speech, warning and mute")
+'''
+result=run(mix,audio_source=bank_env+accent_source,cases=bank_tests)
+assert result.returncode==0,result.stderr
+print(result.stdout.strip())
+contour_checks='''
+end)()
+local Accents=(function()
+'''+accent_source+r'''
+end)()
+local beam=Audio.new()
+local fx=Accents.new(beam,{enabled=true})
+-- Isolate the held signal from launch accents, so deliberately different
+-- launch weights and sustained colour must come from the body itself.
+local bodies={}
+for i=0,10 do
+ local level=math.max(1,i*10)
+ local peak,late,lateTreble=0,0,0
+ local trace={}
+ for frame=0,216 do
+  local now=frame/60
+  if frame%6==0 then
+   assert(beam:Pulse(83,now,12,true,10,8,i+10))
+   beam:SetBeamTier(83,i+10,level,nil)
+  end
+  beam:Step(now,1/60,false)
+  local h=beam.entries[83].sound
+  if frame>3 and frame<=18 then
+   peak=math.max(peak,h.sound.Volume)
+   if frame%3==0 then table.insert(trace,string.format("%.2f",h.tone.LowGain)) end
+  elseif frame>156 then
+   late+=h.sound.Volume
+   lateTreble+=h.tone.HighGain
+  end
+ end
+ local profile=table.concat(trace,"/")
+ assert(peak>0 and late/60<peak*.79,"Sustained beam never yielded to the launch at level "..level)
+ assert(lateTreble/60< -2.5,"Extended beam stayed too bright at level "..level)
+ assert(not bodies[profile],"Tiers share an identical low-band launch at level "..level)
+ bodies[profile]=true
+ beam:Clear()
+end
+local signatures={}
+local function fire(id,now,tier,sequence)
+ assert(beam:Pulse(id,now,12,true,10,8,sequence))
+ fx:Pulse(id,now,12,true,tier,8,sequence)
+end
+for i=0,10 do
+ local level=math.max(1,10*i)
+ local at=6*i
+ fire(44,at,level,i)
+ local h=beam.entries[44].sound
+ assert(h.tone and h.tone.Parent==h.sound,"Missing per-cast filter")
+ local samples={}
+ for frame=1,90 do
+  local now=at+frame/60
+  if frame%6==0 then fire(44,now,level,i) end
+  beam:Step(now,1/60,false)
+  fx:Step(now)
+  assert(h.sound.PlaybackSpeed==1 and h.sound.SoundId==settings.AssetForLevel(10),"Recording changed")
+  assert(h.sound.Volume>0 and h.sound.Volume<=settings.TotalVolume*settings.LocalMultiplier+.00001,"Unsafe contour gain")
+  assert(h.tone.LowGain<=0 and h.tone.MidGain<=0 and h.tone.HighGain<=0,"Filter boosted signal")
+  if frame>24 then table.insert(samples,string.format("%.2f",h.sound.Volume)) end
+ end
+ local key=table.concat(samples,",")
+ assert(not signatures[key] and h.sound.plays==1,"Held tier lost rhythm or replayed")
+ signatures[key]=true
+ local prior=h.sound.Volume
+ beam:Stop(44,at+1.5,i)
+ for frame=1,8 do
+  beam:Step(at+1.5+frame/60,1/60,false)
+  assert(h.sound.Volume<prior,"Release pumped")
+  prior=h.sound.Volume
+ end
+ beam:Clear()
+ fx:Clear()
+end
+fire(44,70,80,71)
+fx.voices[2].sound.IsLoaded=false
+fire(45,70,80,71)
+local a,b=beam.entries[44].sound,beam.entries[45].sound
+fx:Step(70.22)
+beam:Step(70.23,.01,false)
+assert(a.sound.Volume<b.sound.Volume*.6,"Live onset failed to open space")
+fx:Step(70.31)
+fire(44,70.31,80,71)
+fire(45,70.31,80,71)
+fx:Pulse(46,70.32,12,true,80,8,1)
+fx:Step(70.54)
+beam:Step(70.55,.01,false)
+assert(a.sound.Volume==b.sound.Volume,"Reused voice ducked unrelated beam")
+beam:Clear()
+fx:Clear()
+local prior=fx.voices[1].sound.plays
+local function remote(now,level,distance)
+ beam:Pulse(88,now,12,false,10,distance,72)
+ fx:Pulse(88,now,12,false,level,distance,72)
+ beam:Step(now+.04,.04,false,fx.gameplay.suppressed)
+ fx:Step(now+.04)
+end
+remote(80,80,50)
+local held=beam.entries[88].sound
+assert(held.tone and held.tone.MidGain==-2 and held.sound.plays==1,"Distant held filter missing")
+remote(80.1,10,10)
+assert(held.tone.MidGain==-2 and held.sound.plays==1,"Moving closer lost the original tier")
+beam:SetEnabled(false)
+remote(80.2,10,10)
+beam:SetEnabled(true)
+remote(80.3,10,10)
+assert(beam.entries[88].sound.tone.MidGain==-2,"Unmute lost original tier")
+assert(fx.voices[1].sound.plays==prior,"Late transient after entering range or unmuting")
+beam:Clear()
+fx:Clear()
+fx.gameplay.suppressed=true
+remote(81,80,10)
+assert(beam.entries[88].sound.tone and beam.entries[88].sound.sound.plays==0,"Calibration lost filter or started audio")
+fx.gameplay.suppressed=false
+remote(81.1,80,10)
+assert(fx.voices[1].sound.plays==prior and beam.entries[88].sound.sound.plays==1,"Late transient or missing body after calibration")
+beam:Clear();fx:Clear()
+-- Reordered and duplicate updates are deliberately injected here. Ended
+-- casts must not displace a newer body or play another launch accent.
+do
+ local function send(id,t,seq)
+  local result=beam:Pulse(id,t,12,true,1,6,seq)
+  fx:Pulse(id,t,12,true,1,6,seq)
+  return result
+ end
+ local function finish(id,t,seq)
+  beam:Stop(id,t,seq)
+  fx:Stop(id,t,seq)
+ end
+ local function advance(t)
+  beam:Step(t,.08,false);fx:Step(t)
+ end
+ local function launches()
+  local sum=0
+  for _,voice in fx.voices do sum+=voice.sound.plays end
+  return sum
+ end
+ assert(send(8,0,1));advance(.1)
+ finish(8,.15,1);advance(.5)
+ assert(not send(8,.6,1),"Duplicate pulse replayed an ended cast")
+ assert(send(8,1,3));advance(1.1)
+ local live=beam.entries[8];local played=launches()
+ assert(not send(8,1.2,2) and beam.entries[8]==live and launches()==played,"Older pulse replaced current cast")
+ finish(8,1.3,2)
+ assert(send(8,1.31,3) and not live.stopped,"Old stop silenced current cast")
+ finish(8,1.4,3);advance(7)
+ assert(not send(8,7.1,3) and launches()==played,"Expired accent replayed")
+ assert(send("test:8",7.2,1),"Test and regular beam share a sequence")
+ finish(9,7.3,2)
+ assert(not send(9,7.4,2),"Missed opening bypassed end")
+ for i=0,50 do send(8,8+i*.1,4);advance(8+i*.1+.01) end
+ assert(not beam.entries[8] and not send(8,13.2,4),"Continuous pulses escaped maximum lifetime")
+ assert(send(8,14,5));advance(14.1)
+ played=launches()
+ beam:SetEnabled(false);advance(14.2);beam:SetEnabled(true)
+ assert(send(8,14.3,5) and launches()==played,"Unmute lost the live body or repeated the launch")
+ beam:SetEnabled(false);finish(8,14.4,5);beam:SetEnabled(true)
+ assert(not send(8,14.5,5),"Mute erased server stop")
+ assert(send(8,15,6));advance(15.1)
+ beam:SetEnabled(false);advance(15.2);beam:SetEnabled(true)
+ assert(send(8,19.35,6));advance(19.8)
+ assert(not beam.entries[8] and not send(8,19.9,6),"Unmute extended absolute lifetime")
+ beam:Remove(8);fx:Remove(8)
+ assert(send(8,20,1) and launches()>played,"Fresh player could not restart at sequence one")
+ assert(send("test:8",20,2))
+ assert(beam:Pulse(11,20,12,false,1,6,17))
+ advance(20.1)
+ beam:Clear("respawn");fx:Clear(true)
+ assert(not send(8,20.2,1) and not send("test:8",20.2,2),"Respawn revived old character audio")
+ assert(beam:Pulse(11,20.2,12,false,1,6,17),"Respawn blocked a live remote cast")
+ assert(send(8,20.3,2) and send("test:8",20.3,3),"Respawn blocked fresh casts")
+ finish(8,20.5,2);advance(20.8)
+ assert(not send(8,20.4,2),"Old timestamp bypassed stop")
+ assert(send(8,21,3))
+ assert(not beam:Pulse(8,21.1,12,true,1,6),"Legacy event displaced sequenced sound")
+ finish(8,22,3);advance(22)
+ assert(not beam.entries[8],"Late Stop extended an expired voice")
+ beam:Clear("respawn",8,4)
+ assert(not send(8,22.2,4) and send(8,22.3,5),"Pre-acknowledgement respawn guard failed")
+ beam:Clear();fx:Clear()
+ assert(not next(beam.casts) and not next(fx.seen),"Hard reset leaked sequence history")
+end
+-- Quiet input precedes the server stop. Keep the speaking budget across
+-- that interval, and release it again when the local cast leaves the mix.
+for step=1,24 do
+ local time=82+step/60
+ if step==1 or step%6==0 then
+  beam:Pulse(81,time,12,true,1,5,15)
+  fx:Pulse(81,time,12,true,60,5,15)
+ end
+ local speaking=step<=15
+ fx.gameplay.voiceActive=speaking
+ beam:Step(time,1/60,speaking);fx:Step(time)
+ if step>=16 then
+  assert(beam.entries[81].sound.sound.Volume<=settings.LowVolume*settings.LocalMultiplier*.41,"Body surged before end")
+  assert(fx.voices[1].sound.Volume<=.010401,"Harmonic surged before end")
+ end
+end
+beam:Stop(81,82.41,15);fx:Stop(81,82.41,15)
+beam:Step(82.65,.24,false);fx:Step(82.65)
+assert(not beam.voiceHeld and beam.count==0,"Voice hold leaked past the local cast")
+beam:Pulse(81,82.8,12,true,1,5,16)
+beam:Step(82.83,.03,true,false,false,false)
+assert(beam.voiceHeld,"Missing conservative duck before Hold replication")
+local quietDuck=beam.duck
+beam:Step(82.95,.12,false,false,false,true)
+assert(quietDuck<1 and not beam.voiceHeld and beam.duck>quietDuck,"Hold latched speech for the whole cast")
+beam:Clear();fx:Clear()
+-- A slow or short equipped recording must resolve its held texture from
+-- the actual beam. A cold starter may join the existing sweep, never replay it.
+for i,mode in ipairs({"slow","short","starter","late"}) do
+ local t=84+3*i
+ local function cast(time)
+  beam:Pulse(20,time,12,true,if i<3 then 10 else 1,5,i)
+  fx:Pulse(20,time,12,true,90,5,i)
+ end
+ cast(t)
+ local h=beam.entries[20].sound
+ local s=h.sound
+ s.IsLoaded=mode=="short"
+ beam:Step(t+.05,.05,false);fx:Step(t+.05)
+ if mode=="short" then
+  assert(s.SoundId==settings.AssetForLevel(10) and s.PlaybackSpeed==1)
+  s.IsPlaying=false;s.finish()
+  beam:Step(t+.11,.06,false);fx:Step(t+.11)
+ end
+ if mode=="late" then
+  for pulse=1,19 do
+   cast(t+pulse*.2);beam:Step(t+pulse*.2,.2,false);fx:Step(t+pulse*.2)
+  end
+  s.IsLoaded=true;beam:Step(t+3.86,.06,false);fx:Step(t+3.86)
+  assert(s.plays==0 and not fx.voices[1].sound.IsPlaying,"Late fallback started at cutoff")
+ else
+  if mode=="starter" then s.IsLoaded=true end
+  cast(t+.12);beam:Step(t+.12,.07,false);fx:Step(t+.12)
+  cast(t+.24);beam:Step(t+.24,.12,false);fx:Step(t+.24)
+  s.IsLoaded=true
+  beam:Step(t+.27,.03,false);fx:Step(t+.27)
+  cast(t+.36);beam:Step(t+.36,.09,false);fx:Step(t+.36)
+  assert(h.fallback==settings.FallbackForLevel(90) and s.Looped and s.IsPlaying,"Incorrect held tier: "..mode)
+  if mode=="starter" then assert(fx.voices[1].sound.Volume>0,"Cold starter lost its harmonic") end
+ end
+ beam:Clear();fx:Clear()
+end
+local timbres={}
+for i=0,10 do
+ local level=math.max(1,i*10)
+ local at=100+i*6
+ local function pulse()
+  assert(beam:Pulse(22,at,12,true,1,6,i))
+  fx:Pulse(22,at,12,true,level,6,i)
+ end
+ pulse()
+ local handle=beam.entries[22].sound
+ local tone=fx.voices[1].sound
+ local count=tone.plays
+ local pitches={}
+ for frame=1,65 do
+  at+=1/60
+  if frame%6==0 then pulse() end
+  beam:Step(at,1/60,false);fx:Step(at)
+  assert(handle.sound.Volume<=settings.TotalVolume*settings.LocalMultiplier and tone.Volume<=.044001,"Excess gain")
+  if frame%6==0 then table.insert(pitches,string.format("%.3f",handle.sound.PlaybackSpeed)) end
+ end
+ local key=table.concat(pitches,",")
+ assert(not timbres[key],"Starter ignored the visual unlock level")
+ timbres[key]=true
+ local span=handle.sound.LoopRegion
+ assert(span.Max-span.Min<.11 and span.Min>.1,"Legacy explosion loop still audible")
+ assert(tone.plays==count and tone.Volume>0 and tone.IsPlaying,"Missing or retriggered harmonic layer")
+ local prior=handle.sound.Volume
+ beam:Stop(22,at,i);fx:Stop(22,at,i)
+ local previousTone=tone.Volume
+ for frame=1,9 do
+  fx.gameplay.voiceActive=frame==1
+  beam:Step(at+frame/60,1/60,false);fx:Step(at+frame/60)
+  assert(handle.sound.Volume<prior,"Fallback release pumped")
+  assert(tone.Volume<=previousTone,"Harmonic rebounded when voice ducking ended")
+  previousTone=tone.Volume
+  prior=handle.sound.Volume
+ end
+ assert(not tone.IsPlaying and tone.Volume==0,"Stuck harmonic layer")
+ beam:Clear();fx:Clear()
+end
+beam:Destroy()
+fx:Destroy()
+print("PASS eleven distinct held rhythms, starter sweeps, EQ limits, release and isolated onset ducking (mock)")
+'''
+result=run(mix,cases=contour_checks)
+assert result.returncode==0,result.stderr
+print(result.stdout.strip())
 if '--negative-controls' in sys.argv:
+    result=run(mix,audio_source=source.replace(' or prepared[asset]~=sound',''),cases=prepared_preload_checks)
+    assert result.returncode and 'Released cue was preloaded or live cue was omitted' in result.stderr,result.stderr
+    result=run(mix,audio_source=bank_env+accent_source.replace('    if self.destroyed then return end\n',''),cases=bank_tests)
+    assert result.returncode and 'Destroyed accent pool ran its preload' in result.stderr,result.stderr
+    print('PASS 2 prepared beam preload lifecycle negative controls')
+    for old,new,error in (
+        ('old and old.sequence==sequence','false','Pulse replayed an onset'),
+        ('distance<=RANGE','distance<=100','Distant cast played late'),
+        ('self.interruptions[kind]==sequence','false','Cover knock duplicated or missing'),
+    ):
+        assert accent_source.count(old)==1
+        result=run(mix,audio_source=accent_source.replace(old,new),cases=accent_checks)
+        assert result.returncode and error in result.stderr,result.stderr
+    print('PASS 3 accent replay, distance and interruption negative controls')
     for old, new, diagnostic in (
         ('now-entry.stopped>=self.settings.FadeOut then self:Remove(id,now) end',
          'now-entry.stopped>=self.settings.FadeOut then self:Remove(id) end', 'Playback replayed after timeout'),
@@ -502,7 +1118,7 @@ if '--negative-controls' in sys.argv:
     for old, new, diagnostic in (
         ('sound.SoundId=handle.fallback.Asset', '', 'Cold tier did not select or wait for fallback'),
         ('sound.Looped=true', 'sound.Looped=false', 'Bundled sound did not build a held, processed energy cue'),
-        ('pitch=cue.StartSpeed+(cue.EndSpeed-cue.StartSpeed)*progress', 'pitch=cue.StartSpeed',
+        ('handle.lastSpeed=pitch;handle.lastGain=power', 'pitch=cue.StartSpeed;handle.lastSpeed=pitch;handle.lastGain=power',
          'Fallback pulse restarted, exceeded mix or did not shape sustained playback'),
         ('  if pulseAge>openingPulseWindow then return false end\n', '', 'Stale pulse started opening after starter'),
         (' or pulseAge>sustainPulseWindow', '', 'Stale pulse started sustain after load'),

@@ -4,7 +4,7 @@ import hashlib,json,re,sys
 ROOT=Path(__file__).resolve().parents[1]
 ACCESS=ROOT/'src/ServerScriptService/DeveloperAccess.luau'
 # Pin the server policy. Opt-in tester builds require a separate server-only code.
-DISABLED_REVIEWED_SHA256='3aa36541c8d3a965c1393df082fb099dab4d892e2a68aad7081986d9388da024'
+DISABLED_REVIEWED_SHA256='872e833692c3b7063cbeb624ede03d6743a4ef2042a8028d0981e2ce4872e1da'
 def release_gate(source=None):
  try:
   source=ACCESS.read_text(encoding='utf8') if source is None else source

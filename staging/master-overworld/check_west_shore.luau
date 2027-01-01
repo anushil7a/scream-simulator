@@ -48,7 +48,9 @@ local sea = RaycastParams.new()
 sea.FilterType = Enum.RaycastFilterType.Include
 sea.FilterDescendantsInstances = {workspace.Terrain}
 for _,z in {-370,-245,-160,-75,-50,8,36,96,185,227} do
-    local coast = workspace:Raycast(V(-555,22,z),V(0,-32,0),sea)
+    local slab = z>=144 and world.IslandCoreStadium or world.IslandCore0
+    local west = slab.Position.X-slab.Size.X/2
+    local coast = workspace:Raycast(V(west-5,22,z),V(0,-32,0),sea)
     local ocean = workspace:Raycast(V(-598,22,z),V(0,-32,0),sea)
     assert(coast and coast.Position.Y>-3.5 and coast.Material~=Enum.Material.Water,"missing coast")
     assert(ocean and ocean.Material==Enum.Material.Water,"missing ocean")

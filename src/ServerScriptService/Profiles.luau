@@ -14,6 +14,19 @@ local RECOVERY_WINDOW=12
 local MIN_ADMISSION_LIFETIME=120
 local RECOVERY_NOTICE="Loaded the last confirmed save. Recent progress may be missing."
 local Profiles = {}
+-- Both worlds write v6 at acquisition, before personal records can change.
+-- A guarded v4 or v5 server must refuse that record even on
+-- retries. Older unguarded builds remain unsafe serving or rollback writers.
+local CURRENT_SCHEMA=6
+local LEVEL_CAP_SCHEMA=4
+-- Sanitize projects known data into this writer's schema. Never let an
+-- incompatible value pass through that lossy projection inside UpdateAsync.
+local function compatibleRecord(raw)
+    if raw==nil then return true end
+    if type(raw)~="table" then return false end
+    local version=raw.schemaVersion
+    return version==nil or (type(version)=="number" and version>=0 and version<=CURRENT_SCHEMA and version%1==0)
+end
 local store
 local storeReady, storeResult = pcall(function()
     -- A detached local playtest always starts with temporary progress.
@@ -36,14 +49,37 @@ local function wholeNumber(value, fallback, minimum, maximum)
     return math.clamp(math.floor(value), minimum, maximum)
 end
 
+-- Missing means unrecorded. Never floor a malformed time into a faster finish.
+local recordKeys={"casts","connects","damage","best","dodges","bossWins","trainerWins","pvpWins","assists",
+    "duels","duelWins","duelDraws","dashStandard","dashBoosted","precision","chain","tempo"}
+local function copyRecords(target,source)
+    for _,key in ipairs(recordKeys) do
+        local value=source[key]
+        if type(value)=="number" and value>0 and value<=1e12 and (key=="damage" or key=="best" or value%1==0) then
+            target[key]=value
+        end
+    end
+    if (target.connects or 0)>(target.casts or 0) then target.connects=nil end
+    if (target.best or 0)>(target.damage or 0) then target.best=nil end
+    local duels=target.duels or 0
+    if (target.duelWins or 0)>duels then target.duelWins=nil end
+    if (target.duelDraws or 0)>duels then target.duelDraws=nil end
+    if (target.duelWins or 0)+(target.duelDraws or 0)>duels then
+        -- Both plausible alone, no evidence which result to keep.
+        target.duelWins,target.duelDraws=nil,nil
+    end
+end
+
 function Profiles.Default()
-    return {schemaVersion=4,amplifierOwned=false,amplifierEquipped=false,megaphoneOwned=false,megaphoneEquipped=false,achievements={},availableQuests={},coins=0,level=1,xp=0,sound="TinyAah",aura="Gold",quests={},combatChallenges={},settings={volume=0.55,reducedShake=false}}
+    return {schemaVersion=CURRENT_SCHEMA,records={},styleKit=Config.StyleKit.Normalize(nil),amplifierOwned=false,amplifierEquipped=false,megaphoneOwned=false,megaphoneEquipped=false,achievements={},availableQuests={},coins=0,level=1,xp=0,sound="TinyAah",aura="Gold",quests={},combatChallenges={},settings={volume=0.55,reducedShake=false}}
 end
 function Profiles.Sanitize(raw)
     local data=Profiles.Default()
     if type(raw)~="table" then return data end
+    if raw.schemaVersion==6 and type(raw.records)=="table" then copyRecords(data.records,raw.records) end
     -- Archive pre-cap progress once; never apply it to active level-100 combat.
-    local legacy=type(raw.legacyProgress)=="table" and raw.legacyProgress or raw.schemaVersion~=4 and raw or nil
+    local preCap=raw.schemaVersion==nil or (type(raw.schemaVersion)=="number" and raw.schemaVersion<LEVEL_CAP_SCHEMA)
+    local legacy=type(raw.legacyProgress)=="table" and raw.legacyProgress or preCap and raw or nil
     if legacy then
         data.legacyProgress={level=wholeNumber(legacy.level,1,1,300),xp=wholeNumber(legacy.xp,0,0,1000000000)}
         if Config.GetSound(legacy.sound) then data.legacyProgress.sound=legacy.sound end
@@ -55,6 +91,19 @@ function Profiles.Sanitize(raw)
     if type(raw.achievements)=="table" then
         for _,id in ipairs({"FoundNick","NickChampion","FirstBeam"}) do if raw.achievements[id]==true then data.achievements[id]=true end end
     end
+    local journal=raw.bossMastery
+    if type(journal)=="table" then
+        local book={medals={},weekly={},crowns=wholeNumber(journal.crowns,0,0,100000)}
+        local week=journal.week
+        if type(week)=="number" and week>=0 and week<=100000 and week%1==0 then book.week=week end
+        for _,id in ipairs({"metronome","aurelia","golem","typhon","ignis","leviathan","conductor"}) do
+            if type(journal.medals)=="table" and journal.medals[id]==true then
+                book.medals[id]=true
+                if book.week and type(journal.weekly)=="table" and journal.weekly[id]==true then book.weekly[id]=true end
+            end
+        end
+        data.bossMastery=book
+    end
     data.coins=wholeNumber(raw.coins,0,0,1000000000)
     local day=raw.dailySignalDay
     if type(day)=="number" and day>=0 and day<=100000 and day%1==0 then
@@ -64,6 +113,16 @@ function Profiles.Sanitize(raw)
     end
     data.level,data.xp=Config.Progression.Normalize(raw.level,raw.xp)
     Config.Gear.Sanitize(data,raw)
+    data.styleKit=Config.StyleKit.Normalize(raw.styleKit)
+    if type(raw.journey)=="table" then
+        local route=raw.journey.route
+        local marks={}
+        if route=="Hold" or route=="Voice" or route=="Solo" then marks.route=route end
+        for _,key in ipairs({"entry","started","success","earned","ten","boss","won","hall","home"}) do
+            if raw.journey[key]==true then marks[key]=true end
+        end
+        data.journey=marks
+    end
     if type(raw.combatChallenges)=="table" then
         -- Keep retired counters dormant under their original IDs. No conversion
         -- into another objective or reward; repeated save/load preserves history.
@@ -89,7 +148,7 @@ function Profiles.Sanitize(raw)
     end
     if type(raw.settings)=="table" then
         local v=raw.settings.volume
-        if type(v)=="number" and v==v then data.settings.volume=math.clamp(v,0,1) end
+        if type(v)=="number" and math.abs(v)<math.huge then data.settings.volume=math.clamp(v,0,1) end
         data.settings.reducedShake=raw.settings.reducedShake==true
     end
     -- Preserve only the in-memory acquisition binding for legitimate baseline
@@ -107,6 +166,7 @@ local function commit(userId,session,operation,deadline)
         if deadline and os.clock()>=deadline then return false,"deadline" end
         local success,result=pcall(function()
             return store:UpdateAsync("Player_"..userId,function(raw)
+                if not compatibleRecord(raw) then return nil end
                 local saved=type(raw)=="table" and raw._save
                 if type(saved)=="table" and saved.token==session.token and saved.revision==operation.revision then return raw end
                 if not Lease.Owns(raw,owner,session.token) then return nil end
@@ -173,10 +233,12 @@ function Profiles.Load(userId, fromOtherPlace)
     local token=admission.token
     local observed,hadLease
     for attempt=1,3 do
-        local contended=false
+        local contended,incompatible=false,false
         local success,result=pcall(function()
             return store:UpdateAsync("Player_"..userId,function(raw)
                 contended=false
+                incompatible=not compatibleRecord(raw)
+                if incompatible then return nil end
                 observed=type(raw)=="table" and Profiles.Sanitize(raw) or nil
                 hadLease=type(raw)=="table" and type(raw._lease)=="table" and not Lease.Owns(raw,owner,token)
                 if not Lease.CanAcquire(raw,owner,os.time(),token) then
@@ -201,7 +263,10 @@ function Profiles.Load(userId, fromOtherPlace)
             end)
         end)
         if success then
-            if Lease.Owns(result,owner,token) then
+            if incompatible then
+                admissions[userId]=nil;locks[userId]=nil
+                return Profiles.Default(),false,"This server cannot read your save. Progress here is temporary. Rejoin an updated server."
+            elseif Lease.Owns(result,owner,token) then
                 if usableAcquisition(result,token) then
                     admissions[userId]=nil;locks[userId]=nil
                     local data=Profiles.Sanitize(result)

@@ -29,6 +29,7 @@ return function(sessions, isClosing, state, grantXP, persistent)
         local converted = math.min(math.floor((xp-credited)/4),room-coins)
         data.coins += converted
         coins += converted
+        if session.journey and coins>0 then session.journey("Reward") end
         if persistent then session.nextAutosaveAt = 0 end
         player:SetAttribute("StagedDailySignalDay",day)
         player:SetAttribute("DailySignalStreak",record.dailySignalStreak)

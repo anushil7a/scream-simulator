@@ -41,7 +41,7 @@ pre=pre[:start]+cf+pre[end:]
 pre=pre.replace('local o={ClassName=class}','local o={ClassName=class,IsA=function(self,c)return c==self.ClassName or c=="BasePart" end}')
 data=(R/'src/ReplicatedStorage/Shared/BossVisualData.luau').read_text()
 render=(R/'src/StarterPlayer/StarterPlayerScripts/BossAppearance.luau').read_text().split('local Appearance=',1)[1]
-motion=(R/'src/StarterPlayer/StarterPlayerScripts/BossPose.luau').read_text()
+motion=(R/'src/ReplicatedStorage/Shared/BossPose.luau').read_text()
 controller=(R/'src/StarterPlayer/StarterPlayerScripts/BossVisualController.luau').read_text()
 patterns=(R/'src/ReplicatedStorage/Shared/BossPatterns.luau').read_text()
 service=(R/'src/ServerScriptService/BossService.luau').read_text()
@@ -69,6 +69,37 @@ check(names.SirenHorn==2 and names.SirenDriver==2,'paired sirens missing')
 check(not names.LowerJaw and not names.DorsalFin,'retired sea creature leaked')
 check(nativeBudget<=435,'Seagull exceeded old budget')
 check(Motion.Group('leviathan','CutlassBlade',-1)=='armL','cutlass not attached to arm')
+do
+ local weapon={}
+ for _,e in ipairs(Data.leviathan) do
+  if e.name:sub(1,7)=='Cutlass' then
+   check(Motion.Group('leviathan',e.name,-1)=='armL','weapon split across arm groups')
+   weapon[e.name]=e
+  elseif e.name=='CaptainHand' then weapon.palm=e end
+ end
+ local function center(e)return v(table.unpack(e.position))end
+ local function axis(e)return v(e.rotation[1],e.rotation[4],e.rotation[7])end
+ local palm=center(weapon.palm)
+ local direction=axis(weapon.CutlassGrip)
+ local function offset(point)
+  local d=point-palm
+  return d-direction*d:Dot(direction)
+ end
+ for _,piece in ipairs({'CutlassGrip','CutlassGuard','CutlassSocket','CutlassFerrule'}) do
+  check(offset(center(weapon[piece])).Magnitude<.001,'Captain hilt off center')
+ end
+ check(math.abs(axis(weapon.CutlassGuard):Dot(direction))<.001,'Captain guard skewed')
+ local verts=weapon.CutlassBlade.vertices
+ check(#verts==9 and #weapon.CutlassBlade.triangles==14,'Captain blade lost its solid bevel')
+ local function point(i)return v(table.unpack(verts[i]))end
+ for _,i in {1,5} do
+  for j=i,i+1 do
+   check(offset((point(j)+point(j+2))*.5).Magnitude<.001,'Captain blade crooked')
+   check((point(j)-point(j+2)).Magnitude>.15,'Captain blade went flat')
+  end
+ end
+ check(offset(point(9)).Magnitude<.001 and (point(9)-palm):Dot(direction)>2.3,'Captain point missed grip axis')
+end
 local sickleParts,sickleNames=0,{}
 for _,entry in ipairs(Data.metronome) do
  if entry.name=='CrescentBlade' or entry.name:sub(1,6)=='Sickle' then
@@ -138,8 +169,124 @@ local moves={
  leviathan={'TwinSirens','CutlassBroadside','sirens','armL'},
  conductor={'BellCascade','BatonSweep','bell1','armR'},
 }
+-- Check the telescoping Golem speaker as an assembly. Its lower box must
+-- overlap the fixed headband while avoiding the rolling shoulder grille.
+do
+ local band,ear,grille
+ for _,part in Data.golem do
+  if part.name=='HeadphoneBand' then band=part end
+  if part.name=='EarSpeaker' and part.position[1]>0 and part.position[2]<8 then ear=part end
+  if part.name=='ShoulderGrille' and part.position[1]>0 then grille=part end
+ end
+ assert(band and ear and grille)
+ for _,side in {-1,1} do
+  local group=side<0 and 'earL' or 'earR'
+  for _,name in {'EarSpeaker','EarDriver','EarCone','EarPilot','SpeakerRail'} do
+   check(Motion.Group('golem',name,side,7)==group,'Split speaker cabinet: '..name)
+  end
+  for _,style in {'FaultLine','WooferSlam','QuarryBreak'} do
+   local cast={style=style,startAt=100,attackAt=102,serial=3,impactAt=102,impactSerial=3,recovery=.6}
+   for frame=0,120 do
+    local state=frame<60 and 'Windup' or 'Recovery'
+    local t=frame<60 and frame/30 or (frame-60)/100
+    local function pose(key)
+     return Motion.Pose('golem',key,(frame<60 and 100 or 102)+t,state,t,1,false,cast)
+    end
+    local localEar=pose('body'):ToObjectSpace(pose(group))
+    local x,y,z=table.unpack(ear.position)
+    local center=(localEar*CFrame.new(side*x,y,z)).Position
+    for i,k in {'X','Y','Z'} do
+     check(math.abs(center[k]-band.position[i])<(ear.size[i]+band.size[i])*.5-.05,'Floating Golem speaker')
+    end
+    local arm=pose('body'):ToObjectSpace(pose(side<0 and 'armL' or 'armR'))
+    local gx,gy,gz=table.unpack(grille.position)
+    for _,dx in {-1,0,1} do for _,dy in {-1,0,1} do
+     local p=(arm*CFrame.new(side*gx+dx*grille.size[1]/2,gy+dy*grille.size[2]/2,gz)).Position-center
+     check(math.abs(p.X)>ear.size[1]/2 or math.abs(p.Y)>ear.size[2]/2 or math.abs(p.Z)>ear.size[3]/2,
+      'Grille crossed Golem ear speaker')
+    end end
+   end
+  end
+ end
+end
+for _,pair in {{'ignis','skirt',{'SkirtArmor','SkirtTrim','SkirtLine'}},
+ {'aurelia','cape',{'IvoryCape','CapePiping'}},{'aurelia','tabard',{'TabardBraid','TabardFlame','IvoryTabard'}},
+ {'typhon','fringe',{'ArmoredFringe'}}} do
+ local id,group,parts=table.unpack(pair)
+ for _,name in parts do check(Motion.Group(id,name,0)==group,'Split cloth trim '..name) end
+ local cast={style=moves[id][2],startAt=100,attackAt=102,serial=3,impactAt=102,impactSerial=3,recovery=.6}
+ local function get(key,reduced) return Motion.Pose(id,key,102.105,'Recovery',.105,1,reduced,cast) end
+ check(same(get(group,true),CFrame.identity),'Quiet costume moved')
+ local localPose=get('body'):ToObjectSpace(get(group))
+ check(localPose.u.Z*(group=='cape' and -1 or 1)>.18,'Cloth swung through the knees '..group)
+end
+-- The moving rigs face -Z and patrol at two studs per second. Check both
+-- plants against that world travel, not just the local height of a boot.
+local beats={metronome=.79,aurelia=.82,typhon=1.12,golem=1.06,ignis=.73,leviathan=.93,conductor=.84}
+for id,period in pairs(beats) do
+ local function motion(key,state,time)
+  return Motion.Pose(id,key,100+time,state,time,2.8,false)
+ end
+ for _,side in {-1,1} do
+  local arm=side<0 and 'armL' or 'armR'
+  local leg=side<0 and 'legL' or 'legR'
+  for _,name in {'BootTrim','GreaveTrim','ShinPlate'} do
+   check(Motion.Group(id,name,side,1)==leg,name..' lost its leg')
+  end
+  for _,name in {'CuffTrim','DrumLug','ArmInlay','KnuckleTrim'} do
+   check(Motion.Group(id,name,side,4)==arm,name..' lost its arm')
+  end
+  local function shoulder(state,t)
+   return motion('body',state,t):ToObjectSpace(motion(arm,state,t))
+  end
+  check(not same(shoulder('Idle',.45),shoulder('Idle',1.12)),id..' has a frozen idle gesture')
+  check(not same(shoulder('Moving',period),shoulder('Moving',period*2)),id..' dropped the gesture during patrol')
+  check(same(motion(leg,'Idle',1),CFrame.identity),id..' shuffled while stationary')
+  local plant=period*(side<0 and 1 or 1.5)
+  local planted=motion(leg,'Moving',plant).Position
+  for sample=1,10 do
+   local dt=period*sample/20
+   local foot=motion(leg,'Moving',plant+dt).Position
+   check((foot-v(0,0,2*dt)-planted).Magnitude<.0001,id..' slid through a planted step')
+  end
+  local heel=motion(leg,'Moving',plant+.6*period).Position
+  local toe=motion(leg,'Moving',plant+.9*period).Position
+  check(heel.Y>0 and toe.Y>0 and heel.Z>toe.Z,id..' swing moved backward')
+  check(same(motion(leg,'Moving',plant),motion(leg,'Moving',plant+period)),id..' stride loop jumped')
+  local swing=motion(leg,'Moving',plant+.75*period)
+  check(math.abs(swing.r.Z)>.02,id..' advancing foot never turned outward')
+  check(math.abs(motion(leg,'Moving',plant+.25*period).r.Z)<.00001,id..' rotating foot during planted stance')
+  local a,b=motion(arm,'Idle',.72),motion(arm,'Idle',1.17)
+  check(math.abs(a.b.X)+math.abs(b.b.X)>.005,id..' idle guard missing a second axis')
+ end
+ for _,style in {moves[id][1],moves[id][2],Patterns.Build(id,5,0,10,38,4).style} do
+  local cast={style=style,startAt=100,attackAt=102,serial=3,impactAt=102,impactSerial=3,recovery=.6}
+  local base=Motion.Pose(id,'body',100.72,'Windup',.72,2.8,false,cast)
+  local hip=({metronome=3.5,aurelia=3.1,typhon=3.1,golem=3.45,ignis=3.1,leviathan=2.7,conductor=3.3})[id]*2.8
+  local height=(base*CFrame.new(0,hip,0)).Position.Y
+  check(height<hip-.08,style..' lacks a weight shift before the tell')
+  local upright=Motion.Pose(id,'body',102.5,'Recovery',.5,2.8,false,cast)
+  check((upright*CFrame.new(0,hip,0)).Position.Y>hip,style..' lost the recovery recoil')
+ end
+end
 -- Verify timing, canceled casts and distinct anticipation and contact silhouettes with actual source.
 for id,move in pairs(moves) do
+ for _,strideAge in {.5,.916667,1.43333,1.68333,1.716667,1.73333,2.6} do
+  local cast={style=move[1],startAt=100,attackAt=102,approachAt=100-strideAge,serial=5,impactSerial=4,recovery=.6}
+  for _,group in {"body","armL","armR","legL","legR",move[3],move[4]} do
+   local arriving=Motion.Pose(id,group,100,"Moving",strideAge,2.8,false)
+   local function tell(t)
+    return Motion.Pose(id,group,100+t,"Windup",t,2.8,false,cast)
+   end
+   check(same(arriving,tell(0)),id.." snapped at patrol to windup "..group)
+   check(same(tell(.07),Motion.Pose(id,group,100.07,"Recovery",0,2.8,false,cast)),id.." canceled into a different pose")
+   check(same(Motion.Pose(id,group,100,"Windup",0,2.8,true,cast),CFrame.identity),"Reduced approach retained stride")
+   local settled=tell(.32)
+   cast.approachAt=nil
+   check(same(settled,tell(.32)),id.." prior motion overran the warning")
+   cast.approachAt=100-strideAge
+  end
+ end
  local function attack(style,serial)
   return {style=style,serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=serial,recovery=.66}
  end
@@ -147,9 +294,16 @@ for id,move in pairs(moves) do
  local function get(group,now,state,age,data)
   return Motion.Pose(id,group,now,state,age,1.4,false,data)
  end
- for i,cast in ipairs({range,melee}) do
-  local key=move[i+2]
+ local variant=attack(Patterns.Build(id,5,0,10,38,4).style,3)
+ for i,cast in ipairs({range,melee,variant}) do
+  local key=i==3 and 'armR' or move[i+2]
   local ready=get(key,102,'Windup',2,cast)
+  local drawn=get('armR',101.72,'Windup',1.72,cast)
+  check(not same(drawn,get('armR',102,'Windup',2,cast)),id..' froze during the final anticipation beat')
+  local canceled=attack(cast.style,2)
+  check(same(drawn,get('armR',101.72,'Recovery',0,canceled)),id..' late cancel lost the gathered pose')
+  check(same(drawn,get('armR',101.72,'Windup',1.72,cast)),id..' readiness relies on client frame history')
+  check(same(Motion.Pose(id,'armR',101.72,'Windup',1.72,1.4,true,cast),CFrame.identity),'Quiet guard moved')
   check(not same(get(key,100,'Windup',0,cast),ready),id..' windup silhouette static '..cast.style)
   check(same(ready,get(key,102,'Recovery',0,cast)),id..' pose jumps at state seam')
   check(not same(ready,get(key,102.105,'Recovery',.105,cast)),id..' confirm delivered no follow-through')
@@ -158,6 +312,10 @@ for id,move in pairs(moves) do
   check(same(get('body',100.65,'Recovery',.35,attack(cast.style,2)),CFrame.identity),id..' canceled cast does not settle')
  end
  check(not same(get('body',101.8,'Windup',1.8,range),get('body',101.8,'Windup',1.8,melee)),id..' both attacks use same body animation')
+ for _,prior in {range,melee} do
+  check(not same(get('body',101.8,'Windup',1.8,variant),get('body',101.8,'Windup',1.8,prior)),id..' variant reused a tell')
+  check(not same(get('body',102.105,'Recovery',.105,variant),get('body',102.105,'Recovery',.105,prior)),id..' variant reused an impact')
+ end
  local early=attack(move[2],2)
  check(same(get('body',100.3,'Windup',.3,early),get('body',100.3,'Recovery',0,early)),id..' early canceled cast jumps through full tell')
 end
@@ -598,7 +756,7 @@ local function poseTop(id,groups)
   sample(90+i/10,'Idle',i/10)
   sample(90+i/10,'Moving',i/10)
  end
- for _,style in ipairs({moves[id][1],moves[id][2]}) do
+ for _,style in ipairs({moves[id][1],moves[id][2],Patterns.Build(id,5,0,10,38,4).style}) do
   local cast={style=style,serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
   for i=0,60 do
    sample(100+i/30,'Windup',i/30,cast)
@@ -632,8 +790,7 @@ for id in pairs(Data)do
  check(lastBatch==count,'first pose did not initialize the full rig')
  local oldBatches=batches;lastBatch=0
  animation:Step(idle,'Idle',90.2,1/30,false,90)
- local animatesIdle=id=='conductor' or id=='ignis' or id=='metronome'
- check(animatesIdle and lastBatch>0 and lastBatch<count or not animatesIdle and batches==oldBatches,
+ check(lastBatch>0 and lastBatch<count and batches==oldBatches+1,
   'idle pose rewrote unchanged boss parts or dropped a moving group')
  for key,entries in pairs(animation.groups)do
   local world=idle*Motion.Pose(id,key,90.2,'Idle',.2,visualScale,false)
@@ -689,12 +846,18 @@ for id in pairs(Data)do
  animation:Step(cast,'Windup',105,.033,false,104)
  local finalPose={};for p in pairs(posed)do finalPose[p]=p.CFrame end
  local defeatBatches=batches
+ animation:Step(cast,'Defeated',105,.033,false,105)
+ for part,frame in pairs(finalPose)do check(same(part.CFrame,frame),'defeat reset the last pose') end
  local ok,finished=animation:Step(cast,'Defeated',105.225,.033,false,105)
  check(ok and not finished,'retired rig before its fade finished')
+ local settled=0
  for part,frame in pairs(finalPose)do
-  check(same(part.CFrame,frame),'defeat reset the last pose')
+  if not same(part.CFrame,frame) then settled+=1 end
   check(math.abs((part.LocalTransparencyModifier or 0)-.5)<.00001,'defeat did not fade through midpoint')
  end
+ check(settled>count*.35,'defeat did not settle from the last pose')
+ check(batches==defeatBatches+1,'defeat did not batch the visible settle')
+ defeatBatches=batches
  ok,finished=animation:Step(cast,'Defeated',106,.033,false,105)
  check(ok and finished,'fully faded rig did not signal retirement')
  animation:Step(cast,'Defeated',107,.033,false,105)
@@ -735,17 +898,20 @@ do
  pose:Step(start,'Idle',90,1/30,false,90)
  for _,reduced in ipairs({false,true}) do
   for _,resume in ipairs({start,target}) do
-   pose:Step(start,'Idle',91,1/30,reduced,90)
+   -- Freeze the clock for this retry test. A moving arm would otherwise
+   -- cause a new submission even if untouched groups were skipped.
+   pose:Step(start,'Idle',93,1/30,reduced,90)
    fail=true
-   local ok,err=pcall(pose.Step,pose,target,'Idle',92,1/30,reduced,90)
+   local ok,err=pcall(pose.Step,pose,target,'Idle',93,1/30,reduced,90)
    check(not ok and string.find(err,'interrupted bulk write'),'interruption was not exercised')
    fail=false
    local before=writes
    pose:Step(resume,'Idle',93,1/30,reduced,90)
    check(writes==before+1,'boss pose did not retry after a partial bulk write')
-   for _,entries in pairs(pose.groups) do
+   for key,entries in pairs(pose.groups) do
+    local expected=resume*Motion.Pose('leviathan',key,93,'Idle',3,visualScale,reduced)
     for _,entry in ipairs(entries) do
-     check(same(entry.part.CFrame,resume*entry.base),'retry left boss anatomy in a partial pose')
+     check(same(entry.part.CFrame,expected*entry.base),'retry left boss anatomy in a partial pose')
     end
    end
   end
@@ -810,6 +976,8 @@ do
   end
  end
  local boot=rig()
+ check(same(boot('Windup',101.48,nil),CFrame.identity),'Missing epoch invented a full windup')
+ check(same(boot('Windup',101.48,0/0),CFrame.identity),'Malformed epoch invented a full windup')
  local ready=boot('Windup',101.49,100)
  check(same(boot('Recovery',101.53,100),ready),'Split Recovery and StateAt snapped the held pose to idle')
  check(boot('Recovery',101.54,100).u.Z<0,'Previous impact timestamp replayed a kick')
@@ -944,7 +1112,7 @@ def run(m=motion,c=controller,d=data,heights=None,expected=None):
  if expected:assert result.returncode and expected in out,out;print('PASS control:',expected)
  else:assert result.returncode==0,out;print(out.strip())
 run(heights=nameplate_heights)
-run(heights=nameplate_heights.replace('metronome=10,','metronome=8.2,'),
+run(heights=nameplate_heights.replace('metronome=10.6,','metronome=8.2,'),
     expected='Nameplate clearance outside 1–1.5 rig units for metronome')
 run(m=motion.replace('body={9,0,-1.5},armL={17,-5,-22}', 'body={9,0,-4},armL={17,-5,-22}'),
     expected='Twin Sirens Windup projects outside its marked lane')
@@ -973,9 +1141,9 @@ baton_contact='body={-46,21,-5},armL={-14,0,-19},armR={-14,34,8}'
 assert motion.count(baton_contact)==1
 run(m=motion.replace(baton_contact,'body={-9,21,-5},armL={-14,0,-19},armR={61,50,9}'),
     expected='Conductor baton missed the sweep at avatar height')
-run(m=motion.replace('armL={38,49,-20}', 'armL={57,49,-10}'),
+run(m=motion.replace('armL={34,49,-20}', 'armL={57,49,-10}'),
     expected='Captain cutlass overshoots the broadside warning')
-run(m=motion.replace('armL={38,49,-20}', 'armL={0,49,-20}'),
+run(m=motion.replace('armL={34,49,-20}', 'armL={0,49,-20}'),
     expected='Captain cutlass does not strike through the marked strip at avatar height')
 run(m=motion.replace('armR={19,-5,30}}},', 'armR={19,-5,30},woofer={0,0,0,0,0,-.28}}},'),
     expected='Golem speaker separated from the chest')
@@ -1003,14 +1171,27 @@ run(m=motion.replace('4.13*scale,-.55*scale,-150','4.3*scale,-.55*scale,-150'),e
 run(c=controller.replace('current.id==chosen.id then','current.id==chosen.id and current.center==chosen.center then'),expected='movement rebuilt pending appearance')
 run(m=motion.replace('if reduced or state=="Defeated" or not actor then','if state=="Defeated" or not actor then'),expected='reduced effects retained cosmetic pose')
 run(m=motion.replace('if defeated then self.quietTarget=nil;return true,fade==1 end','if false then return true end'),expected='defeat reset the last pose')
+run(m=motion.replace('if defeated and fade<1 then curtain(self,actor,now,stateAt) end',''),expected='defeat did not settle from the last pose')
 run(m=motion.replace('if quietTarget and self.quietTarget==quietTarget then return true end',''),expected='stationary reduced rig recomputed its root frame')
 run(m=motion.replace('  self.quietTarget=nil','').replace('  self.quietTarget=quietTarget','  self.quietTarget=quietTarget or self.quietTarget'),expected='reducing effects after motion did not reset pose')
 run(m=motion.replace('entry.part.LocalTransparencyModifier=fade','entry.part.LocalTransparencyModifier=0'),expected='defeat did not fade through midpoint')
 run(c=controller.replace('canBuild(candidate.source)','true'),expected='built rig for an already defeated boss')
 run(c=controller.replace(' or finished==true',''),expected='fully faded rig held the only visual slot')
 run(c=controller.replace(' and canBuild(chosen.source) end',' end'),expected='pending build survived defeat')
-run(m=motion.replace('math.max(0,step)*lift','step*lift'),expected='walking foot sank')
+run(m=motion.replace('math.max(0,step)*lift','step*lift'),expected='slid through a planted step')
+run(m=motion.replace('actor.beat*.5','actor.beat*.46'),expected='slid through a planted step')
+run(m=motion.replace('local weight=ease(age/.35)','local weight=0'),expected='frozen idle gesture')
+run(m=motion.replace('(1-.4*gait)','(1-gait)'),expected='dropped the gesture during patrol')
+run(m=motion.replace('y-=load*gesture.load*scale','y-=0'),expected='lacks a weight shift before the tell')
+run(m=motion.replace('.24*scale*release*hit','0'),expected='lost the recovery recoil')
+run(m=motion.replace('CuffTrim=true,',''),expected='CuffTrim lost its arm')
+run(m=motion.replace('ShinPlate=true,',''),expected='ShinPlate lost its leg')
+run(m=motion.replace('(.24+.31*raised)*scale','0'),expected='Grille crossed Golem ear speaker')
+run(m=motion.replace('name=="SkirtLine"','false'),expected='Split cloth trim SkirtLine')
 run(m=motion.replace('attack.serial==attack.impactSerial','true'),expected='stale impact replayed')
+run(m=motion.replace('if not finite(stateAt) then return 0,0,0 end','')
+    .replace('if math.abs(stateAt-attack.startAt)>.15','if finite(stateAt) and math.abs(stateAt-attack.startAt)>.15'),
+    expected='Missing epoch invented a full windup')
 run(m=motion.replace('local pending=pendingEpoch and recovery','local pending=nil'),
     expected='Split Recovery and StateAt snapped the held pose to idle')
 run(m=motion.replace('and (pendingEpoch or math.abs(attack.impactAt-stateAt)<.15)',
@@ -1037,7 +1218,7 @@ run(m=motion.replace('CFrame.new(x,y,z)*around(0,7.55*scale','CFrame.new(x,y+.6*
 run(m=motion.replace('CFrame.new(x,y,z)*around(0,7.55*scale','CFrame.new(x,y-.7*scale,z)*around(0,7.55*scale'),
     expected='Ignis central flame root left the visible crown bounds')
 
-run(m=motion.replace('(-85*tell-130*hit)*radians,0,50*tell*radians','0,0,0'),
+run(m=motion.replace('(-85*tell-130*hit)*radians,0,42*tell*radians','0,0,0'),
     expected='Anthem windup hid the tines behind Aurelia')
 run(m=motion.replace('-85*tell-130*hit','-85*tell'),
     expected='Anthem strike did not sweep forward over the lanes')

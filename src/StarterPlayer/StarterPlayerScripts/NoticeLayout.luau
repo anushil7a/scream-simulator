@@ -168,7 +168,14 @@ function Layout.Unlock(width,height,right)
  local x=math.clamp(math.floor((width-w)/2),left,left+space-w)
  return {x=x,y=top,width=w,height=compact and 44 or 70,available=true,unlock=true}
 end
-function Layout.Modal(width,height,shortLandscape)
+function Layout.Modal(width,height,shortLandscape,dailyTop)
+ -- Daily grows into the normal toast lane. Lend the title slot to a
+ -- receipt while reserving Close and the full first row of the board.
+ if dailyTop and dailyTop<64 then
+  local menuWidth=math.min(720,width-24)
+  local w=menuWidth-72
+  return {x=(width-menuWidth)/2+8,y=dailyTop+2,width=math.max(0,w),height=44,available=w>=120 and height>=128}
+ end
  if shortLandscape then
   local menuWidth=math.min(720,width-24)
   local w=menuWidth-70

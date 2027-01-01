@@ -55,7 +55,61 @@ local function mark(part,title,face,encounter)
  end
  gui.Parent=part
 end
-function Finish.Build(world)
+function Finish.PersistSkyline(world,root,summit)
+ local skyline=Instance.new("Model");skyline.Name="OverworldSkyline"
+ skyline.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
+ -- Persist each recognizable outline and leave its surrounding detail streamable.
+ for _,p in ipairs(world:GetChildren()) do
+  if p:IsA("BasePart") and (p.Name:match("^VolcanicRidge%d+$") or p.Name:match("^MusicTier4%d$")) then p.Parent=skyline end
+ end
+ for _,district in ipairs(root:GetChildren()) do
+  for _,p in ipairs(district:GetChildren()) do
+   local id=p.Name
+   if starts(id,"StadiumEntry") or id=="StadiumMarquee" or starts(id,"NorthMusicMarquee") or id:match("^NorthMusicFacade%d$")
+    or (starts(id,"EastPortal") and not starts(id,"EastPortalRune")) or id=="EastShrineMarquee"
+    or id:match("^LandmarkBasalt[28]Long$") or id=="LandmarkBasalt11Long" then
+    p.Parent=skyline
+   end
+  end
+ end
+ if summit then summit.Parent=skyline end
+ skyline.Parent=world
+end
+function Finish.FountainArc(outlet,landing,origin,destination)
+ local span=destination-origin
+ local reach=Vector3.new(span.X,0,span.Z)
+ local lateral=Vector3.new(reach.Z,0,-reach.X).Unit
+ local tangent=reach+Vector3.yAxis*(2*span.Y)
+ local start=Instance.new("Attachment");start.Name="Water outlet";start.Parent=outlet
+ start.WorldCFrame=CFrame.fromMatrix(origin,reach.Unit,lateral)
+ local stop=Instance.new("Attachment");stop.Name="Water landing";stop.Parent=landing
+ stop.WorldCFrame=CFrame.fromMatrix(destination,tangent.Unit,lateral)
+ local flow=Instance.new("Beam");flow.Name="Falling water"
+ flow.Attachment0=start;flow.Attachment1=stop
+ -- The two tangents describe a level spill followed by a gravity-shaped fall.
+ flow.CurveSize0=reach.Magnitude/3;flow.CurveSize1=tangent.Magnitude/3
+ flow.Segments=12;flow.FaceCamera=true;flow.Width0=.67;flow.Width1=.88
+ flow.Texture="rbxasset://textures/particles/smoke_main.dds"
+ flow.TextureMode=Enum.TextureMode.Wrap;flow.TextureLength=1.9;flow.TextureSpeed=2.3
+ flow.Color=ColorSequence.new(Color3.fromRGB(223,245,241),Color3.fromRGB(171,226,222))
+ flow.Transparency=NumberSequence.new(.06,.28);flow.LightInfluence=.45
+ flow.Parent=outlet
+end
+function Finish.Build(world,staged)
+ local pool=world:FindFirstChild("FountainWater")
+ local bowl=world:FindFirstChild("FountainBowl")
+ if pool and pool:IsA("Part") then
+  pool.Material=Enum.Material.Glass;pool.Transparency=.2;pool.Reflectance=.12;pool.CastShadow=false
+  if not staged and bowl and bowl:IsA("Part") then
+   local top=bowl.Position+Vector3.yAxis*(bowl.Size.X/2)
+   local surface=pool.Position+Vector3.yAxis*(pool.Size.X/2)
+   for quarter=0,3 do
+    local angle=math.rad(45+90*quarter)
+    local radial=Vector3.new(math.cos(angle),0,math.sin(angle))
+    Finish.FountainArc(bowl,pool,top+radial*(bowl.Size.Y/2-.04),surface+radial*13)
+   end
+  end
+ end
  local structures={}
  for _,p in ipairs(world:GetChildren()) do
   if not p:IsA("BasePart") then continue end
@@ -112,6 +166,7 @@ function Finish.Build(world)
  end
  -- Attach the finished columns, roofs and their trim as a single streaming unit.
  for _,model in pairs(structures) do model.Parent=world end
+ if not staged then Finish.PersistSkyline(world,root) end
  return root
 end
 return Finish

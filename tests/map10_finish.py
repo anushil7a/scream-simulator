@@ -433,7 +433,14 @@ local vector={}
 local Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},vector)end}
 vector.__add=function(a,b)return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
 vector.__sub=function(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
+vector.__mul=function(a,b)return Vector3.new(a.X*b,a.Y*b,a.Z*b)end
+vector.__index=function(a,key)
+ if key=='Magnitude' then return math.sqrt(a.X^2+a.Y^2+a.Z^2) end
+ if key=='Unit' then return a*(1/a.Magnitude) end
+ return vector[key]
+end
 Vector3.zero=Vector3.new(0,0,0)
+Vector3.yAxis=Vector3.new(0,1,0)
 local Color3={fromRGB=function(r,g,b)return {R=r,G=g,B=b}end}
 local Data=(function()
 '''+(S/'Map10FinishGeometry.luau').read_text()+'''
@@ -447,15 +454,25 @@ local game={GetService=function(_,name)assert(name=='ReplicatedStorage');return 
 local function require(k)assert(k=='data' or k=='boss');return k=='data' and Data or BossCatalog end
 local mt={__mul=function(a)return a end}
 local function frame(...)return setmetatable({...},mt)end
-local CFrame={new=frame,Angles=frame}
+local CFrame={new=frame,Angles=frame,fromMatrix=frame}
+local ColorSequence={new=frame}
+local NumberSequence={new=frame}
 local function dimension(...)return {...}end
 local Vector2={new=function(x,y)return {X=x,Y=y} end}
 local UDim2={fromScale=dimension,fromOffset=dimension};local UDim={new=dimension}
 local enum=setmetatable({},{__index=function(_,key)return key end})
 local Enum=setmetatable({},{__index=function()return enum end})
 local nodes={}
+local function getChildren(self)
+ local children={}
+ for _,node in ipairs(nodes) do if node.Parent==self then table.insert(children,node) end end
+ return children
+end
+local function findFirstChild(self,name)
+ for _,node in ipairs(getChildren(self)) do if node.Name==name then return node end end
+end
 local Instance={new=function(class)
- local o={ClassName=class}
+ local o={ClassName=class,GetChildren=getChildren,FindFirstChild=findFirstChild}
  if class=="Part" then o.CFrame=frame() end
  function o:IsA(k)return k==self.ClassName or k=='BasePart' and self.ClassName=='Part'end
  function o:SetAttribute(k,v)self[k]=v end
@@ -476,7 +493,8 @@ deck.CustomPhysicalProperties=deckPhysics
 deck.CurrentPhysicalProperties={Friction=.7,Elasticity=.1}
 local unaffected=Instance.new('Part');unaffected.Name='Other'
 local paving=Instance.new('Part');paving.Name='CoastalWalk';paving.CanCollide=false;paving.CanQuery=false;paving.Material='SmoothPlastic'
-local world={GetChildren=function()return {fixed,deck,unaffected,paving}end}
+local world={GetChildren=getChildren,FindFirstChild=findFirstChild}
+fixed.Parent=world;deck.Parent=world;unaffected.Parent=world;paving.Parent=world
 local folder=Finish.Build(world)
 assert(folder.Parent==world and folder.Name=='Map10Finishing')
 assert(fixed.Material=='Sandstone' and deck.Material=='WoodPlanks','Solid terrain skipped its authored surface grade')
@@ -494,7 +512,7 @@ local deckFaces,pavingAccents=0,0
 local expectedInlays={NorthTrainingInlayRookie='ROOKIE',NorthTrainingInlayBrawler='BRAWLER',NorthTrainingInlayElite='ELITE'}
 local inlays=0
 for _,p in ipairs(nodes)do
- if (p.ClassName=='Part' or p.ClassName=='WedgePart') and p.Parent and p.Parent.Parent==folder then
+ if (p.ClassName=='Part' or p.ClassName=='WedgePart') and p.Parent and (p.Parent.Parent==folder or p.Parent.Name=='OverworldSkyline') then
   assert(expected[p.Name]~=nil and p.CanCollide==expected[p.Name] and p.CanQuery==expected[p.Name],
     'Unexpected movement/query flags for '..p.Name)
   assert(not p.CanTouch and p.Anchored,'Finish must remain anchored without touch events')
@@ -561,16 +579,60 @@ end)()
 local Config={CompactCity=true}
 local City={}
 function City.Build('''+city_dispatch+'''end
-local baseParent,finishedParent={},{}
+local baseParent,finishedParent={}, {GetChildren=getChildren,FindFirstChild=findFirstChild}
 local firstMapNode=#nodes+1
 City.Build(baseParent)
 local finishedCity=City.Build(finishedParent,true)
-function finishedParent:GetChildren()
- local children={}
- for _,node in ipairs(nodes) do if node.Parent==self then table.insert(children,node) end end
- return children
-end
 Finish.Build(finishedParent)
+local skyline=assert(finishedParent:FindFirstChild("OverworldSkyline"),"Missing skyline")
+assert(skyline.ClassName=="Model" and skyline.ModelStreamingMode==Enum.ModelStreamingMode.Persistent,"Skyline must persist")
+local skylineParts={}
+for _,id in {0,1,2,3,6,7,8,9,10,11} do skylineParts["VolcanicRidge"..id]=true end
+for _,id in {1,2,3,4,5,7} do
+ skylineParts["MusicTier4"..id]=true
+ skylineParts["NorthMusicFacade"..id]=true
+end
+for _,side in {-1,1} do
+ for _,feature in {"Foot","Pillar","Flute","Capital","Crown","CrownTrim"} do skylineParts["EastPortal"..feature..side]=true end
+ for _,feature in {"Plinth","Stone","Seat"} do skylineParts["StadiumEntry"..side..feature]=true end
+end
+for i=0,8 do skylineParts["StadiumEntryArchStone"..i]=true end
+for i=0,2 do skylineParts["StadiumEntryReed"..i]=true end
+for _,label in {"EastShrineMarquee","StadiumEntryFrieze","StadiumMarquee","NorthMusicMarquee","NorthMusicMarqueePostL",
+ "NorthMusicMarqueePostR","LandmarkBasalt2Long","LandmarkBasalt8Long","LandmarkBasalt11Long"} do skylineParts[label]=true end
+local persistent=skyline:GetChildren()
+assert(#persistent==61,"Persistent landmark budget changed")
+for _,part in persistent do
+ assert(skylineParts[part.Name] and part.Anchored,"Unexpected persistent part: "..part.Name)
+ skylineParts[part.Name]=nil
+end
+assert(next(skylineParts)==nil,"Incomplete persistent hero landmark")
+local pool=assert(finishedParent:FindFirstChild("FountainWater"),"Fountain audio anchor moved")
+local bowl=assert(finishedParent:FindFirstChild("FountainBowl"))
+assert(pool.Material=="Glass" and pool.Transparency==.2 and pool.Reflectance==.12 and not pool.CastShadow
+ and not pool.CanCollide and not pool.CanTouch and not pool.CanQuery,"Fountain glass changed the audio anchor or gameplay")
+local streams=0
+local quadrants={}
+for _,arc in bowl:GetChildren() do
+ if arc.ClassName~="Beam" then continue end
+ streams+=1
+ local start,stop=arc.Attachment0,arc.Attachment1
+ assert(start.Parent==bowl and stop.Parent==pool,"Detached fountain arc")
+ assert(arc.Texture~="" and arc.TextureMode=="Wrap" and arc.TextureSpeed>0,"Fountain current must flow toward the basin")
+ local origin,arrival=start.WorldCFrame[1],stop.WorldCFrame[1]
+ local axis0,axis1=start.WorldCFrame[2],stop.WorldCFrame[2]
+ local from,to=origin-bowl.Position,arrival-pool.Position
+ assert(math.abs(from.Y-bowl.Size.X/2)<1e-5 and math.abs(to.Y-pool.Size.X/2)<1e-5
+  and math.abs(math.sqrt(from.X^2+from.Z^2)-bowl.Size.Y/2)<.05
+  and math.abs(math.sqrt(to.X^2+to.Z^2)-13)<1e-5,"Arc misses the bowl lip or pool surface")
+ assert(axis0.Y==0 and axis1.Y<-.9 and axis0.X*to.X+axis0.Z*to.Z>12.9 and arc.CurveSize0>1
+  and arc.CurveSize1>4 and arc.Segments==12 and arc.FaceCamera,"Fountain arc tangents or subdivision changed")
+ local quadrant=math.sign(to.X)*10+math.sign(to.Z)
+ assert(not quadrants[quadrant],"Fountain arcs share an outlet")
+ quadrants[quadrant]=true
+end
+assert(streams==4,"Expected exactly four fountain arcs")
+print("PASS 61 existing skyline parts persist without duplicates, and four arcs meet both fountain surfaces")
 local standalone,finished={},{}
 local pavilionCounts={}
 local shelterModel
@@ -578,6 +640,7 @@ local shelterParts=0
 for index=firstMapNode,#nodes do
  local node=nodes[index]
  local parent=node.Parent
+ if parent==skyline and standalone[node.Name] then parent=parent.Parent end
  if parent and parent.Name=='OceanBackdrop' then
   assert(parent.ClassName=='Model' and parent.ModelStreamingMode==Enum.ModelStreamingMode.Persistent,'Water must persist across streaming')
   assert(node.Anchored and not node.CanCollide and not node.CanQuery and not node.CanTouch and not node.CastShadow,'Unexpected ocean part flags')
@@ -784,6 +847,12 @@ try:
     subprocess.run(['luau', str(path)], cwd=R, check=True)
     if '--negative-controls' in sys.argv:
         for before, after, expected_error in (
+            ('skyline.ModelStreamingMode=Enum.ModelStreamingMode.Persistent',
+             'skyline.ModelStreamingMode=Enum.ModelStreamingMode.Atomic', 'Skyline must persist'),
+            ('for quarter=0,3 do', 'for quarter=0,2 do', 'Expected exactly four fountain arcs'),
+            ('flow.Attachment0=start;flow.Attachment1=stop',
+             'flow.Attachment0=start;flow.Attachment1=start', 'Detached fountain arc'),
+            ('flow.TextureSpeed=2.3', 'flow.TextureSpeed=0', 'Fountain current must flow toward the basin'),
             ('NorthMusicMarquee="typhon"', 'NorthMusicMarquee="aurelia"',
              'Arena marquee omits boss and level: NorthMusicMarquee'),
             ('details,.53,.45', 'details,.4,.45', 'Arena marquee title overlaps encounter details'),

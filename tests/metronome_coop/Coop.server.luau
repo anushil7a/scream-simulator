@@ -10,7 +10,7 @@ task.spawn(function()
         error("Timed out waiting for "..label)
     end
     local ok,failure=xpcall(function()
-        assert(localFixture and game.PlaceId==0 and game.GameId==0)
+        assert(localFixture and RunService:IsStudio() and game.PlaceId==0 and game.GameId==0 and coopTest:GetTestArgs()=="MetronomeCoopQA")
         local players=waitFor(function()
             local list=Players:GetPlayers()
             if #list~=2 then return end
@@ -19,9 +19,6 @@ task.spawn(function()
         end,23,"two initialized local players")
         table.sort(players,function(a,b)return a.UserId<b.UserId end)
         assert(players[1].UserId~=players[2].UserId)
-        local boss
-        for _,candidate in ipairs(bosses.bosses) do if candidate.spec.id=="metronome" then boss=candidate;break end end
-        assert(boss and boss.health==boss.spec.health and not boss.strike)
         local records={}
         for _,player in ipairs(players) do
             local session=sessions[player]
@@ -29,6 +26,26 @@ task.spawn(function()
             local record={id=player.UserId,hits=0,damage=0,rewards={},receiptCount=0}
             records[player]=record;table.insert(result.players,record)
         end
+        -- Exercise real server validation on this disposable two-player rehearsal.
+        -- Do not bypass the party panel's Sync cooldown, eligibility or invitation checks.
+        local leader,guest=players[1],players[2]
+        assert(bosses:List(leader)~=bosses:List(guest),"Players did not start in separate rooms")
+        waitFor(function()
+            return os.clock()>=math.max(bosses.nextAction[leader] or 0,bosses.nextAction[guest] or 0)
+        end,3,"party action cooldown")
+        bosses:Handle(leader,"invite",guest.UserId)
+        local invite=assert(bosses.roster:View(guest,workspace:GetServerTimeNow()).incoming[1],"Party invite rejected")
+        assert(invite.userId==leader.UserId,"Unexpected party invitation")
+        bosses:Handle(guest,"accept",invite.id)
+        local joint=bosses:List(leader)
+        assert(joint==bosses:List(guest) and sessions[leader].grouped and sessions[guest].grouped,"Party acceptance failed")
+        local boss
+        for _,candidate in ipairs(joint) do if candidate.spec.id=="metronome" then boss=candidate;break end end
+        assert(boss and boss.health==boss.spec.health and not boss.strike)
+        waitFor(function()return boss.views[leader] and boss.views[guest] end,4,"private boss deliveries")
+        assert(boss.views[leader]~=boss.views[guest],"Boss presentation must be private")
+        for _,player in players do boss.views[player]:SetAttribute("CoopJointQA",true) end
+        result.partyAccepted=true
         local event=Instance.new("RemoteEvent");event.Name="MetronomeCoopFixture"
         event.OnServerEvent:Connect(function(player,kind,a,b)
             local record=records[player]
@@ -88,6 +105,8 @@ task.spawn(function()
         local total=0
         for _,player in ipairs(players) do
             local record,session=records[player],sessions[player]
+            assert(bosses:List(player)==joint and boss.views[player]:GetAttribute("BossHealth")==boss.health,
+                "Shared defeat not visible in private delivery")
             total+=record.damage
             record.after={xp=session.data.xp,coins=session.data.coins,level=session.data.level}
             record.survey=player:GetAttribute("ClearedSurvey1")==true

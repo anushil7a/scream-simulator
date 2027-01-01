@@ -59,7 +59,7 @@ for _,level in ipairs({1,5,9,10,25,50,99,100,101,150,299,300}) do
   amplifierOwned=true,amplifierEquipped=true,achievements={FoundNick=true},
   availableQuests={garden=true},quests={garden={progress=2,claimed=false}},settings={volume=.4}}
  local a=P.Sanitize(raw)
- check(a.schemaVersion==4 and a.level==math.min(100,level),"Migration cap")
+ check(a.schemaVersion==6 and a.level==math.min(100,level),"Migration cap")
  check(a.legacyProgress.level==level and a.legacyProgress.xp==17 and a.legacyProgress.sound==raw.sound,"Legacy progress lost")
  check(a.coins==243 and a.amplifierOwned and a.amplifierEquipped and a.achievements.FoundNick,"Unrelated ownership lost")
  check(a.quests.garden.progress==2 and a.availableQuests.garden and a.settings.volume==.4,"Unrelated task/settings lost")
@@ -71,7 +71,55 @@ for _,level in ipairs({1,5,9,10,25,50,99,100,101,150,299,300}) do
  check(c.coins==253 and c.level==a.level and c.sound==a.sound,"Repeated sanitize changed live data")
  check(c.legacyProgress~=b.legacyProgress,"Archive retained mutable reference")
 end
+for version=0,5 do
+ local raw={schemaVersion=version,level=32,xp=5,coins=241,records={casts=84}}
+ local promoted=P.Sanitize(raw)
+ check(promoted.schemaVersion==6 and promoted.level==32 and promoted.xp==5 and promoted.coins==241,"Schema promotion lost progress")
+ check(next(promoted.records)==nil,"Pre-v6 field became personal records")
+ check((promoted.legacyProgress~=nil)==(version<4),"Archive cutoff followed writer schema")
+ raw.legacyProgress={level=249,xp=107,sound="VoiceStyle300"}
+ local archive=P.Sanitize(P.Sanitize(raw)).legacyProgress
+ check(archive.level==249 and archive.xp==107 and archive.sound=="VoiceStyle300","Pre-cap archive replaced")
+end
+local unstamped=P.Sanitize({level=290,xp=20,records={casts=3}})
+check(unstamped.schemaVersion==6 and unstamped.legacyProgress.level==290 and not next(unstamped.records),"Unstamped migration failed")
+local fresh=P.Default()
+check(fresh.schemaVersion==6 and not next(fresh.records) and fresh.records~=P.Default().records,"New records shared or populated")
+local totals={casts=12,connects=9,damage=640.25,best=90.75,dodges=1e12,bossWins=1,trainerWins=4,pvpWins=5,
+ assists=7,duels=3,duelWins=2,duelDraws=1,dashStandard=12732,dashBoosted=8103,precision=2,chain=4,tempo=6}
+fresh.records=totals
+local saved=P.Sanitize(fresh)
+local restoredRecords=P.Sanitize(saved).records
+check(saved.records~=totals and restoredRecords~=saved.records,"Mutable record snapshot")
+for key,value in pairs(totals) do
+ check(restoredRecords[key]==value,"Record lost on migration: "..key)
+ for _,bad in ipairs({0,-1,1e12+1,0/0,math.huge,-math.huge,false,"1",{}}) do
+  local malformed=table.clone(totals);malformed[key]=bad
+  check(P.Sanitize({schemaVersion=6,records=malformed}).records[key]==nil,"Invalid record accepted: "..key)
+ end
+ if key~="damage" and key~="best" then
+  local fractional=table.clone(totals);fractional[key]=0.5
+  check(P.Sanitize({schemaVersion=6,records=fractional}).records[key]==nil,"Fractional count or time: "..key)
+ end
+end
+local function recordsOf(value) return P.Sanitize({schemaVersion=6,records=value}).records end
+check(not next(recordsOf(false)) and not next(recordsOf({owner=1,connects=3,best=4,duelWins=1,duelDraws=1})),"Unsupported or orphaned records")
+local invalid=recordsOf({casts=1,connects=2,damage=5,best=6,duels=2,duelWins=2,duelDraws=1,dashStandard=4012})
+check(invalid.casts==1 and invalid.damage==5 and invalid.duels==2 and invalid.dashStandard==4012,"Conflict erased valid sibling records")
+check(not invalid.connects and not invalid.best and (invalid.duelWins or 0)+(invalid.duelDraws or 0)<=2,"Impossible personal records survived")
 local completed=P.Sanitize({schemaVersion=4,achievements={FirstBeam=true}})
+local book=P.Sanitize({schemaVersion=4,bossMastery={medals={typhon=true,unknown=true},weekly={typhon=true,ignis=true},week=2960,crowns=3}})
+local copy=P.Sanitize(book).bossMastery
+book.bossMastery.medals.typhon=false
+check(copy.medals.typhon==true and copy.weekly.typhon and copy.week==2960 and copy.crowns==3,"Medals lost on reload")
+check(copy.medals.unknown==nil and copy.weekly.ignis==nil,"Invalid weekly progress retained")
+local marks=P.Sanitize({schemaVersion=5,journey={route="Hold",entry=true,started=true,won=false,extra="pii",home="true"}})
+local rejoined=P.Sanitize(marks).journey
+marks.journey.entry=nil
+check(rejoined.route=="Hold" and rejoined.entry and rejoined.started and not rejoined.won,"Journey lost on reload")
+check(rejoined.extra==nil and rejoined.home==nil,"Unknown journey data retained")
+local damaged=P.Sanitize({bossMastery={medals=1,weekly={},week=0/0,crowns=math.huge}}).bossMastery
+check(not damaged.week and not next(damaged.medals) and damaged.crowns==0,"Malformed medal progress")
 check(P.Sanitize(completed).achievements.FirstBeam==true,"First beam completion lost on reload")
 check(P.Sanitize({achievements={FirstBeam="true"}}).achievements.FirstBeam==nil,"Invalid first beam flag accepted")
 local objectives=P.Sanitize({schemaVersion=4,level=50,xp=12,combatChallenges={fighters=2,elite=99,cover=0/0,unknown=7}})
@@ -79,6 +127,19 @@ check(objectives.combatChallenges.fighters==2 and objectives.combatChallenges.el
 local reload=P.Sanitize(objectives)
 check(reload.combatChallenges.fighters==2 and reload.level==50 and reload.xp==12,"Challenge reload changed progress")
 local new=P.Sanitize(P.Default());check(new.legacyProgress==nil,"New profile archived synthetic old data")
+local legacy=P.Sanitize({schemaVersion=4,level=14,customColor="abcdEF",useCustomColor=true})
+check(legacy.styleKit.style==0 and legacy.styleKit.vip and next(legacy.styleKit.slots)==nil,"Legacy profile did not receive default styles")
+check(legacy.level==14 and legacy.legacyProgress==nil and legacy.customColor=="ABCDEF" and legacy.useCustomColor,"Style migration changed unrelated legacy data")
+local restored=P.Sanitize({schemaVersion=4,styleKit={pattern=1,style=2,aura=2,dodge=1,finisher=1,vip=false,owned=true,slots={
+ ["4"]={pattern=1,style=2,aura=2,dodge=1,finisher=1,vip=false,customColor="abcdEF",useCustomColor=true,passes={Loadouts=true}},
+ ["3"]={pattern=-1,style={},customColor="red",useCustomColor=true},["5"]={}}}})
+local again=P.Sanitize(restored)
+local kit=again.styleKit
+check(kit~=restored.styleKit and kit.slots["4"]~=restored.styleKit.slots["4"],"Style snapshot kept mutable references")
+check(not kit.vip and kit.style==2 and kit.pattern==1 and kit.aura==2 and kit.dodge==1 and kit.finisher==1,"Style selections lost across save")
+check(kit.slots["4"].customColor=="ABCDEF" and kit.slots["4"].useCustomColor and not kit.slots["4"].vip,"Preset color or VIP lost")
+check(not kit.owned and not kit.slots["4"].passes and not kit.slots["5"],"Untrusted ownership or extra slots persisted")
+check(kit.slots["3"].pattern==0 and kit.slots["3"].style==0 and not kit.slots["3"].useCustomColor and not kit.slots["3"].customColor,"Corrupt preset survived")
 local bad=P.Sanitize({schemaVersion=4,level=math.huge,xp=0/0,legacyProgress={level=math.huge,xp="bad",sound={}}})
 check(bad.level==1 and bad.xp==0 and bad.legacyProgress.level==1 and bad.legacyProgress.xp==0 and bad.legacyProgress.sound==nil,"Malformed archive not sanitized")
 local old=P.Sanitize({level=5,xp=0,sound="IyoPop"})

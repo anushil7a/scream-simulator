@@ -105,6 +105,61 @@ local function marketCafe(parent,marker)
  end
  stand.Parent=parent
 end
+local markerGold=Color3.fromRGB(238,169,71)
+local markerWalnut=Color3.fromRGB(93,52,39)
+local markerLinen=Color3.fromRGB(255,234,186)
+local function markerVisual(marker,modelName,frame)
+ marker.Transparency=1;marker.CastShadow=false
+ local model=Instance.new("Model");model.Name=modelName;model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ return model,function(pieceName,size,x,y,z,color)
+  local cf=frame*CFrame.new(x,y,z)
+  local p=part(model,pieceName,size,cf.Position,color,false)
+  p.CFrame=cf;p.CastShadow=false
+  return p
+ end
+end
+local function dressTimingFlag(marker,finish)
+ -- Use the north timing post itself, clear of the lane and above the countdown bands.
+ local pos=marker.Position
+ local model,piece=markerVisual(marker,"TimingFlag",CFrame.new(pos.X,.22,pos.Z-(finish and 10 or 7))*CFrame.Angles(0,-math.pi/2,0))
+ piece("Footing",V(1.8,.52,1.8),0,.26,0,markerWalnut).Material=Enum.Material.WoodPlanks
+ piece("Bollard",V(.78,6.18,.78),0,3.61,0,markerWalnut).Material=Enum.Material.WoodPlanks
+ piece("BrassCap",V(.92,.22,.92),0,6.81,0,markerGold)
+ piece("TimingPennant",V(3,1.5,.11),1.87,5.86,0,finish and markerLinen or markerGold)
+ if finish then
+  for i=0,3 do
+   piece("FinishCheck",V(.75,.75,.14),.745+i*.75,5.485+(i%2)*.75,0,markerWalnut)
+  end
+ else
+  piece("StartStripe",V(.45,1.5,.14),2.73,5.86,0,markerLinen)
+ end
+ model.Parent=marker
+end
+local function dressCafeDropoff(marker)
+ local pos=marker.Position
+ -- Inland paths reach the first two pedestals. The cross-pier approach is from the west.
+ local frame=CFrame.new(pos.X,.22,pos.Z+6)
+ if marker.Name=="LookoutDelivery" then
+  frame=CFrame.new(pos.X+6,.14,pos.Z)
+ elseif marker.Name=="PierDelivery" then
+  frame=CFrame.new(pos.X+7,.14,pos.Z)*CFrame.Angles(0,math.pi/2,0)
+ end
+ local model,piece=markerVisual(marker,"CafeDropoff",frame)
+ local teal=Color3.fromRGB(22,90,91)
+ piece("Plinth",V(1.8,.22,1.5),0,.11,0,markerWalnut).Material=Enum.Material.WoodPlanks
+ piece("Pedestal",V(1.2,2.58,1),0,1.5,0,teal)
+ piece("Tray",V(2.65,.22,1.65),0,2.9,0,markerWalnut).Material=Enum.Material.WoodPlanks
+ piece("BrassFascia",V(2.25,.13,.08),0,2.9,-.83,markerGold)
+ for _,x in {-.66,.42} do
+  local cup=piece("Cup",V(.69,.56,.56),x,3.355,-.05,markerLinen)
+  local sleeve=piece("Sleeve",V(.26,.59,.59),x,3.31,-.05,markerGold)
+  local lid=piece("Lid",V(.1,.63,.63),x,3.75,-.05,teal)
+  for _,round in {cup,sleeve,lid} do
+   round.Shape=Enum.PartType.Cylinder;round.CFrame*=CFrame.Angles(0,0,math.pi/2)
+  end
+ end
+ model.Parent=marker
+end
 local function prompt(p,action,text,object)
  p:SetAttribute("QuestAction",action)
  local pr=Instance.new("ProximityPrompt");pr.ActionText=text;pr.ObjectText=object or p.Name
@@ -137,8 +192,22 @@ local function volleyCourt(parent,v)
   trim("VolleyBoundary",(v.min.X+v.max.X)/2,.16,z,v.max.X-v.min.X-.38,.08,.38,sea)
  end
 end
+-- Tapered shoals follow the authored shelf ends, including the re-cut Nexus headlands.
+local function shoal(ocean,x,y,z,length,yaw)
+ local edge=CFrame.new(x,y,z)*CFrame.Angles(0,yaw,0)
+ local function ribbon(name,along,out,dy,width,depth,angle,tint,fade)
+  local cf=edge*CFrame.new(along,dy,-out)*CFrame.Angles(0,angle,0)
+  local p=part(ocean,name,V(width,.16,depth),V(x,y+dy,z),tint,false)
+  p.CFrame=cf;p.CastShadow=false;p.Transparency=fade
+  local mesh=Instance.new("SpecialMesh");mesh.MeshType=Enum.MeshType.Sphere;mesh.Parent=p
+ end
+ local foam=Color3.fromRGB(201,241,228)
+ ribbon("TidalShallow",0,5,.13,length*1.18,43,.035,Color3.fromRGB(61,184,179),.75)
+ ribbon("SurfFoam",-length*.18,18,.26,length*.44,2.1,.09,foam,.4)
+ ribbon("SurfFoam",length*.21,22,.31,length*.24,1.35,-.065,foam,.4)
+end
 function City.Build(parent,withMap10Finish)
- local ocean
+ local ocean,waterline
  for _,spec in ipairs(Layout.PartSpecs) do
   -- The finishing pass supplies crystals, lava channels and layered speaker drivers.
   local id=spec.id
@@ -152,7 +221,18 @@ function City.Build(parent,withMap10Finish)
   local p=part(oceanTile and ocean or parent,spec.id,spec.size,spec.position,spec.color,spec.collidable)
   if oceanTile then
    p.CastShadow=false
+   -- Ridgelines fills the paired world's Terrain up to -4 above the deep sea tiles.
+   if id=="Sea" then waterline=Layout.MasterArenaCenter and -4 or spec.position.Y+spec.size.Y/2 end
    if id:match("^SeaHorizon") then p.Transparency=.14 end
+  elseif withMap10Finish and waterline then
+   local pos,size=spec.position,spec.size
+   if id:match("^IslandCore[1-6]$") or id==(Layout.MasterArenaCenter and "IslandCoreAcademy" or "IslandCore0") then
+    shoal(ocean,pos.X,waterline,pos.Z-size.Z/2,size.X*.97,0)
+   elseif id:match("^SideCliff%-540_[159]$") then
+    shoal(ocean,pos.X-size.X/2,waterline,pos.Z,128,math.pi/2)
+   elseif id=="IslandCoreTitan" or id=="IslandCoreBoardwalk" then
+    shoal(ocean,pos.X,waterline,pos.Z+size.Z/2,size.X*.94,math.pi)
+   end
   end
   local r=spec.rotation or Vector3.zero;p.CFrame=CFrame.new(spec.position)*CFrame.Angles(0,math.rad(r.Y),0)*CFrame.Angles(math.rad(r.X),0,math.rad(r.Z))
   if spec.shape then p.Shape=Enum.PartType[spec.shape] end
@@ -185,11 +265,13 @@ function City.Build(parent,withMap10Finish)
   if bottle then dressBottle(p,index) end
   local pickup=withMap10Finish and spec.action=="Pickup"
   if pickup then marketCafe(parent,p) end
+  if withMap10Finish and (spec.action=="RaceStart" or spec.action=="RaceFinish") then dressTimingFlag(p,spec.action=="RaceFinish") end
   local pr=prompt(p,spec.action,pickup and "Pick up" or spec.text,pickup and "Coffee" or spec.action=="Garden" and "Community garden" or bottle and "Beach cleanup" or nil)
   if pickup then pr.UIOffset=Vector2.new(0,104) end
  end
  for _,stop in ipairs(Layout.DeliveryStops) do
   local p=part(quests,stop.id,V(1,1.6,1),stop.position,Color3.fromRGB(226,181,83),false)
+  if withMap10Finish then dressCafeDropoff(p) end
   p:SetAttribute("DeliveryStop",stop.id);prompt(p,"Dropoff","Deliver coffee",stop.name)
  end
  volleyCourt(parent,Layout.Volley)

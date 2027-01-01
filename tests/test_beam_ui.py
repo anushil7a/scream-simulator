@@ -4,7 +4,9 @@ import subprocess, sys, tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 a=s.index(' do\n  local TestBeamTools=')
-live=s[s.index('local reticle=label('):s.index('local hitFeedback=loadClientDependency')]
+# The normal reticle's child marks and their lifetime are exercised by
+# aim_feedback.py and client_startup_lifecycle.py. Only take the base label here.
+live=s[s.index('local reticle=label('):s.index('do\n local Aim=loadClientDependency')]
 ui=s[a:s.index('\nend\nlocal testButton=',a)]
 a=s.index(' if kind=="TestBeamEnd" then')
 fx=s[a:s.index(' if kind=="SustainedHit" then',a)]
@@ -83,6 +85,13 @@ check(rayX==650 and rayY==180,'Panel hover redirected beam into UI')
 centerAim=true;now+=.14;connections.tick()
 check(rayX==400 and rayY==300,'Hybrid input switch did not restore center aiming')
 check(crosshair.Position.X==433 and hint.Position.X==397 and academy.testAimPoint.X==400,'Notched phone test aim missed the centered ray')
+local initial=devPanel.AbsolutePosition
+devPanel.AbsolutePosition={X=350,Y=144};connections.tick()
+check(not crosshair.Visible and not hint.Visible and academy.testAimPoint.X==400,'Aim glyph obscures Test Tools or altered the ray')
+devPanel.AbsolutePosition={X=350,Y=280};connections.tick()
+check(crosshair.Visible and not hint.Visible,'Aim caption overlaps the button below the reticle')
+devPanel.AbsolutePosition=initial;connections.tick()
+check(crosshair.Visible and hint.Visible,'Aim indicators did not return after resize')
 centerAim=false;nearbyTarget=nil
 connections.tick();check(controls.TestBeam.Text=='STOP TEST BEAM','Stop affordance missing')
 data.testBeamActive=true;data.testBeamPower=90;connections.tick()
@@ -150,7 +159,7 @@ UIS.TouchEnabled=true;controls.TestBeam.call();check(last()[1]=='TestBeamBegin' 
 -- New damaging mode is only described when the server explicitly advertises it.
 local function shown(text)for _,v in ipairs(controls)do if v.Text==text then return true end end;return false end
 data.testBeamDamageAvailable=true;data.testBeamActive=false;connections.tick()
-check(shown('Hits bosses and test players') and shown('Enter the boss ring at its level.'),'Local boss requirement missing')
+check(shown('Practice on bosses and NPCs') and shown('Enter the ring · no test rewards.'),'Local boss requirement missing')
 local beforeCooldown=#sent
 data.testBeamCooldown=5;data.testBeamReadyAt=now+1005
 voiceReady=now+1001;connections.tick()
@@ -162,7 +171,7 @@ now+=4.8;connections.tick()
 check(shown('Cooldown: 0.2s'),'Cooldown froze between packets')
 controls.TestBeam.call();check(#sent==beforeCooldown,'Early tap fired')
 now+=.21;connections.tick()
-check(shown('Enter the boss ring at its level.'),'Expired timer stayed visible')
+check(shown('Enter the ring · no test rewards.'),'Expired timer stayed visible')
 controls.TestBeam.call();check(#sent==beforeCooldown+1,'Stale packet swallowed ready tap')
 controls.TestBeam.call()
 data.testBeamCooldown=0;data.testBeamReadyAt=nil
@@ -171,7 +180,10 @@ check(shown('Cooldown: 2.0s'),'Voice cooldown missing')
 local count=#sent;controls.TestBeam.call();check(#sent==count,'Voice cooldown fired')
 voiceReady=0
 localFlightTools=false;capability=true;connections.tick()
-check(shown('Hits other testers in PvP') and shown('Both players need a test session.'),'Online mode claims boss damage or lacks isolation instructions')
+check(shown('Practice on bosses and NPCs') and shown('Enter the ring · no test rewards.'),'Hosted practice prompt missing')
+Config.ResonanceLayout={};connections.tick()
+check(shown('Hits testers in PvP') and shown('Both players need a test session.'),'Hall mode claims boss damage or lacks isolation instructions')
+Config.ResonanceLayout=nil
 localFlightTools=true;capability=nil
 controls.TestBeam.call();data.testBeamActive=true;data.testBeamPower=90;connections.tick()
 check(shown('Active: 90% · test damage'),'Real server active power lost in damage mode')
@@ -249,6 +261,7 @@ if '--negative-controls' in sys.argv:
         assert (live+ui).count(stroke)==1
         run((live+ui).replace(stroke,target+'.TextStrokeTransparency=1'),target)
     for old,new,error in [
+        ('Enter the ring · no test rewards.','Requires boss level.','Local boss requirement missing'),
         ('deadline and deadline-now or data.testBeamCooldown','data.testBeamCooldown','Cooldown froze between packets'),
         ('shared-now,deadline','0,deadline','Earlier test deadline masked voice cooldown'),
         ('cooldown=remainingCooldown,','','Stale packet swallowed ready tap'),

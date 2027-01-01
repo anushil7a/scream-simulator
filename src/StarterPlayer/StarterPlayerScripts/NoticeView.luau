@@ -12,7 +12,7 @@ function View.new(parent,text)
  local hint=Instance.new("TextLabel");hint.Name="NoticeScrollHint";hint.BackgroundColor3=Color3.fromRGB(48,42,28);hint.BackgroundTransparency=.15;hint.BorderSizePixel=0;hint.Active=false;hint.Selectable=false;hint.Interactable=false;hint.TextColor3=Color3.fromRGB(255,214,128);hint.Font=text.Font;hint.TextSize=12;hint.ZIndex=32;hint.TextWrapped=true;hint.TextYAlignment=Enum.TextYAlignment.Top;hint.Text="Scroll for full notice";hint.Parent=scroll
  local hintCorner=Instance.new("UICorner");hintCorner.Name="NoticeScrollHintCorner";hintCorner.CornerRadius=UDim.new(0,4);hintCorner.Parent=hint
  local hintStroke=Instance.new("UIStroke");hintStroke.Name="NoticeScrollHintStroke";hintStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;hintStroke.Color=GOLD;hintStroke.Thickness=1;hintStroke.Transparency=.65;hintStroke.Parent=hint
- local self=setmetatable({root=root,corner=corner,stroke=stroke,scroll=scroll,text=text,hint=hint,hintCorner=hintCorner,hintStroke=hintStroke,message="",connections={},hover=false,pauseUntil=0,atBottom=false,destroyed=false},View)
+ local self=setmetatable({root=root,normalColor=root.BackgroundColor3,corner=corner,stroke=stroke,scroll=scroll,text=text,hint=hint,hintCorner=hintCorner,hintStroke=hintStroke,message="",connections={},hover=false,pauseUntil=0,atBottom=false,destroyed=false},View)
  local function connect(signal,fn)table.insert(self.connections,signal:Connect(fn))end
  connect(scroll.MouseEnter,function()self.hover=true end);connect(scroll.MouseLeave,function()self.hover=false end)
  connect(scroll.InputBegan,function()self.pauseUntil=os.clock()+1 end)
@@ -31,7 +31,25 @@ function View:PageDown(now)
  self.scroll.CanvasPosition=Vector2.new(position.X,nextY)
  return true
 end
+local unlocks={
+ beamUnlock={kicker="B E A M   U P G R A D E",accent=Color3.fromRGB(255,218,87)},
+ voiceMastery={kicker="Voice Mastery available",accent=Color3.fromRGB(122,245,210)},
+ hallUnlock={kicker="TRY PVP",accent=Color3.fromRGB(98,215,255)},
+ trainingTier={kicker="NEW TRAINER",accent=Color3.fromRGB(218,176,255)},
+ gearReady={kicker="GEAR READY",accent=Color3.fromRGB(255,202,97)},
+}
+local function background(self,alpha,color)
+ if self.access then
+  self.access:Apply(self.root,alpha,color)
+ else
+  self.root.BackgroundTransparency=alpha
+  self.root.BackgroundColor3=color
+ end
+end
 function View:Celebrate(message,layout,now,fresh)
+ local kind=self.entry.key
+ local style=unlocks[kind]
+ local beam=kind=="beamUnlock"
  if not self.banner then
   local function line(name,color)
    local label=Instance.new("TextLabel");label.Name=name;label.BackgroundTransparency=1
@@ -39,40 +57,67 @@ function View:Celebrate(message,layout,now,fresh)
    return label
   end
   self.banner=line("UnlockTitle",Color3.fromRGB(255,251,220))
-  self.subtitle=line("UnlockKicker",Color3.fromRGB(255,218,87))
-  self.subtitle.Text="B E A M   U P G R A D E"
+  self.subtitle=line("UnlockKicker",unlocks.beamUnlock.accent)
+  self.action=line("UnlockAction",Color3.fromRGB(213,236,255))
+  self.action.TextScaled=true
+  self.sparks={}
   for _,side in {-1,1} do
    local jewel=Instance.new("Frame")
    jewel.Name="Spark";jewel.Rotation=45;jewel.BorderSizePixel=0;jewel.ZIndex=34
    jewel.Size=UDim2.fromOffset(6,6);jewel.Position=UDim2.new(.5,side*75-3,.5,-3)
    jewel.BackgroundColor3=self.subtitle.TextColor3;jewel.Parent=self.subtitle
+   table.insert(self.sparks,jewel)
   end
   self.wash=Instance.new("UIGradient")
-  self.wash.Color=ColorSequence.new({
+  self.beamWash=ColorSequence.new({
    ColorSequenceKeypoint.new(0,Color3.fromRGB(12,133,163)),
    ColorSequenceKeypoint.new(.42,Color3.fromRGB(30,35,102)),
    ColorSequenceKeypoint.new(1,Color3.fromRGB(133,40,181))})
+  self.navyWash=ColorSequence.new({
+   ColorSequenceKeypoint.new(0,Color3.fromRGB(18,52,83)),
+   ColorSequenceKeypoint.new(1,Color3.fromRGB(11,23,48))})
   self.wash.Parent=self.root
-  self.normalColor=self.root.BackgroundColor3
  end
- if fresh then self.revealAt=now end
+ if fresh then
+  self.revealAt=now
+  self.wash.Color=beam and self.beamWash or self.navyWash
+  self.subtitle.TextColor3=style.accent
+  self.action.Visible=not beam
+  for _,spark in ipairs(self.sparks) do spark.Visible=beam end
+ end
  local compact=layout.height<60
  local scale=layout.still and 1 or 1-.16*(1-math.clamp((now-self.revealAt)/.23,0,1))^3
  local width=math.floor(layout.width*scale+.5)
+ if not beam then width=math.max(width,math.min(162,layout.width)) end
  self.canAdvance=not fresh;self.overflow=false
  if not fresh and self.lastWidth==width and self.lastX==layout.x and self.lastY==layout.y and self.lastHeight==layout.height then return end
  self.lastWidth,self.lastX,self.lastY,self.lastHeight=width,layout.x,layout.y,layout.height
  self.root.Size=UDim2.fromOffset(width,layout.height)
  self.root.Position=UDim2.fromOffset(layout.x+math.floor((layout.width-width)/2),layout.y)
- self.root.BackgroundColor3=Color3.fromRGB(255,255,255);self.root.BackgroundTransparency=0
- self.stroke.Color=Color3.fromRGB(255,214,83);self.stroke.Thickness=2;self.stroke.Transparency=.08
+ background(self,0,Color3.fromRGB(255,255,255))
+ self.stroke.Color=beam and Color3.fromRGB(255,214,83) or style.accent;self.stroke.Thickness=2;self.stroke.Transparency=.08
  self.wash.Enabled=true;self.scroll.Visible=false
- self.subtitle.Visible=true;self.subtitle.TextSize=compact and 10 or 13
+ self.banner.Visible=true;self.banner.TextScaled=true
+ self.subtitle.Visible=true;self.subtitle.Text=style.kicker
+ if not beam then
+  local title,action=message:match("^([^\n]+)\n(.+)$")
+  title=title or message
+  local head,foot=compact and 13 or 19,compact and 14 or 22
+  self.subtitle.TextSize=compact and 12 or 13
+  self.subtitle.Size=UDim2.new(1,0,0,head)
+  self.banner.Text=title
+  self.banner.Position=UDim2.fromOffset(5,head)
+  self.banner.Size=UDim2.new(1,-10,0,layout.height-head-foot)
+  self.action.Text=action or ""
+  self.action.Position=UDim2.fromOffset(5,layout.height-foot)
+  self.action.Size=UDim2.new(1,-10,0,foot-1)
+  return
+ end
+ self.subtitle.TextSize=compact and 10 or 13
  self.subtitle.Size=UDim2.new(1,0,0,compact and 18 or 30)
- self.banner.Visible=true;self.banner.Text=message
+ self.banner.Text=message
  self.banner.Position=UDim2.fromOffset(8,compact and 17 or 26)
  self.banner.Size=UDim2.new(1,-16,0,compact and 22 or 36)
- self.banner.TextScaled=true
 end
 function View:Update(message,layout,visible,now,textSize,entry,gamepad)
  if self.destroyed then return end
@@ -81,14 +126,29 @@ function View:Update(message,layout,visible,now,textSize,entry,gamepad)
  self.layout=layout;self.visible=visible==true and layout.available and message~=""
  self.root.Visible=self.visible;self.text.Visible=message~=""
  if not self.visible then self.hover=false;return end
- if layout.unlock and entry and entry.key=="beamUnlock" then
+ -- The same guarded queue controls the portrait and its text. Combat,
+ -- save warnings and level-ups can preempt it without an orphaned popup.
+ local medal=self.medalId and entry and entry.key=="bossMastery" and layout.width>=148 and layout.height>=44
+ if medal then
+  local still=not self.medalStill or self.medalStill()
+  if self.medalEntry~=entry then
+   if self.medal then self.medal:Destroy() end
+   self.medal,self.glint=require(script.Parent.MasteryPortrait).Receipt(self.root,self.medalId,now,still)
+   self.medalEntry=entry
+  end
+  if self.glint and not self.glint(now,still) then self.glint=nil end
+ end
+ if self.medal then self.medal.Visible=medal==true end
+ if layout.unlock and entry and unlocks[entry.key] then
   self.key=nil
-  self:Celebrate(message,layout,now,fresh or not self.banner or not self.banner.Visible)
+  -- A promoted entry may have spent its first frame hidden behind combat.
+  self:Celebrate(message,layout,now,fresh or self.celebratedEntry~=entry or not self.banner.Visible)
+  self.celebratedEntry=entry
   return
  end
  if self.banner and self.banner.Visible then
-  self.banner.Visible=false;self.subtitle.Visible=false;self.wash.Enabled=false;self.scroll.Visible=true
-  self.root.BackgroundColor3=self.normalColor;self.root.BackgroundTransparency=.08
+  self.banner.Visible=false;self.subtitle.Visible=false;self.action.Visible=false;self.wash.Enabled=false;self.scroll.Visible=true
+  background(self,.08,self.normalColor)
   self.stroke.Color=GOLD;self.stroke.Thickness=1;self.stroke.Transparency=.55
  end
  if self.gamepad~=(gamepad==true) then
@@ -102,24 +162,26 @@ function View:Update(message,layout,visible,now,textSize,entry,gamepad)
  if not fresh and rendered and self.measuredHeight and rendered.Y>self.measuredHeight then self.renderedHeight=rendered.Y;self.key=nil end
  local hintBounds=self.hint.TextBounds
  if not fresh and self.overflow and hintBounds and self.measuredHintHeight and hintBounds.Y>self.measuredHintHeight then self.renderedHintHeight=hintBounds.Y;self.key=nil end
- local key=tostring(layout.width)..":"..layout.height..":"..textSize
+ local inset=medal and self.medal and 44 or 0
+ local key=tostring(layout.width)..":"..layout.height..":"..textSize..":"..inset
  if key~=self.key then
   self.key=key;self.atBottom=false;fresh=true
   self.root.Position=UDim2.fromOffset(layout.x,layout.y);self.root.Size=UDim2.fromOffset(layout.width,layout.height)
   self.text.TextSize=textSize
-  local measured=TextService:GetTextSize(message,textSize,self.text.Font,Vector2.new(layout.width-16,100000)).Y
+  local width=layout.width-16-inset
+  local measured=TextService:GetTextSize(message,textSize,self.text.Font,Vector2.new(width,100000)).Y
   -- UDim offsets use whole pixels; round up so fractional text metrics never clip.
   measured=math.ceil(math.max(measured,self.renderedHeight or 0));self.measuredHeight=measured
   self.textHeight=measured+8;self.panelHeight=math.min(layout.height,math.max(44,self.textHeight));self.overflow=self.textHeight>self.panelHeight
   self.root.Size=UDim2.fromOffset(layout.width,self.panelHeight)
   -- A measured header scrolls with the body; it never covers the last line.
-  local hintHeight=TextService:GetTextSize(self.hint.Text,self.hint.TextSize,self.hint.Font,Vector2.new(layout.width-16,100000)).Y
+  local hintHeight=TextService:GetTextSize(self.hint.Text,self.hint.TextSize,self.hint.Font,Vector2.new(width,100000)).Y
   self.measuredHintHeight=math.ceil(math.max(hintHeight,self.renderedHintHeight or 0))
   self.headerHeight=self.overflow and self.measuredHintHeight+8 or 0
   self.visibleHeight=self.panelHeight;self.contentHeight=self.textHeight+self.headerHeight
   self.scroll.Size=UDim2.new(1,0,0,self.visibleHeight);self.scroll.CanvasSize=UDim2.fromOffset(0,self.contentHeight)
-  self.text.Position=UDim2.fromOffset(6,4+self.headerHeight);self.text.Size=UDim2.fromOffset(layout.width-16,measured)
-  self.hint.Position=UDim2.fromOffset(6,4);self.hint.Size=UDim2.fromOffset(layout.width-16,self.measuredHintHeight);self.hint.Visible=self.overflow
+  self.text.Position=UDim2.fromOffset(6+inset,4+self.headerHeight);self.text.Size=UDim2.fromOffset(width,measured)
+  self.hint.Position=UDim2.fromOffset(6+inset,4);self.hint.Size=UDim2.fromOffset(width,self.measuredHintHeight);self.hint.Visible=self.overflow
  end
  self.layout={x=layout.x,y=layout.y,width=layout.width,height=self.panelHeight}
  if not self.overflow or self.scroll.CanvasPosition.Y+self.visibleHeight>=self.contentHeight-1 then self.atBottom=true end

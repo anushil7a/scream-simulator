@@ -10,7 +10,7 @@ local function cf(_,_,z)return setmetatable({Z=z or 0},mt)end
 local CFrame={new=cf,Angles=function()return cf()end}
 local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
 local Color3={fromRGB=function(...)return {...}end}
-local Enum={Material={SmoothPlastic=1,Neon=2},PartType={Ball=1,Cylinder=2}}
+local Enum={Material={SmoothPlastic=1,Neon=2,Metal=3},PartType={Ball=1,Cylinder=2}}
 local methods={}
 local function node(class,name)
  return setmetatable({ClassName=class,Name=name or class,children={},attrs={},Size={Y=1,Z=1},CFrame=cf()},{__index=function(n,k)if k=='Parent' then return rawget(n,'_parent') end;return methods[k]end,__newindex=function(n,k,v)
@@ -46,7 +46,7 @@ for _,item in ipairs(G.Items)do
  Equipment.SyncGear(player,item)
  local model=character:FindFirstChild('ProgressionGear');assert(model and model:GetAttribute('GearId')==item.id and not model:GetAttribute('FallbackVisual'))
  assert(model:GetAttribute('MountKind')==(item.mount=='back' and 'back' or 'hand'))
- local part=model:FindFirstChild('Authored');assert(not part.Anchored and not part.CanCollide and not part.CanQuery and not part.CanTouch and part.Massless)
+ local part=model:FindFirstChild('Authored');assert(part.CastShadow==false and not part.Anchored and not part.CanCollide and not part.CanQuery and not part.CanTouch and part.Massless)
  local weld=part:FindFirstChild('WeldConstraint');assert(weld.Part0==(item.mount=='back' and torso or hand) and weld.Part1==part)
  Equipment.SyncGear(player,item);assert(character:FindFirstChild('ProgressionGear')==model,'Repeated sync duplicated model or followed an authored internal weld')
  Equipment.SyncGear(player,nil);assert(not character:FindFirstChild('ProgressionGear'))
@@ -69,6 +69,22 @@ assert(character:FindFirstChild('ProgressionGear').pivot.Z==-.25,'Untagged gear 
 Equipment.SyncGear(player,nil)
 prepared:Destroy()
 local organ=G.Get('CelestialOrgan')
+local motifs={Megaphone={"BellRib",6},MicroSpeaker={"ReedGuard",2},MosaicMic={"TuningFork",2},
+ StreetBoombox={"WooferBezel",2},SonicCannon={"DishPetal",8},CelestialOrgan={"PipeThroat",5}}
+local function checkKit(model,id,mount)
+ local signature,matches,parts,metal=motifs[id],0,0,0
+ for _,part in ipairs(model.children) do
+  if not part:IsA("BasePart") then continue end
+  parts+=1
+  if part.Name==signature[1] then matches+=1 end
+  if part.Material==Enum.Material.Metal then metal+=1 end
+  local weld=part:FindFirstChild("WeldConstraint")
+  assert(weld and weld.Part0==mount and weld.Part1==part,"Native kit lost mount")
+  assert(not part.CanCollide and not part.CanTouch and not part.CanQuery and part.Massless,"Native kit entered gameplay physics")
+ end
+ assert(matches==signature[2],"Missing signature: "..id)
+ assert(metal>0 and parts<=30,"Native metal trim or part budget: "..id)
+end
 for _,torsoName in ipairs({'UpperTorso','Torso'}) do
  local rig=node('Model')
  local palm=node('Part','RightHand');palm.Parent=rig
@@ -81,6 +97,9 @@ for _,torsoName in ipairs({'UpperTorso','Torso'}) do
  assert(fallback and fallback:GetAttribute('GearId')==organ.id and fallback:GetAttribute('FallbackVisual')
   and fallback:GetAttribute('MountKind')=='back','Organ fallback lost its back mount')
  assert(fallback:FindFirstChild('OrganPipe3'),'Organ fallback lost its pipe silhouette')
+ checkKit(fallback,organ.id,back)
+ local pack=fallback:FindFirstChild('OrganCase')
+ assert(pack and pack.Size.X<=1.10 and pack.Size.X>=1,'Organ case entered the arm sweep')
  for _,part in ipairs(fallback.children) do
   if not part:IsA('BasePart') then continue end
   local weld=part:FindFirstChild('WeldConstraint')
@@ -95,12 +114,30 @@ for _,case in ipairs({{'RightHand',.6275},{'Right Arm',1},{'RightHand',1.5}})do
  local rig=node('Model');local palm=node('Part',case[1]);palm.Size.Z=case[2];palm.Parent=rig;player.Character=rig
  Equipment.SyncGear(player,G.Get('Megaphone'))
  local gear=rig:FindFirstChild('ProgressionGear')
+ checkKit(gear,'Megaphone',palm)
  local rear=gear:FindFirstChild('MouthpieceCollar');local grip=gear:FindFirstChild('Grip')
  local bracket=gear:FindFirstChild('MountBracket')
  assert(rear.CFrame.Z+rear.Size.X/2<=-palm.Size.Z/2-.039,'Megaphone mouthpiece crosses the palm')
  assert(grip.CFrame.Z==-.25,'Megaphone grip lost its palm anchor')
  assert(bracket.CFrame.Z-bracket.Size.Z/2<=rear.CFrame.Z+rear.Size.X/2
   and bracket.CFrame.Z+bracket.Size.Z/2>=grip.CFrame.Z,'Megaphone bracket no longer spans mouthpiece and grip')
+ for _,id in ipairs({'MicroSpeaker','MosaicMic','StreetBoombox','SonicCannon'}) do
+  Equipment.SyncGear(player,G.Get(id))
+  local speaker=rig:FindFirstChild('ProgressionGear')
+  checkKit(speaker,id,palm)
+  local handle=speaker:FindFirstChild('Grip')
+  local collar=speaker:FindFirstChild('GuardCollar')
+  local enclosure=speaker:FindFirstChild('Enclosure')
+  assert(handle.CFrame.Z==-.25 and speaker:FindFirstChild('PommelCap').CFrame.Z==handle.CFrame.Z,
+   'Speaker grip left its palm anchor')
+  for _,part in ipairs(speaker.children) do
+   if part:IsA('BasePart') and part~=handle and part~=collar and part.Name~='PommelCap' then
+    assert(part.CFrame.Z+part.Size.Z/2<=-palm.Size.Z/2-.0399,'Speaker body crosses the palm: '..id..'/'..part.Name)
+   end
+  end
+  assert(collar.CFrame.Z-collar.Size.Z/2<=enclosure.CFrame.Z+enclosure.Size.Z/2
+   and collar.CFrame.Z+collar.Size.Z/2>=handle.CFrame.Z,'Speaker collar disconnected')
+ end
 end
 for _,case in ipairs({{megaphone,'RightHand','Right Arm'}, {organ,'UpperTorso','Torso'}}) do
  local item,firstName,nextName=table.unpack(case)
@@ -126,7 +163,7 @@ for _,case in ipairs({{megaphone,'RightHand','Right Arm'}, {organ,'UpperTorso','
 end
 local respawn=node('Model');local arm=node('Part','Right Arm');arm.Parent=respawn;player.Character=respawn
 Equipment.SyncGear(player,G.Get('MosaicMic'));assert(respawn:FindFirstChild('ProgressionGear'))
-print('PASS actual equipment lifecycle, missing and replaced mounts, Organ torso readiness, R15/R6 welds and three Megaphone grip depths; synthetic transforms')
+print('PASS actual equipment lifecycle, replaced mounts, Organ torso readiness, R15/R6 welds and three grip depths across all five hand items; synthetic transforms')
 '''
 def run_equipment(payload, expected=None):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
@@ -150,9 +187,15 @@ if '--negative-controls' in sys.argv:
    'local weld=current:FindFirstChildWhichIsA("WeldConstraint",true)\n  if mount and current:GetAttribute("GearId")==id and weld and weld.Part0==mount then return end',
    'Repeated sync duplicated model or followed an authored internal weld'),
   ('math.max(0,hand.Size.Z/2-.02)','0','Megaphone mouthpiece crosses the palm'),
+  ('math.max(0,hand.Size.Z/2-.20)','0','Speaker body crosses the palm'),
+  ('Vector3.new(.34,.08,.32+forward)','Vector3.new(.34,.08,.32)','Speaker collar disconnected'),
   ('Vector3.new(.16,.18,.24+forward)','Vector3.new(.16,.18,.24)','Megaphone bracket no longer spans mouthpiece and grip'),
   ('template:GetAttribute("PalmSurfaceGrip")==true and (-mount.Size.Z/2+.06) or -.25','-.25','Prepared palm grip does not follow hand depth'),
   ('elseif back then\n  model=Instance.new("Model");model.Name="ProgressionGear"','elseif false then\n  model=Instance.new("Model");model.Name="ProgressionGear"','Organ fallback lost its back mount'),
+  ('"OrganCase",Vector3.new(1.10,','"OrganCase",Vector3.new(1.38,','Organ case entered the arm sweep'),
+  ('id=="StreetBoombox" or id=="SonicCannon"','id=="SonicCannon"','Missing signature: StreetBoombox'),
+  ('for i=0,7 do','for i=0,6 do','Missing signature: SonicCannon'),
+  ('housing(.318,1.127,-.133)','housing(.318,1.127,.1)','Speaker body crosses the palm: MicroSpeaker/TunerTip'),
   ('character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))','character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or character:FindFirstChild("RightHand"))','Organ mounted before the torso was ready'),
  ]:
   assert code.count(old)==1,old
@@ -160,7 +203,7 @@ if '--negative-controls' in sys.argv:
 
 client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 start=client.index(' elseif selected=="Style" then',client.index('render=function()'))
-style=client[start:client.index(' elseif selected=="Map" then',start)].split('\n',1)[1]
+style=client[start:client.index('\n elseif selected==',start)].split('\n',1)[1]
 coin_action=client[client.index('function academy.questReward('):client.index('local function menuKey()')]
 gear_upgrade=client[client.index('function academy.gearUpgrade('):client.index('local function toggleTab(')]
 toggle=client[client.index('local function toggleTab('):client.index('local function toggle()')]
@@ -172,7 +215,7 @@ menu_tabs=next(line for line in client.splitlines() if line.startswith('academy.
 code=r'''
 local Gear=require('../src/ReplicatedStorage/Shared/GearCatalog')
 local function renderStyle(data,narrow,width,window)
- local catalog={{id='garden',goal=3,coins=80},{id='beach',goal=6,coins=50},{id='delivery',goal=1,coins=60},{id='practice_beams',goal=3,coins=25,retired=true},{id='arena_assist',goal=1,coins=25,event='ArenaAssist',menuAvailable=true},{id='no_reward',goal=1,coins=0}}
+ local catalog={{id='garden',goal=3,coins=80},{id='beach',goal=6,coins=60},{id='delivery',goal=1,coins=60},{id='practice_beams',goal=3,coins=25,retired=true},{id='arena_assist',goal=1,coins=25,event='ArenaAssist',menuAvailable=true},{id='no_reward',goal=1,coins=0}}
  table.insert(catalog,{id='arena',goal=1,coins=80,event='Underdog'})
  table.insert(catalog,{id='dodge',goal=3,coins=70,event='Evade'})
  local quests={}
@@ -231,7 +274,7 @@ local function renderStyle(data,narrow,width,window)
  return cards,buttons,sent,links,subtitle.Text,academy,GuiService,claims
 end
 local hallCards,hallButtons,hallSent,hallLinks,hallSubtitle=renderStyle({hall=true,level=1,coins=0,aura='Gold'},true,666)
-assert(hallSubtitle=='Earn gear with coins from PvP.' and hallCards[1].detail:find('Earn coins from PvP KOs',1,true),'Arena gear points to unavailable training or quests')
+assert(hallSubtitle=='Earn coins in PvP' and hallCards[1].detail:find('Earn coins from PvP KOs',1,true),'Arena gear points to unavailable training or quests')
 assert(not hallButtons.Megaphone.Interactable and hallButtons.Megaphone.text=='NEED 100 COINS','Arena exposes a city quest shortcut')
 hallButtons.Megaphone.press()
 assert(#hallLinks==0 and #hallSent==0,'Unaffordable arena gear action attempted navigation or purchase')
@@ -243,21 +286,21 @@ for _,narrow in ipairs({false,true}) do
  assert(cards[3].text:find('once your voice triggers an attack',1,true),'Gear explanation omitted the activation order')
  local starter=buttons.Megaphone
  assert(starter.size.h>=44 and starter.text=='NEED 20 COINS' and not starter.Interactable,'Starter shortcut displaced an active quest')
- assert(cards[1].detail:find('100 coins · 80 coins in wallet',1,true),'Unaffordable gear obscures the price or balance')
+ assert(cards[1].detail:find('100 coins · Wallet: 80',1,true),'Unaffordable gear obscures the price or balance')
  if narrow then assert(starter.position.y+starter.size.h<=72,'Starter CTA clipped at 568 × 320') end
  starter.press();assert(#sent==0,'Unaffordable gear sent a request')
  buttons.MosaicMic.press();assert(not buttons.MosaicMic.Interactable and #sent==0,'Locked gear sent a request')
  cards,buttons,sent=renderStyle({level=1,coins=1000,aura='Gold'},narrow)
  assert(buttons.Megaphone.text=='BUY & EQUIP\n100 COINS' and buttons.Megaphone.Interactable,'Buy action missing the actual price')
- assert(cards[1].detail:find('1000 coins in wallet',1,true),'Displayed balance differs before purchase')
+ assert(cards[1].detail:find('Wallet: 1000',1,true),'Displayed balance differs before purchase')
  buttons.Megaphone.press();assert(#sent==1 and sent[1][1]=='Gear' and sent[1][2].id=='Megaphone' and sent[1][2].intent=='buy')
  cards,buttons=renderStyle({level=1,coins=900,aura='Gold',megaphoneOwned=true,megaphoneEquipped=true},narrow)
  assert(cards[1].text=='MICRO-SPEAKER' and cards[2].text=='ACADEMY MEGAPHONE' and cards[3].text=='Color Mixer','Next gear upgrade buried below first purchase')
  assert(buttons.Megaphone.text=='UNEQUIP' and buttons.Megaphone.Interactable)
- assert(cards[2].detail:find('Equipped · 900 coins in wallet',1,true) and not cards[2].detail:find('100 coins',1,true),'Equipped gear shows stale price or balance')
+ assert(cards[2].detail:find('Equipped · Wallet: 900',1,true) and not cards[2].detail:find('100 coins',1,true),'Equipped gear shows stale price or balance')
  cards,buttons=renderStyle({level=1,coins=900,aura='Gold',megaphoneOwned=true},narrow)
  assert(buttons.Megaphone.text=='EQUIP' and buttons.Megaphone.Interactable)
- assert(cards[2].detail:find('Owned · 900 coins in wallet',1,true),'Unequipped gear obscures ownership or balance')
+ assert(cards[2].detail:find('Owned · Wallet: 900',1,true),'Unequipped gear obscures ownership or balance')
  cards,buttons=renderStyle({level=35,coins=580,aura='Gold',gearOwned={MosaicMic=true}},narrow)
  assert(cards[1].text=='STREET BOOMBOX' and buttons.StreetBoombox.text=='NEED 20 COINS','Next upgrade ignored a stronger owned item')
  local found=0
@@ -277,7 +320,7 @@ assert(reopened[1].text=='MICRO-SPEAKER','Reopening Gear did not promote the nex
 print('PASS starter gear placement, eligibility and action on narrow and wide layouts; mocked UI')
 local cards,buttons,sent,links=renderStyle({level=1,coins=0,aura='Gold'},true,567)
 assert(buttons.Megaphone.TextColor3~='muted' and buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE TO MAR\nNEED 100 COINS','Fresh player has no route or exact shortfall')
-assert(cards[1].detail:find('100 coins · 0 coins in wallet',1,true),'Guide replaced the price or wallet balance')
+assert(cards[1].detail:find('100 coins · Wallet: 0',1,true),'Guide replaced the price or wallet balance')
 buttons.Megaphone.press()
 assert(#sent==0 and links[1]=='mar:gardens' and links[2]=='close','Guide spent coins or did not route to Mar')
 cards,buttons,sent,links=renderStyle({level=2,coins=5,aura='Gold',activeQuest='garden',availableQuests={garden=true},quests={garden={progress=3}}},true,567)
@@ -377,7 +420,7 @@ end
 local active={level=1,coins=80,aura='Gold',activeQuest='garden',quests={garden={progress=1}},questNavigation={garden=true,beach=true}}
 cards,buttons,sent,links=renderStyle(active,true,567)
 assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE QUEST\nNEED 20 COINS','Active starter quest has no gear shortcut')
-assert(cards[1].detail:find('100 coins · 80 coins in wallet',1,true),'Active shortcut obscures price or balance')
+assert(cards[1].detail:find('100 coins · Wallet: 80',1,true),'Active shortcut obscures price or balance')
 active.activeQuest='beach'
 buttons.Megaphone.press()
 assert(#sent==0 and links[1]=='quest:beach' and links[2]=='close','Shortcut did not route to the current quest')
@@ -453,7 +496,7 @@ local function view(w,h)
  local UDim2={new=function(_,x,_,y)return {x=x,y=y}end,fromOffset=function(x,y)return {x=x,y=y}end}
  local modal,title,subtitle,menuScale,content,tabs={},{},{},{},{Size={X={Offset=-40}}},{}
  modal.Close={}
- local academy={menuWave={},tabIcons={},layoutTab=function()end}
+ local academy={menuScaleRequest=1,menuWave={},tabIcons={},layoutTab=function()end}
 '''+menu_tabs+r'''
  for _,name in ipairs(academy.menuTabs) do tabs[name]={};academy.tabIcons[name]={} end
 '''+short_landscape+'\n'+layout+r'''
@@ -501,7 +544,7 @@ if '--negative-controls' in sys.argv:
   ('local coinAction=starterGuidance and', 'local coinAction=starter and', 'Optional weaker gear still sent the player farming'),
   ('if starterGuidance then', 'if starter and not canAct then', 'Weaker gear still advertised a progression objective'),
   ('Config.Gear.BonusLabel(item)','"+6% mic power"','Starter gear described microphone gain instead of capped beam power'),
-  ('The bonus applies once your voice triggers an attack. ','','Gear explanation omitted the activation order'),
+  (' once your voice triggers an attack','','Gear explanation omitted the activation order'),
   ('if nextUpgrade then gearCard(nextUpgrade,false) end','if false then gearCard(nextUpgrade,false) end','Next gear upgrade buried below first purchase'),
   ('local nextUpgrade=academy.nextGearUpgrade','local nextUpgrade=academy.gearUpgrade(data)','An open Gear panel moved a different buy button into the last tapped slot'),
   ('if item~=starter and item~=nextUpgrade then','if item~=starter then','Next upgrade was duplicated'),

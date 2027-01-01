@@ -3,14 +3,20 @@ local stopped=false
 local controller
 local heartbeat
 script.Destroying:Connect(function() stopped=true;if heartbeat then heartbeat:Disconnect() end;if controller then controller:Destroy() end end)
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+if stopped then return end
+local configModule=Shared:WaitForChild("Config")
+if stopped then return end
+local Config=require(configModule)
+if stopped or Config.ResonanceLayout then return end
 local Appearance=require(script.Parent:WaitForChild("BossAppearance"))
 if stopped then return end
 local Controller=require(script.Parent:WaitForChild("BossVisualController"))
 if stopped then return end
-local Catalog=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BossCatalog"))
+local Catalog=require(Shared:WaitForChild("BossCatalog"))
 if stopped then return end
 local specs={};for _,spec in ipairs(Catalog.Entries) do specs[spec.id]=spec end
-local Motion=require(script.Parent:WaitForChild("BossPose"))
+local Motion=require(Shared:WaitForChild("BossPose"))
 if stopped then return end
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
@@ -48,13 +54,21 @@ controller=Controller.new({
    attack.style=source:GetAttribute("BossAttackStyle")
    attack.serial=source:GetAttribute("BossAttackSerial")
    attack.startAt=source:GetAttribute("BossAttackStartAt") or (state=="Windup" and stateAt)
+   attack.approachAt=source:GetAttribute("BossApproachAt")
    attack.attackAt=source:GetAttribute("BossAttackAt")
    attack.impactSerial=source:GetAttribute("BossAttackImpactSerial")
    attack.impactAt=source:GetAttribute("BossAttackImpactAt")
    attack.recovery=specs[current.id].recovery
    timing=attack
   end
-  return current.motion:Step(target,state,now,dt,reduced,stateAt,timing)
+  local condition=current.condition
+  if not condition then condition={};current.condition=condition end
+  local hp=source:GetAttribute("BossHealth")
+  local maximum=specs[current.id].health
+  condition.healthFraction=if hp and maximum and maximum>0 then math.clamp(hp/maximum,0,1) else 1
+  condition.hitAt=source:GetAttribute("BossHitAt")
+  condition.direction=source:GetAttribute("BossHitDirection")
+  return current.motion:Step(target,state,now,dt,reduced,stateAt,timing,condition)
  end,
 })
 local elapsed,cadence=0,0

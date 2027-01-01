@@ -2,6 +2,15 @@ task.spawn(function()
     if not Run:IsStudio() or game.PlaceId~=0 or game.GameId~=0 then return end
     local marker=remotes:WaitForChild("MetronomeCoopFixture",35)
     if not marker then return end
+    local function sharedBoss()
+        local world=workspace:FindFirstChild("ScreamSimulatorWorld")
+        local folder=world and world:FindFirstChild("BossEncounters")
+        local boss=folder and folder:FindFirstChild("metronome")
+        if p:GetAttribute("PartySize")==2 and boss and boss:GetAttribute("CoopJointQA") then return boss end
+    end
+    local mountDeadline=os.clock()+8
+    repeat task.wait(.05) until sharedBoss() or os.clock()>=mountDeadline
+    assert(sharedBoss(),"Shared Metronome view failed to mount")
     local prompt
     local showConnection=game:GetService("ProximityPromptService").PromptShown:Connect(function(candidate)
         if candidate.Parent and candidate.Parent.Name=="Chronos District resonance shard" then prompt=candidate end
@@ -21,7 +30,7 @@ task.spawn(function()
 
     local previousAim=aimRay
     aimRay=function()
-        local boss=workspace.ScreamSimulatorWorld.BossEncounters:FindFirstChild("metronome")
+        local boss=sharedBoss()
         local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
         local core=boss and boss:FindFirstChild("Core")
         if not root or not core then return previousAim() end

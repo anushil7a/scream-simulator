@@ -82,7 +82,7 @@ end
 assert(galleries==6 and checks==432,"Missing gallery or aisle samples")
 local land=RaycastParams.new()
 land.FilterType=Enum.RaycastFilterType.Include
-land.FilterDescendantsInstances={assert(world:FindFirstChild("IslandCore0")),assert(world:FindFirstChild("IslandCore1"))}
+land.FilterDescendantsInstances={assert(world:FindFirstChild("IslandCoreTitan")),assert(world:FindFirstChild("IslandCore1"))}
 land.RespectCanCollide=true
 local footings=0
 for _,plinth in ruins:GetChildren() do
@@ -152,7 +152,7 @@ for x=-32,32,8 do
         if x*x+z*z>pipRadius^2 then continue end
         local point=field.Position+Vector3.new(x,0,z)
         local hit=surface(point,fieldTop+.02,-.1)
-        assert(hit and (hit.Instance.Name=="IslandCore0" or hit.Instance.Name=="IslandCore1")
+        assert(hit and (hit.Instance.Name=="IslandCoreTitan" or hit.Instance.Name=="IslandCore1")
             and math.abs(hit.Position.Y)<.01,"Resonator replaced authoritative ground")
     end
 end

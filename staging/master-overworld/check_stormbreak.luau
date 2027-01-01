@@ -1,4 +1,6 @@
 -- Evaluate on the server after the Master Overworld staging scene has loaded.
+local run = game:GetService("RunService")
+assert(run:IsStudio() and run:IsServer() and game.PlaceId == 0 and game.GameId == 0)
 local world = assert(workspace:FindFirstChild("ScreamSimulatorWorld"), "World has not loaded")
 assert(world:FindFirstChild("MasterOverworld"), "Stormbreak checks require Master Overworld staging")
 
@@ -26,10 +28,12 @@ local function ray(start, finish)
 	return workspace:Raycast(start, finish - start, params)
 end
 
-local gateX, frontZ, backZ = 413, 451, 475
+local home = require(game.ReplicatedStorage.Shared.CompactLayout).BossHomes.leviathan
+local gateX, gateZ = home.x - 7, home.z + 44
+local frontZ, backZ = gateZ - 13, gateZ + 11
 local front, back = V(gateX, 3, frontZ), V(gateX, 3, backZ)
 local waypoints = pathBetween("Stormbreak gate", front, back)
-assert(waypoints[1].Position.Z < 460 and waypoints[#waypoints].Position.Z > 468,
+assert(waypoints[1].Position.Z < gateZ - 4 and waypoints[#waypoints].Position.Z > gateZ + 4,
 	"Stormbreak gate path did not reach both sides")
 -- A successful detour around the wall does not prove the gate is open.
 for _, waypoint in ipairs(waypoints) do
@@ -40,25 +44,27 @@ end
 for _, y in {0.6, 4.5} do
 	local start, finish = V(gateX, y, frontZ), V(gateX, y, backZ)
 	assert(not ray(start, finish) and not ray(finish, start), "Stormbreak opening blocks clearance at height " .. y)
-	for _, x in {405, 421} do
+	for _, x in {gateX - 8, gateX + 8} do
 		local cover = ray(V(x, y, frontZ), V(x, y, backZ))
-		assert(cover and math.abs(cover.Position.Z - 464) <= 5, "Stormbreak lost flanking cover at x=" .. x)
+		assert(cover and math.abs(cover.Position.Z - gateZ) <= 5, "Stormbreak lost flanking cover at x=" .. x)
 	end
 end
 
-for _, z in {459, 464, 470, 475} do
+for _, z in {gateZ - 5, gateZ, gateZ + 6, backZ} do
 	local floor = ray(V(gateX, 2, z), V(gateX, -1, z))
 	assert(floor and math.abs(floor.Position.Y - 0.25) <= 0.15 and floor.Normal.Y > 0.9,
 		"Stormbreak lookout deck has a gap or step at z=" .. z)
 end
-local rear = ray(V(gateX, 1.6, backZ), V(gateX, 1.6, 479))
+local rear = ray(V(gateX, 1.6, backZ), V(gateX, 1.6, backZ + 4))
 assert(rear and rear.Position.Z > backZ, "Stormbreak seaward edge lost its guard")
 for _, side in {-1, 1} do
-	local guard = ray(V(gateX, 1.6, 473), V(gateX + side * 8, 1.6, 473))
+	local guard = ray(V(gateX, 1.6, backZ - 2), V(gateX + side * 8, 1.6, backZ - 2))
 	assert(guard and math.abs(guard.Position.X - gateX) >= 5, "Stormbreak lookout side lost its guard")
 end
 
-local survey, captain = V(370, 3, 446), V(420, 3, 420)
+local survey, captain = V(home.x - 50, 3, home.z + 26), V(home.x, 3, home.z)
+assert(require(game.ReplicatedStorage.Shared.SurveySites).Entries[4].origin == survey - V(0, 3, 0),
+	"Stormbreak survey target no longer matches the Captain approach")
 pathBetween("Stormbreak survey to Captain", survey, captain)
 pathBetween("Stormbreak survey to gate approach", survey, front)
 pathBetween("Stormbreak Captain to gate approach", captain, front)

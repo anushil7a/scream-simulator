@@ -40,6 +40,12 @@ function Presentation.Boss(model,board,label,shortTitle)
  local core=board.Parent
  local originalOffset=board.SizeOffset
  local ownedOffset=originalOffset
+ local authoredWorld=board.StudsOffsetWorldSpace
+ local ownedWorld=authoredWorld
+ local authoredAdornee=board.Adornee
+ local ownedAdornee=authoredAdornee
+ local attachment
+ local filter
  local originalSize=board.Size
  local originalTop,originalDistance=board.AlwaysOnTop,board.MaxDistance
  local nameplateHeight=originalSize.Y.Offset
@@ -99,63 +105,144 @@ function Presentation.Boss(model,board,label,shortTitle)
  local height=nameplateHeight+14
  local fullTitle,fullLabelSize=label.Text,label.Size
  local ownedTitle,ownedLabelSize=fullTitle,fullLabelSize
+ local fullScaled,ownedScaled=label.TextScaled,label.TextScaled
+ local inset
  local compact=false
- local function fit(camera)
-  if board.SizeOffset~=ownedOffset then return end
+ local width=originalSize.X.Offset
+ local priorSide=0
+ -- In a tight portrait shot a horn can fill every available side slot.
+ -- Advance along the SAME projection only if the full plate can sweep
+ -- through the gap. Native depth testing stays on at all times.
+ local function clearShoulder(camera,anchor,x,y)
+  local viewport=camera.ViewportSize
+  if viewport.Y<100 or anchor.Z<2 then return nil end
+  local perPixel=2*anchor.Z*math.tan(math.rad(camera.FieldOfView)*.5)/viewport.Y
+  local eye=camera.CFrame
+  local direction=camera:ViewportPointToRay(x,y).Direction
+  local forward=vector.dot(direction,eye.LookVector)
+  if forward<.25 then return nil end
+  local far=eye.Position+direction*(anchor.Z/forward)
+  local fraction=math.min(.4,10/anchor.Z)
+  local travel=(far-eye.Position)*fraction
+  if not filter then
+   filter=RaycastParams.new()
+   filter.FilterType=Enum.RaycastFilterType.Exclude
+   filter.FilterDescendantsInstances={model}
+   filter.IgnoreWater=true
+  end
+  local size=Vector3.new((width+6)*perPixel,(height+6)*perPixel,.05)
+  if workspace:Blockcast(eye.Rotation+(far-travel),size,travel,filter) then return nil end
+  return far-travel
+ end
+ local function fit(camera,rewardHint)
+  if board.SizeOffset~=ownedOffset or board.StudsOffsetWorldSpace~=ownedWorld or board.Adornee~=ownedAdornee then return end
   -- A two-line title can clip on short screens even at the maximum safe drop.
   local viewport=camera.ViewportSize
-  local short=shortTitle~=nil and viewport.X>viewport.Y and viewport.Y<=500
-  if short~=compact and board.Size==ownedSize and label.Text==ownedTitle and label.Size==ownedLabelSize then
+  local short=shortTitle~=nil and (viewport.X<=500 or viewport.Y<=500)
+  local targetWidth=short and math.clamp(math.floor(viewport.X*.5)-32,136,178) or originalSize.X.Offset
+  -- Reuse the title slot before entry. Never cover combat HP, respawn or
+  -- an independently managed title with a second overlay.
+  local hint=lastVisible and rewardHint
+  local title=hint or (short and shortTitle or fullTitle)
+  if (short~=compact or width~=targetWidth or title~=ownedTitle) and board.Size==ownedSize and label.Text==ownedTitle
+   and label.Size==ownedLabelSize and label.TextScaled==ownedScaled then
    compact=short
-   local rowY=compact and 32 or nameplateHeight
+   width=targetWidth
+   local rowY=compact and (hint and 44 or 32) or nameplateHeight
    height=rowY+14
-   ownedSize=UDim2.new(originalSize.X.Scale,originalSize.X.Offset,originalSize.Y.Scale,height)
-   ownedTitle=compact and shortTitle or fullTitle
-   ownedLabelSize=compact and UDim2.new(1,-16,0,24) or fullLabelSize
+   ownedSize=UDim2.new(originalSize.X.Scale,width,originalSize.Y.Scale,height)
+   ownedTitle=title
+   ownedLabelSize=compact and UDim2.new(1,-16,0,rowY-8) or fullLabelSize
    label.Size=ownedLabelSize;label.Text=ownedTitle
+   -- A fixed font can wrap just the level digits below the 24px phone title.
+   ownedScaled=compact or fullScaled
+   label.TextScaled=ownedScaled
+   if compact and not inset then
+    inset=Instance.new("UIPadding")
+    inset.PaddingLeft=UDim.new(0,4);inset.PaddingRight=inset.PaddingLeft;inset.Parent=label
+   elseif not compact and inset then
+    inset:Destroy();inset=nil
+   end
    row.Position=UDim2.fromOffset(8,rowY);status.Position=UDim2.new(.5,-65,0,rowY)
    board.Size=ownedSize
   end
   local offset=originalOffset
+  local worldOffset=authoredWorld
+  local adornee=authoredAdornee
+  local prior=priorSide
+  priorSide=0
   if board.Enabled and vector.magnitude(camera.CFrame.Position-core.Position)<=ownedDistance then
-   local anchor=camera:WorldToViewportPoint(core.Position+board.StudsOffsetWorldSpace)
+   local anchor=camera:WorldToViewportPoint(core.Position+authoredWorld)
    if anchor.Z>0 and anchor.Y<height+4 then
     local body,visible=camera:WorldToViewportPoint(core.Position)
     if visible then
-     -- The plate is bottom-anchored. Leave the lower half of the gap clear for the boss's head.
+     -- The core is at torso height. Half the projected gap is already inside
+     -- several rigs, including the Captain's tricorn. Keep the lowest edge
+     -- near the authored anchor, or move the entire plate beside the silhouette.
      local needed=height+4-anchor.Y
-     local safe=(body.Y-anchor.Y)*.5
+     local gap=math.max(0,body.Y-anchor.Y)
+     local safe=math.max(0,gap*.115-5)
      local drop=math.min(needed,safe)
      local side=0
-     if compact then
-      -- Tall rigs can leave no space above the head. Keep the chosen side until there is clearance.
-      local prior=ownedOffset.X-originalOffset.X
-      if needed>safe or (prior~=0 and needed+10>safe) then
-       local width=originalSize.X.Offset
-       local left,right=anchor.X,viewport.X-anchor.X
-       local shift=viewport.X>=width*2.4+8 and .7 or .6
-       local room=width*(shift+.5)+4
-       if right>=room and (prior>=0 or left<room) then side=shift
-       elseif left>=room then side=-shift end
-       if side~=0 then drop=needed end
+     if needed>safe or (prior~=0 and needed+10>safe) then
+      local left,right=anchor.X,viewport.X-anchor.X
+      -- Near the centre of a narrow viewport, a one-pixel pan should not
+      -- send the title across the screen. Spend up to 12 px of clearance
+      -- on the current side without letting either edge leave the viewport.
+      local available=math.max(left,right)-width-6
+      local clearance=math.min(math.clamp(gap*.57,24,212),available)
+      if prior~=0 then
+       local retained=(prior>0 and right or left)-width-6
+       if retained>=math.max(8,clearance-12) then clearance=math.min(clearance,retained) end
+      end
+      local shift=.5+clearance/width
+      local room=width+math.max(8,clearance)+6
+      if right>=room and (prior>=0 or left<room) then side=shift
+      elseif left>=room then side=-shift end
+      if side~=0 then drop=needed;priorSide=side end
+      local portrait=compact and viewport.X<viewport.Y
+      if side~=0 and (portrait or clearance<gap*.52) then
+       -- Leave the native controls on the upper left clear in portrait.
+       local x=portrait and viewport.X-width*.5-10 or anchor.X+side*width
+       local nearer=clearShoulder(camera,anchor,x,anchor.Y+drop-height*.5)
+       if nearer then
+        -- A large world offset from a nearby rotating Core drifts across
+        -- the screen in Studio. Anchor directly to the projected point.
+        if not attachment then
+         attachment=Instance.new("Attachment")
+         attachment.Name="LocalPlateAnchor"
+         attachment.Parent=core
+        end
+        attachment.WorldPosition=nearer
+        adornee=attachment
+        worldOffset=Vector3.zero
+       end
       end
      end
-     if drop>0 then offset=Vector2.new(originalOffset.X+side,originalOffset.Y-drop/height) end
+     if adornee~=authoredAdornee then offset=Vector2.new(0,0)
+     elseif drop>0 then offset=Vector2.new(originalOffset.X+side,originalOffset.Y-drop/height) end
     end
    end
   end
   if offset~=ownedOffset then ownedOffset=offset;board.SizeOffset=offset end
+  if worldOffset~=ownedWorld then ownedWorld=worldOffset;board.StudsOffsetWorldSpace=worldOffset end
+  if adornee~=ownedAdornee then ownedAdornee=adornee;board.Adornee=adornee end
  end
  return {Fit=fit,Destroy=function()
   if not alive then return end;alive=false;stopTimer();disconnect(connections);row:Destroy();status:Destroy()
   pcall(function()
    if board.SizeOffset==ownedOffset then board.SizeOffset=originalOffset end
+   if board.StudsOffsetWorldSpace==ownedWorld then board.StudsOffsetWorldSpace=authoredWorld end
+   if board.Adornee==ownedAdornee then board.Adornee=authoredAdornee end
    if board.Size==ownedSize then board.Size=originalSize end
    if label.Text==ownedTitle then label.Text=fullTitle end
+   if inset then inset:Destroy();inset=nil end
    if label.Size==ownedLabelSize then label.Size=fullLabelSize end
+   if label.TextScaled==ownedScaled then label.TextScaled=fullScaled end
    if board.AlwaysOnTop==false then board.AlwaysOnTop=originalTop end
    if board.MaxDistance==ownedDistance then board.MaxDistance=originalDistance end
   end)
+  if attachment then attachment:Destroy();attachment=nil end
  end}
 end
 -- Event-driven binding: no WaitForChild task may install a stale respawn observer.

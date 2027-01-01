@@ -15,8 +15,8 @@ test('CompactCity',35,3,true);test('CompactCity',3,3,false)
 print('PASS '..checks..' actual grounding decision checks')
 '''
 bootstrap=(R/'src/ServerScriptService/Bootstrap.server.luau').read_text()
-a=bootstrap.index('   local disc=Instance.new("Part");disc.Name="TrainingStrikeWarning"')
-b=bootstrap.index('   game:GetService("Debris")',a)
+a=bootstrap.index('   local center=Vector3.new(r.Position.X,bot.trainingSurfaceY,r.Position.Z)')
+b=bootstrap.index('   c:SetAttribute("TrainingStrikeAt",cueUntil)',a)
 code+=r'''
 local seen
 local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z} end}
@@ -26,6 +26,11 @@ local Color3={fromRGB=function(...)return {...} end}
 local transform={__mul=function(a)return a end}
 local CFrame={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},transform) end,Angles=function()return {}end}
 local workspace={GetServerTimeNow=function()return 20 end}
+local practice=false
+local game={GetService=function(_,name)
+ assert(name=="Debris")
+ return {AddItem=function(_,part,t)assert(part==seen and t==1.6)end}
+end}
 local TrainingRules={Windup=1.1,StrikeRadius=4}
 local now=0
 local function train(ground)

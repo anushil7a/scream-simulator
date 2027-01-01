@@ -25,6 +25,7 @@ VIEW = r'''
  f.nodes={};f.cards={};f.actions={}
  local function node(class)
   local p={ClassName=class,Activated=signal()}
+  function p:SetAttribute(key,value)self[key]=value end
   if class=="TextButton" then p.Active=true;p.Interactable=true;p.Visible=true end
   table.insert(f.nodes,p);return p
  end
@@ -35,6 +36,7 @@ UI = r'''
  local clientDestroyed=false;local dark=Color3.fromRGB(8,14,28);local white=Color3.new(1,1,1);local panel=Color3.fromRGB(18,28,46)
  local platformReducedMotion=true;local gameplayAudio={enabled=false}
  local content=node('Frame')
+ local FestivalButtons={Style=function() end} -- layout only, no native UI events
 CLIENT_HELPERS
 CLIENT_CARD
  local ui={card=function(h)local p=card(h);table.insert(f.cards,p);return p end,frame=frame,label=label}
@@ -141,7 +143,7 @@ local function buttonsByName(buttons)
  return index
 end
 local function trace(old,current)
- check(old.info==current.info,'Unrelated shop footer changed')
+ check(#current.info<#old.info and current.info:find('add time',1,true) and current.info:find('stays at 2×',1,true) and current.info:find('use saved boosts',1,true),'Missing stacking or saved boost details')
  check(old.sent==current.sent and equal(actionCounts(old.actions),actionCounts(current.actions)),'Purchase/activation behavior diverged from baseline')
  check(#old.jobs==#current.jobs and old.stats().flight==current.stats().flight and #old.stats().views==#current.stats().views,'Price API/cache behavior changed')
  local function requests(jobs)
@@ -243,8 +245,9 @@ def build(source, baseline):
     head = head[:start] + VIEW + head[head.index(' local task=', start):]
     client = (ROOT / 'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text(encoding='utf-8-sig')
     helpers = client[client.index('local function frame(parent,'):client.index('-- Presentation only: no subscriptions,')]
-    card_end = 'function academy.menuContentWidth(' if 'function academy.menuContentWidth(' in client else 'local function info(text,'
-    card = client[client.index('local function card(height)'):client.index(card_end)]
+    # Extract only the card constructor, excluding unrelated tester panel methods.
+    start = client.index('local function card(height)')
+    card = client[start:client.index('\nend\n', start) + len('\nend\n')]
     head = head[:head.index(' local ui={')] + UI.replace('CLIENT_HELPERS', helpers).replace('CLIENT_CARD', card)
     old = (head + baseline[:baseline.index('function Shop.ColorMixer(')] + TAIL).replace('local function fixture()', 'local function baseline()', 1)
     return old + head[head.index('local function fixture()'):] + source[:source.index('function Shop.ColorMixer(')] + TAIL + CHECKS
@@ -276,13 +279,15 @@ def main():
     # Approved movement copy changes are unrelated to boost-state layout invariance.
     baseline = baseline.replace("Chain jumps and rolls through the safe city", "Chain jumps and dodges through the safe city")
     baseline = baseline.replace("Standard movement rules apply inside the PvP arena.", "Standard movement rules apply in PvP areas.")
+    # Missing IDs do not imply a forthcoming release. Keep the price and button-state checks identical.
+    baseline = baseline.replace("COMING SOON", "UNAVAILABLE")
     run(source, baseline)
     if args.negative_controls:
         cases = [
             ('received=shop.receivedAt or os.clock()', 'received=os.clock()', 'Reopening the shop restarted the previous packet clock'),
             ('timer.ready and remaining>0', 'timer.ready and remaining>=0', 'Status text paint does not match confirmed state'),
             ('timer.indicator.BackgroundColor3=active and Color3.fromRGB(112,230,174) or soft', 'timer.indicator.BackgroundColor3=soft', 'Status indicator paint does not match confirmed state'),
-            ('timer.band.BackgroundColor3=active and Color3.fromRGB(18,42,40) or ink', 'timer.band.BackgroundColor3=ink', 'Status band paint does not match confirmed state'),
+            ('local bandColor=active and Color3.fromRGB(18,42,40) or ink', 'local bandColor=ink', 'Status band paint does not match confirmed state'),
             ('UDim2.fromOffset(16,16),tint)', 'UDim2.fromOffset(16,16),ink)', 'Multiplier badge lost tint/ink identity'),
             ('narrow and 262 or 242', 'narrow and 244 or 210', 'Boost card height changed'),
             ('band.Interactable=false', 'band.Interactable=true', 'Passive status captured input'),
@@ -292,7 +297,7 @@ def main():
             ('table.clear(timers);table.clear(priceViews)', 'table.clear(priceViews)', 'Clear retained status/price views'),
             ('c.Name=pass.key.."Feature";c.LayoutOrder=10', 'c.Name="Card";c.LayoutOrder=10', 'Pass identity or order changed'),
             ('narrow and 156 or 92', 'narrow and 156 or 120', 'Permanent passes below desktop fold'),
-            ('UDim2.fromOffset(14,100)', 'UDim2.fromOffset(14,90)', 'Pass detail overlaps checkout'),
+            ('UDim2.fromOffset(14,height-56)', 'UDim2.fromOffset(14,height-66)', 'Pass detail overlaps checkout'),
             ('UDim2.fromOffset(14,narrow and 8 or 26)', 'UDim2.fromOffset(34,narrow and 8 or 26)', 'Pass emblem overlaps heading'),
             ('parent.Selectable=not available or focus==parent', 'parent.Selectable=false', 'Pass unreachable or extra focus stop'),
         ]

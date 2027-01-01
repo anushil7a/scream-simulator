@@ -4,7 +4,7 @@ import argparse, subprocess, tempfile
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('--negative-controls',action='store_true');p.add_argument('--baseline',action='store_true');args=p.parse_args()
 src=(ROOT/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text(encoding='utf-8')
-a=src.index('  local function setting(name,')
+a=src.index('  local refreshWhen={}')
 fragment=src[a:src.index('  section("AudioSettings"',a)]
 a=src.index('  setting("GameplayAudio"')
 fragment+=src[a:src.index('  if not Config.ResonanceLayout then',a)]
@@ -13,6 +13,7 @@ def mask_off(fragment):
 setup=r'''
 local settings=require('../src/ReplicatedStorage/Shared/GameplayAudioConfig')
 local Mix=require('../src/StarterPlayer/StarterPlayerScripts/CueAudioMix')
+local attackAudio={}
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end}
 local width,chip,tight,group,y,helpSize=620,112,false,{},32,13

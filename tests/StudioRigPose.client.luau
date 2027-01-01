@@ -62,11 +62,13 @@ task.spawn(function()
    task.wait(math.min(.08,Config.DodgeDuration/2))
    check(rig.charge==0 and model:GetAttribute("DodgeAnimationProgress")>=0,kind.." dodge retained the cast pose")
    attributes.DodgeStarted=nil;attributes.DodgeEnds=nil;task.wait(.2)
+   local carry=shoulderBasis*right.Transform*shoulderBasis:Inverse()
+   check(-carry.UpVector.X>.15 and -carry.UpVector.X<.35,kind.." dodge exit lost hip clearance")
+   gear:Destroy();task.wait(.2)
    local _,rightResidual=right.Transform:ToAxisAngle()
    local wristResidual=0
    if wrist then local _,angle=wrist.Transform:ToAxisAngle();wristResidual=angle end
-   check(math.abs(rightResidual)<.002 and math.abs(wristResidual)<.002,kind.." dodge exit retained held shoulder or wrist")
-   gear:Destroy()
+   check(math.abs(rightResidual)<.002 and math.abs(wristResidual)<.002,kind.." unequip retained carry shoulder or wrist")
    removed:Fire(model);task.wait()
    check(rigs[adapter]==nil,kind.." character removal retained rig")
   end

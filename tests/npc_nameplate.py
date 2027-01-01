@@ -8,6 +8,7 @@ def build(world=w,client=c):
  update=world[world.index('function World.UpdateBot('):world.index('return World',world.index('function World.UpdateBot('))]
  speech=world[world.index('    local nameLabel,nameplateHealth,'):world.index('    local bot = {id =',world.index('    local nameLabel,nameplateHealth,'))]
  select=client[client.index('local function refreshResidentLabels('):client.index('local function requestTalk()')]
+ practice=client[client.index('academy.practiceBars=setmetatable'):client.index('local function refreshResidentLabels(')]
  return r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local V={};V.__index=function(v,k)if k=='Magnitude'then return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z)end end
@@ -15,6 +16,7 @@ local Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},V)end};Vecto
 V.__sub=function(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
 local function typeof(value) return getmetatable(value)==V and 'Vector3' or type(value) end
 local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')}
+local TrainingRules=academy.TrainingRules
 local UDim2={fromOffset=function(x,y)return {X={Scale=0,Offset=x},Y={Scale=0,Offset=y}}end,fromScale=function(x,y)return {X={Scale=x,Offset=0},Y={Scale=y,Offset=0}}end}
 local Vector2={new=function(x,y)return {X=x,Y=y}end};local C={dark={}}
 local UDim={new=function(...)return {...}end};local Color3={fromRGB=function(...)return {...}end}
@@ -30,7 +32,7 @@ function Frame.__mul(a,b)
 end
 local CFrame={new=function(x,y,z)return setmetatable({Position=type(x)=='table' and x or Vector3.new(x,y,z),yaw=0},Frame)end}
 CFrame.Angles=function(_,yaw,_)return setmetatable({Position=Vector3.zero,yaw=yaw},Frame)end
-local Config={BotMaxHealth=80};local TrainingRules={RoamSpeed=7};local World={}
+local Config={BotMaxHealth=80};local World={}
 local function part(parent,name,size,position,color,material,solid)
  local p=Instance.new('Part')
  p.Name,p.Parent,p.Size,p.CFrame,p.CanCollide,p.CanQuery=name,parent,size,position,solid,solid
@@ -84,7 +86,9 @@ for _,tier in ipairs(academy.TrainingRules.Tiers) do
  trainingBillboard({},tier)
  local words=instances[first+2]
  check(words.ClassName=='TextLabel' and not words.Text:find('[E]',1,true),'Training sign gives keyboard-only instructions')
- check(words.Text:find('Hit with a beam to start sparring',1,true) and words.Text:find('Move out of red rings',1,true),'Training sign omits how to start or avoid a strike')
+ local drill={rookie='Step out of the ring',brawler='Sidestep the red lane',elite='Slip between the three rays'}
+ local expected={tier.name:upper()..'  ·  LV '..tier.level,tier.health..' HP  ·  '..tier.xp..' base XP',drill[tier.id]}
+ check(words.Text==table.concat(expected,'\n'),'Training sign needs the level, stats and one relevant counter')
  if tier.id=='rookie' then continue end
  local placed=table.clone(tier);placed.x=tier.id=='brawler' and -300 or -180;placed.y=32;placed.z=-400
  first=#instances+1
@@ -110,13 +114,7 @@ for _,tier in ipairs(academy.TrainingRules.Tiers) do
    check(item.Parent==board and not item.AlwaysOnTop and not item.Active and item.MaxDistance==85,'Training board is not world-occluded')
    panels[item.Face]=true
   elseif item.ClassName=='TextLabel' then
-   local valid={
-    [tier.name:upper()..'  ·  RECOMMENDED LV '..tier.level]=true,
-    [tier.health..' HP  ·  '..tier.xp..' base XP']=true,
-    ['Hit with a beam to start sparring']=true,
-    ['Move out of red rings']=true,
-   }
-   check(valid[item.Text],'Training board has stale or missing instruction copy')
+   check(item.Text==expected[labels%3+1],'Training board has stale or missing instruction copy')
    labels+=1
   else
    check(item.ClassName~='BillboardGui','Mounted training board created a billboard')
@@ -129,10 +127,18 @@ for _,tier in ipairs(academy.TrainingRules.Tiers) do
  for _,post in ipairs(posts) do
   check(post.CFrame.Position.Y+post.Size.Y/2>panelBottom,'Training board detached from its posts')
  end
- check(labels==8 and panels.front and panels.back,'Training board is unreadable from one direction')
+ check(labels==6 and panels.front and panels.back,'Training board is unreadable from one direction')
 end
 local InteractionRules={CanReachNpc=function(_,bot)return bot.reachable~=false end}
-'''+select+r'''
+local cleanup,removed,retire
+local workspace={}
+local p={CharacterRemoving={}}
+local residents={GetInstanceRemovedSignal=function(_,name)assert(name=="CityResident");return "streamOut" end}
+local game={GetService=function(_,name)assert(name=="CollectionService");return residents end}
+local function ownClient(f)cleanup=f end
+local function connectClient(event,f)if event==p.CharacterRemoving then removed=f elseif event=="streamOut" then retire=f end end
+Config.BotRespawnSeconds=6
+'''+practice+select+r'''
 local root={Position=Vector3.zero,Parent={}};local camera={WorldToViewportPoint=function(_,p)return {},p.Z==0 end}
 local function resident(distance,hp)
  local plate={Enabled=true};local words={Visible=false};local speech={Enabled=true,FindFirstChildOfClass=function()return words end}
@@ -145,6 +151,47 @@ local function resident(distance,hp)
   return self.active
  end
  return bot
+end
+do
+ local npc=resident(29)
+ function npc:IsDescendantOf(parent)return parent==workspace and not self.detached end
+ function npc:HasTag(tag)return tag=="CityResident" and not self.untagged end
+ local function find(o,k)return o[k] end
+ local function make()
+  return {Plate={},Health={},HealthTrack={HealthFill={},FindFirstChild=find},FindFirstChild=find,
+   Destroy=function(o)o.Parent=nil;o.dead=true end,Clone=make}
+ end
+ local plate=npc.plate
+ for k,v in pairs(make()) do plate[k]=v end
+ academy.practiceHealth(npc,40,80)
+ local record=academy.practiceBars[npc]
+ local private=record.plate
+ refreshResidentLabels(root,camera,{npc})
+ check(private.Enabled and not plate.Enabled and not plate.Health.Visible and npc.h.Health==80,'Practice plate mutated shared HUD')
+ check(private.HealthTrack.HealthFill.Size.X.Scale==.5 and private.Health.Text=='Test · 40 / 80 HP','Practice health mismatch')
+ academy.practiceHealth(npc,0,80)
+ check(record==academy.practiceBars[npc] and private.Health.Text=='Practice KO' and record.readyAt~=nil,'Practice KO should reuse plate')
+ record.readyAt=-1
+ refreshResidentLabels(root,camera,{npc})
+ check(private.dead and not academy.practiceBars[npc],'Practice plate retained after recovery')
+ academy.practiceHealth(npc,11,80)
+ local old=academy.practiceBars[npc].plate
+ npc.head=table.clone(npc.head)
+ academy.practiceHealth(npc,10,80)
+ check(old.dead and academy.practiceBars[npc].plate.Parent==npc.head,'Head swap leaked old practice plate')
+ old=academy.practiceBars[npc].plate
+ retire(npc);retire(npc)
+ check(old.dead and not academy.practiceBars[npc],'Streamed-out NPC leaked its private plate')
+ npc.detached=true;academy.practiceHealth(npc,8,80);npc.detached=false
+ npc.untagged=true;academy.practiceHealth(npc,8,80);npc.untagged=false
+ check(not next(academy.practiceBars),'Late hit rebuilt a retired practice plate')
+ for _,amount in {0/0,math.huge,-1,81,"10"} do academy.practiceHealth(npc,amount,80) end
+ academy.practiceHealth(npc,0,0)
+ check(not next(academy.practiceBars),'Invalid HP allocated an overlay')
+ academy.practiceHealth(npc,7,80);removed()
+ check(not next(academy.practiceBars),'Practice bar survived respawn')
+ academy.practiceHealth(npc,7,80);cleanup()
+ check(not next(academy.practiceBars),'Practice bar survived shutdown')
 end
 for _,distance in ipairs({12.999,13,13.001,17.999,18,18.001})do
  local b=resident(distance,40);local nearest=refreshResidentLabels(root,camera,{b})
@@ -190,7 +237,8 @@ if '--negative-controls' in sys.argv:
  cases=[(w.replace('gui.AlwaysOnTop=false;gui.MaxDistance=18','gui.AlwaysOnTop=true;gui.MaxDistance=18'),c,'Visibility property changed'),(w.replace('bot.nameplateHealth.Visible=showHealth','bot.nameplateHealth.Visible=false'),c,'Damaged health/identity incorrect'),(w.replace('bot.label.Text=bot.alive and bot.name or "RECOVERING"','bot.label.Text="UNKNOWN"'),c,'Full health identity wrong'),(w.replace('math.clamp(bot.health/nameplateMaximum,0,1)','bot.health/nameplateMaximum'),c,'Health ratio unclamped'),(w,c.replace('if distance<18 or typeof(home)','if distance<19 or typeof(home)'),'Damaged visibility boundary changed'),(w,c.replace('local nearest,best=nil,13','local nearest,best=nil,14'),'Interaction boundary changed')]
  cases.extend([(w.replace('speech.Parent.SizeOffset=Vector2.new(0,1.25)','speech.Parent.SizeOffset=Vector2.new(0,0)'),c,'Speech size offset lost'),(w.replace('health.TextSize=14','health.TextSize=11'),c,'Readable health lane geometry changed')])
  cases.extend([
-  (w.replace('Hit with a beam to start sparring','[E] Beams'),c,'Training sign gives keyboard-only instructions'),
+  (w.replace('billboard(sign,table.concat','billboard(sign,"[E] "..table.concat'),c,'Training sign gives keyboard-only instructions'),
+  (w.replace('{copy[3],.68','{copy[2],.68'),c,'Training board has stale or missing instruction copy'),
   (w.replace('Vector3.new(0,postHeight+1.6,0),copper,Enum.Material.Metal,true','Vector3.new(0,postHeight+1.6,0),copper,Enum.Material.Metal,false'),c,'Wrong training board collision'),
   (w.replace('Vector3.new(side*3.6,postHeight/2,0),timber,Enum.Material.Wood,true','Vector3.new(side*3.6,postHeight/2,0),timber,Enum.Material.Wood,false'),c,'Wrong training board collision'),
   (w.replace('local postHeight = 6.12','local postHeight = 4.52'),c,'Training board dropped into avatar eye line'),

@@ -294,6 +294,13 @@ local _,_,_,mixedMeter=cue(0,false,false,false,0,false,{touch=true,gamepad=true,
 check(mixedMeter,'Touch-capable controller lost its existing meter')
 local _,_,_,touchPortraitMeter=cue(0,false,false,false,0,false,{touch=true,width=390,height=700})
 check(touchPortraitMeter,'Landscape rule removed the portrait meter')
+for _,size in {{318,567},{320,568},{343,600}} do
+ local phone={touch=true,width=size[1],height=size[2],button={}}
+ local _,_,caption,visible,_,_,rail=cue(0,false,false,false,0,false,phone)
+ check(not visible and rail.Parent==phone.button and caption:find("Voice unchanged",1,true),"Small portrait mic overlaps the thumbstick")
+ local _,_,active,activeVisible,_,_,activeRail=cue(0,false,true,true,0,true,phone)
+ check(not activeVisible and activeRail.Parent==phone.button and active:find("Firing",1,true),"Portrait lost firing feedback")
+end
 local portrait={touch=true,width=375,height=620,button={},power=.48}
 local _,_,readyCaption,readyMeter,readyText,_,readyRail=cue(0,false,false,false,0,false,portrait)
 check(readyMeter and readyCaption=='BEAMS: OFF\nTap to turn on'
@@ -513,5 +520,5 @@ if '--negative-controls' in sys.argv:
   run(payload.replace(old,new),expected)
 targets=s[s.index('local function playerTargetInfo'):s.index('local sprintButton=')]
 assert ' HP' not in targets and 'humanoid.MaxHealth' not in targets
-assert 'hf.Size=UDim2.fromScale(current/maximum,1)' in s, 'Player health was removed'
+assert 'local fraction=current/maximum' in s and 'fillBar(hf,fraction)' in s, 'Player health was removed'
 assert 'academy.reactor:Step(power,dt,data.settings.reducedShake' in s

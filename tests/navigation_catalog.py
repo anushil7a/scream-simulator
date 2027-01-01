@@ -23,6 +23,7 @@ local session={data=data,collected={}}
 local bots={}
 for i,q in ipairs(Config.Quests) do table.insert(bots,{questIds={q.id},start=Vector3.new(i,3,i)}) end
 local givers=Nav.IndexQuestGivers(bots)
+check(not Nav.AvoidWater,'Non-paired catalog enables the Overworld water hazard')
 check(Nav.Resolve('quest','nick',data)==nil,'hidden revealed')
 check(Nav.Resolve('boss','invalid',data)==nil,'invalid boss')
 check(Nav.Resolve('boss','leviathan',data).label=='Seagull Siren Captain · Lv 70','captain navigation name/level')

@@ -169,11 +169,175 @@ local function tidekeeper(parent)
     return keeper
 end
 
+-- The expedition reads the installed decks. All new stonework is facing
+-- only. The original decks remain the surface for walking, combat and AI.
+local function trailLinks(parent,world)
+    local v,cf,rgb=Vector3.new,CFrame.new,Color3.fromRGB
+    local mat=Enum.Material
+    local brass,slate=rgb(188,145,84),rgb(91,82,100)
+    local teal=rgb(46,89,96)
+    local model=Instance.new("Model")
+    model.Name="Trail links"
+    model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+    local function paint(name,size,frame,tint,material)
+        local p=stone(model,name,size,frame,tint,material,false)
+        p.CastShadow=false
+        return p
+    end
+    local function disc(name,x,y,z,diameter,height,tint,finish)
+        local p=paint(name,v(height,diameter,diameter),cf(x,y+height/2,z)*CFrame.Angles(0,0,math.pi/2),tint,finish or mat.Slate)
+        p.Shape=Enum.PartType.Cylinder
+    end
+
+    -- The ramp finish comes from Regions. Carry the same limestone onto
+    -- the decorative paving at each end, leaving physical decks untouched.
+    local stage=world.MasterOverworld
+    local road=world.GardenNorth
+    local function paving(p)
+        p.Color,p.Material=road.Color,road.Material
+    end
+    paving(stage.NexusCity.TempoLanding.Paving)
+    paving(world.CoastalWalk)
+    paving(world.PierLanding)
+    for _,p in stage["Nexus record walk"]:GetChildren() do
+        if math.min(p.Size.X,p.Size.Z)>1 then paving(p) else p.Color=teal end
+    end
+    for _,p in stage["Stormbreak Coast approach"]:GetChildren() do
+        if p.Name=="Limestone walk" then paving(p) end
+        if p.Name=="Limestone edge" then p.Color=teal end
+    end
+    -- Continue the sixteen-stud walking lane down the full ramp width.
+    -- Set the Academy threshold back from the overlapping north promenade.
+    for _,deck in {world.AcademyGarden,world.GardenCoast} do
+        local endInset=if deck==world.AcademyGarden then 3.7 else .15
+        local lane=if deck==world.AcademyGarden then 13.3 else 8.3
+        local half=deck.Size.Z/2
+        local top=deck.Size.Y/2+.04
+        for _,side in {-1,1} do
+            paint(deck.Name.." line",v(.8,.08,deck.Size.Z-endInset-.15),
+                deck.CFrame*cf(side*lane,top,(.15-endInset)/2),teal,mat.SmoothPlastic)
+        end
+        for _,z in {-half+.65,half-endInset-.5} do
+            paint("Brass sill",v(2*lane-.8,.08,.8),deck.CFrame*cf(0,top,z),brass,mat.Metal)
+        end
+    end
+
+    -- The 25 studs between the promenade and the coast ramp are still
+    -- playable PvP grass. Let the turf show through the coral lane marks.
+    for _,side in {-1,1} do
+        for i=0,3 do
+            paint("Coral crossing",v(1.6,.12,4.2),cf(-9+side*8.2,16.06,128.5+6*i)
+                *CFrame.Angles(0,side*-.32,0),rgb(195,88,73),mat.SmoothPlastic)
+        end
+    end
+    -- The garden route passes either side of the palm. A bronze planter
+    -- edge frames the existing raised turf without adding another step.
+    local island=world.GardenIsland3
+    disc("Palm kerb",island.Position.X,16,island.Position.Z,island.Size.Z+1.8,.38,rgb(151,99,66))
+
+    -- Pick up the guard hardware in the deck finish. Stripe centers are
+    -- measured in each live deck's tilted frame, including the south ramp.
+    local finish=world.VolcanoBridgeNorth.Material
+    for _,deck in {world.VolcanoBridgeNorth,world.VolcanoBridgeSouth} do
+        deck.Color=slate
+        for _,side in {-1,1} do
+            paint("Bridge edge",v(.65,.075,deck.Size.Z-.6),
+                deck.CFrame*cf(side*(deck.Size.X/2-2),deck.Size.Y/2+.0375,0),brass,mat.Metal)
+        end
+    end
+    local south=world.VolcanoBridgeSouth
+    for _,z in {-south.Size.Z/2+3.5,south.Size.Z/2-1} do
+        paint("Bridge sill",v(south.Size.X-4.65,.075,.8),
+            south.CFrame*cf(0,south.Size.Y/2+.0375,z),brass,mat.Metal)
+    end
+    paint("Stage aisle",v(18,.15,89),cf(8,32.075,-188.5),slate,finish)
+    for _,side in {-1,1} do
+        paint("Aisle piping",v(.55,.07,70),cf(8+side*8,32.185,-196),brass,mat.Metal)
+    end
+    for _,point in {v(8,32,-144),v(90,32,-133)} do
+        disc("Brass turn",point.X,32,point.Z,28,.26,brass)
+        disc("Slate turn",point.X,32.26,point.Z,25.6,.08,slate,finish)
+    end
+
+    -- In the caldera, break the paving into short stone sleepers to follow
+    -- the irregular pass north of the summit. The ochre fork ends just
+    -- short of the survey plinth. Violet leads to the chain departure.
+    local function run(name,points,color)
+        for i=2,#points do
+            local a,b=points[i-1],points[i]
+            local delta=b-a
+            local count=math.ceil(delta.Magnitude/8)
+            for j=1,count do
+                local center=a+delta*((j-.5)/count)
+                -- Fan the two stones at each bend toward the bisector. If
+                -- left square their inside corners overlap at sharp turns.
+                local heading=delta.Unit
+                if j==1 and i>2 then
+                    heading=heading:Lerp((a-points[i-2]).Unit,.4)
+                elseif j==count and i<#points then
+                    heading=heading:Lerp((points[i+1]-b).Unit,.4)
+                end
+                local yaw=math.atan2(heading.X,heading.Z)
+                paint(name,v(7,.22,delta.Magnitude/count*.72),
+                    cf(center.X,32.11,center.Z)*CFrame.Angles(0,yaw,0),color,mat.Slate)
+            end
+        end
+    end
+    -- The lava is three layers of decorative strips, above ankle height.
+    -- Terminate each at a high basalt lip on either side of the crossing.
+    -- This leaves a continuous low tread, with no fire through the joints.
+    local violet=rgb(145,129,177)
+    local function crossing(index,x,z,tint)
+        local east=world.Map10Finishing.East
+        local key="EastLava"..index
+        local river=east[key.."Shoulder"]
+        local offset=river.CFrame:PointToObjectSpace(v(x,32,z)).Z
+        local span=river.Size.X+1
+        local frame=river.CFrame*cf(0,32-river.Position.Y,offset)
+        for _,layer in {"Shoulder","Melt","Heart"} do
+            local part=east[key..layer]
+            local origin,size=part.CFrame,part.Size
+            local far=part:Clone()
+            far.Name=part.Name.."Return"
+            for _,side in {-1,1} do
+                local segment=if side<0 then part else far
+                local length=size.Z/2-side*offset-5
+                segment.Size=v(size.X,size.Y,length)
+                segment.CFrame=origin*cf(0,0,side*(size.Z-length)/2)
+            end
+            far.Parent=east
+        end
+        paint("Basalt crossing "..index,v(span,.2,8.4),frame*cf(0,.1,0),rgb(65,59,69),mat.Basalt)
+        for _,side in {-1,1} do
+            paint("Basalt lip",v(span,.94,.8),frame*cf(0,.47,side*4.6),rgb(88,78,87),mat.Basalt)
+        end
+        local width=span/3
+        for i=-1,1 do
+            paint("Crossing tread",v(width-.26,.15,7.6),frame*cf(i*width,.275,0),tint,mat.Slate)
+        end
+    end
+    crossing(12,106,-117,brass)
+    crossing(0,139,-186,violet)
+    crossing(17,192,-188,violet)
+    crossing(6,155,40,brass)
+    run("Survey stone",{v(100,0,-123),v(102,0,-120)},brass)
+    run("Summit trail",{v(100,0,-143),v(120,0,-183),v(129,0,-187)},violet)
+    run("Summit trail",{v(148,0,-185),v(185,0,-187)},violet)
+    run("Summit trail",{v(198,0,-194),v(214,0,-205),v(214,0,-246)},violet)
+    -- Cross the first lava seam directly, then turn around the end of the
+    -- next tributary instead of running up its glowing centerline.
+    run("South trail",{v(137,0,40),v(146,0,42)},brass)
+    run("South trail",{v(164,0,38),v(187,0,34),v(192,0,17),
+        v(183,0,2),v(162,0,-21),v(162,0,-36)},brass)
+    model.Parent=parent
+end
+
 return function(parent,claimDaily,notify,persistentDaily)
     local discoveries = {}
     Players.PlayerRemoving:Connect(function(player) discoveries[player]=nil end)
     local folder = Instance.new("Folder")
     folder.Name,folder.Parent = "Resonance Trail",parent
+    if parent.Parent then trailLinks(folder,parent.Parent) end
     grotto(folder)
     stone(folder,"Tide-school sparring deck",Vector3.new(47,1.2,33),CFrame.new(162,-.49,642.5),Color3.fromRGB(115,93,73),Enum.Material.WoodPlanks,true)
     for _,x in ipairs({142,162,182}) do
@@ -212,7 +376,7 @@ return function(parent,claimDaily,notify,persistentDaily)
     if claimDaily then
         daily:SetAttribute("DailySignal",true)
         daily:SetAttribute("PersistentDailySignal",persistentDaily)
-        prompt(daily,"Receive daily signal","Daily streak rewards",function(player)
+        prompt(daily,"Receive daily signal","Daily rewards",function(player)
             claimDaily(player,math.floor(workspace:GetServerTimeNow()/86400))
         end)
     else
@@ -252,7 +416,7 @@ return function(parent,claimDaily,notify,persistentDaily)
             discoveries[player][i]=true
             player:SetAttribute(key,true)
             notify(player, boss and (name.." survey started. Earn a defeat reward from "..boss.name
-                .." (Lv "..boss.level.."+). Hold again to guide there. Nexus return route unlocked.")
+                .." (rewards at Lv "..boss.level.."+). Hold again to guide there. Nexus return route unlocked.")
                 or "Tideglass discovered. Nexus return route unlocked.")
         end)
         local terminal=stone(folder,"Return dial "..i,Vector3.new(3.7,1.15,.24),CFrame.new(-285+i*4,33.9,-239.33),ink,Enum.Material.Metal,false)

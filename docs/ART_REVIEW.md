@@ -1,0 +1,21 @@
+# Scream Beam Simulator art review
+
+## Choose the representation
+
+Start with an identifiable silhouette, a readable action and the distance at which a player must recognize them. Compare a simple blockout against a player-sized avatar and nearby props. Resolve the route, camera, attachment points and collision before spending the budget on surface detail. Keep broad areas quiet next to animated decals, attack indicators and lettering.
+
+Use rigid components for the game's segmented rigs. Author original silhouettes, material breaks, inset detail and bevels in the [Blender generator](../tools/bosses/fidelity.py). The paired build consumes the exported [native geometry table](../src/ReplicatedStorage/Shared/BossVisualData.luau). It constructs rigid parts and thin wedges locally. The triangle descriptions of open decorative panels are instructions to build solid wedges. They are unsuitable as raw mesh imports. Preserve the same rest frames and bone or component groups in the local renderer and server contact geometry.
+
+For separate mesh work, preserve an editable master, apply transforms on an export copy and check face orientation, scale, origin, vertex duplication, loose edges and degenerate faces. Inspect both sides of thin details. Keep UV islands appropriate for the texel density at play distance, pack with gutters, and check seams in the intended lighting. Bake a normal or occlusion map only where it contributes at the target size. Prefer a shared palette and reusable geometry. Validate the exported file on read-back. Never upload as part of a local review.
+
+## Scope of the checks
+
+- **Character and gear.** Compare front, three-quarter, side and rear poses. Check sole contact during a full stride, rest and turn. Inspect hands, held gear, face and HUD at commitment, contact and recovery. Check the default animator, reduced motion, interruption, respawn, streaming and teardown. A decorative weapon, glow or floating bell does not extend the boss body.
+- **Environments.** Use an eye-height path in both directions and an overhead comparison. Check material changes, edge support, clipped signs, terrace cuts, navigation and negative space. Check cover and combat boundaries separately from visual trim. Separated parkour links, magical tethers and suspended effects have an explicit visual purpose. Ordinary architecture needs visible supports.
+- **Effects.** Compare all unlocks at a fixed age and record actual casts. Vary the viewpoint, short and long shots, moving targets, nearby walls and the number of players. Check that the server core matches the displayed diameter and taper. Rotating fins and lightning remain decorative.
+- **Cost.** Measure allocation and timing before removing visible features. A pooled part count excludes other instances. Record actual device, viewport and scene complexity separately from script timing. Check signs and targeting on narrow, tablet, desktop and console layouts. Emulation leaves physical device behavior open.
+- **Review.** Preserve a before view. Have someone independent of the author inspect the running result. Fix material findings and repeat the failed test on a new local build. Identify the tested source, session, renderer and remaining limitations. Human microphone and device tests are separate release gates.
+
+## Technical references checked December 26, 2026
+
+Roblox lists a limit of 20,000 triangles for an individual general-purpose imported mesh and requires watertight geometry with volume. Avatar items have separate budgets. See [general mesh specifications](https://create.roblox.com/docs/art/modeling/specifications). That import limit is separate from this project’s 450-native-part ceiling per nearby boss. See [PBR textures](https://create.roblox.com/docs/art/modeling/surface-appearance) and [Roblox performance guidance](https://create.roblox.com/docs/performance-optimization/improve) for material and collision choices. For solid versus open geometry see Blender’s [normal editing](https://docs.blender.org/manual/en/5.0/modeling/meshes/editing/mesh/normals.html) and [mesh cleanup](https://docs.blender.org/manual/en/5.0/modeling/meshes/editing/mesh/cleanup.html). Recheck the target platform and asset type when the workflow changes.

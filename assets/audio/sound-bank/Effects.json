@@ -1,0 +1,170 @@
+{
+  "aurelia.wav": {
+    "sha256": "32f03280a82684e29323c0ffefdc1237f924828cba70784e2a8a339709211377",
+    "ms": 910.0,
+    "peak": -7.8,
+    "rms": -26.74
+  },
+  "back.wav": {
+    "sha256": "3445cf23b8bb2ca139e3e724852135035d4aed39e767dafb948001c95fab7e1d",
+    "ms": 110.0,
+    "peak": -8.9,
+    "rms": -23.41
+  },
+  "beam001.wav": {
+    "sha256": "cbd4818724b05ce5e49f028db7f7bbfa53721395ad584dfa45f7e6193e528c0f",
+    "ms": 320.0,
+    "peak": -9.0,
+    "rms": -22.84
+  },
+  "beam010.wav": {
+    "sha256": "52db62f6c3394a87c98ec3374ebe0178e830c9f92d44e90524b37f98d5a21943",
+    "ms": 380.0,
+    "peak": -8.75,
+    "rms": -21.7
+  },
+  "beam020.wav": {
+    "sha256": "f0eaf6dd6f2cb387437b8cd14d9704796f17b6dc1424a50dc722d66ffee40488",
+    "ms": 410.0,
+    "peak": -8.71,
+    "rms": -20.5
+  },
+  "beam030.wav": {
+    "sha256": "786b783ad88621e566c3d17eb22dc6c5a332e9ca457c7017d518c6116d1deab0",
+    "ms": 510.0,
+    "peak": -8.54,
+    "rms": -21.71
+  },
+  "beam040.wav": {
+    "sha256": "28b323e9393dcce95ac06703c63633e0bd617b978c9929936719d73806c1d757",
+    "ms": 480.0,
+    "peak": -8.34,
+    "rms": -21.48
+  },
+  "beam050.wav": {
+    "sha256": "af41c055dceac315c170733eb3b24449f264ca7c79a91727282f31c7fd9fc039",
+    "ms": 590.0,
+    "peak": -8.19,
+    "rms": -19.73
+  },
+  "beam060.wav": {
+    "sha256": "8e8689298964303173df5b89e05c9e600e05a5e1e6fe4312eba0324fd91910e7",
+    "ms": 550.0,
+    "peak": -8.13,
+    "rms": -21.49
+  },
+  "beam070.wav": {
+    "sha256": "94e3c19d7785028b1fcede44cfce5c82a8fbb24109f5380cc9644b32fce1801a",
+    "ms": 640.0,
+    "peak": -8.03,
+    "rms": -20.07
+  },
+  "beam080.wav": {
+    "sha256": "5e8f6639f323c64348f5ff1150940d22b4bf135fd58539dbc0ab1eb794c27359",
+    "ms": 720.0,
+    "peak": -7.95,
+    "rms": -21.71
+  },
+  "beam090.wav": {
+    "sha256": "21855298dcd4567882414bcadc277dcf96206a9cbf502cb5c52b0c1577eedfc4",
+    "ms": 760.0,
+    "peak": -7.8,
+    "rms": -20.91
+  },
+  "beam100.wav": {
+    "sha256": "5843daca2ad6edcba01b7c5c223e19667b9231111dca2147e7cf8c1a29d8a82f",
+    "ms": 880.0,
+    "peak": -7.6,
+    "rms": -19.3
+  },
+  "board.wav": {
+    "sha256": "be64bb157f77d09bbace3afabf9b30c4937a2c866aad9a45281c67fcbedc44c2",
+    "ms": 300.0,
+    "peak": -7.6,
+    "rms": -19.23
+  },
+  "board_off.wav": {
+    "sha256": "8055f43add248f780854fa5dba3d352b3cb059ba5e1add4578488527b32f94d9",
+    "ms": 210.0,
+    "peak": -8.3,
+    "rms": -19.17
+  },
+  "choose.wav": {
+    "sha256": "ca18c1fc920af5ed99f4f09f975e7ff972c4caff8b1ae15110e2da60e9c3b22c",
+    "ms": 94.0,
+    "peak": -8.9,
+    "rms": -23.36
+  },
+  "conductor.wav": {
+    "sha256": "539155bcbd467627e2bc1f83390112053dac1d3c74fd4295f8421b4ff5c34961",
+    "ms": 1060.0,
+    "peak": -7.1,
+    "rms": -23.97
+  },
+  "daily.wav": {
+    "sha256": "a9c12d01b61ce7ed9b614beacbba846fee581db7933db9590b4be8e60b9d4370",
+    "ms": 319.0,
+    "peak": -7.4,
+    "rms": -20.67
+  },
+  "dodge.wav": {
+    "sha256": "2b05fe242c94ec14b661aa47b771d54f78fb4fe9050eeab2bff802292e351d9e",
+    "ms": 263.0,
+    "peak": -6.5,
+    "rms": -18.74
+  },
+  "gear.wav": {
+    "sha256": "86d787786308823fb32711b8202a7e1907e959edf58c55e25f97d331604f065d",
+    "ms": 245.0,
+    "peak": -7.5,
+    "rms": -22.58
+  },
+  "golem.wav": {
+    "sha256": "8efd76cc14b8b336f1c814f84b17c311a8c37f7099d52b074cdffc05628d2b9d",
+    "ms": 1020.0,
+    "peak": -6.4,
+    "rms": -24.31
+  },
+  "ignis.wav": {
+    "sha256": "22642a69b3638985bf717de7c7215ffc2c44922c981d33ab9b7f9a611faf31e1",
+    "ms": 990.0,
+    "peak": -7.8,
+    "rms": -24.5
+  },
+  "jump.wav": {
+    "sha256": "e8e02b1866dcfe0c32934f4f47948ab698bd608b404d3b15eb434d0e508359a2",
+    "ms": 224.0,
+    "peak": -7.7,
+    "rms": -21.4
+  },
+  "landing.wav": {
+    "sha256": "a043f6c6f339e2355f16b055f46acd0bc6809965ccb9614cbea548b94db6609e",
+    "ms": 250.0,
+    "peak": -7.0,
+    "rms": -20.83
+  },
+  "leviathan.wav": {
+    "sha256": "afec2ac928f8985e8aa6df6ee28f0bf0c95cdc68947414ee7bf0d7a72d151303",
+    "ms": 930.0,
+    "peak": -7.8,
+    "rms": -25.91
+  },
+  "metronome.wav": {
+    "sha256": "5614f921edec15566b64a779ea7bfb03d075ec328a362973fcf0386b236990f5",
+    "ms": 620.0,
+    "peak": -7.0,
+    "rms": -24.27
+  },
+  "sprint.wav": {
+    "sha256": "a2f2f7f1fa7b7acd04f3ef13c3fbecb040132144421845a372061651a096679c",
+    "ms": 170.0,
+    "peak": -8.5,
+    "rms": -22.5
+  },
+  "typhon.wav": {
+    "sha256": "2735edf5e67b37c806bf94e4d72dcdb0176a3c9cc661d55a9e132b8541db76cf",
+    "ms": 840.0,
+    "peak": -8.45,
+    "rms": -25.15
+  }
+}

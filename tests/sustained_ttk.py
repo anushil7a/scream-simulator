@@ -9,6 +9,7 @@ r=(R/'src/ServerScriptService/CombatRules.luau').read_text().split('\n',1)[1]
 helpers=b[b.index('local function audible('):b.index('local function restoreBot(')]
 evade=b[b.index('local function confirmBeamDodge('):b.index('local function combatChallenge(')]
 step=b[b.index('local function defenderBearing('):b.index('local function cast(')]
+step=b[b.index('local function beamVictory('):b.index('local function state(p,message,')]+step
 mode=b[b.index('local function sameCombatMode('):b.index('local function recordCredit(')]
 zone='\n'.join(x.replace('Layout.','Config.') for x in l.splitlines() if x.startswith('Layout.ZoneMin=') or x.startswith('Layout.ZoneMax='))
 assert zone
@@ -24,7 +25,7 @@ local VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local Attack=require('../src/ReplicatedStorage/Shared/SustainedAttack')
 local Adapter=require('../src/ServerScriptService/SustainedAttackAdapter')
 local Healing=require('../src/ReplicatedStorage/Shared/Healing')
-local Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),ObjectDestruction=false,HealQuietSeconds=Healing.QuietSeconds,EffectBroadcastRange=1000}
+local Config={VoiceCombat=VoiceCombat,Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),ObjectDestruction=false,HealQuietSeconds=Healing.QuietSeconds,EffectBroadcastRange=1000}
 function Config.GetSound()return {level=1}end
 function Config.PlayerKOXP()return 0 end
 local TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')
@@ -46,17 +47,17 @@ function Players:GetPlayerFromCharacter(character)
 end
 local workspace={Raycast=function(_,origin,delta,params)
  if sightRay then return sightRay(origin,delta,params) end
- if cover then return {Distance=3,Instance={GetAttribute=function()return nil end}} end
+ if cover then return {Distance=3,Position=V(1,2,3),Normal=V(0,0,-1),Instance={GetAttribute=function()return nil end}} end
 end}
 local VoiceEligibility={Allowed=function(s)return s==true end}
 local sustained=Adapter.new(Attack,VoiceCombat,function(origin,aim)return (aim-origin).Unit end)
 local dodgeCues,coverCues,evadedCues,bodyCues,missCues={},{},{},{},{}
 local visualRecipients,visualColor
 local colorReads=0
-local effect={FireClient=function(_,p,kind,humanoid,sequence,total)
+local effect={FireClient=function(_,p,kind,humanoid,sequence,total,normal)
  if kind=='BeamDodged' then table.insert(dodgeCues,{p,humanoid})
  elseif kind=='BeamBodyBlocked' then table.insert(bodyCues,{p,humanoid,sequence})
- elseif kind=='SustainedCover' then table.insert(coverCues,{p,sequence,clock,total})
+ elseif kind=='SustainedCover' then table.insert(coverCues,{p,sequence,clock,total,humanoid,normal})
  elseif kind=='SustainedEvaded' then table.insert(evadedCues,{p,sequence,clock})
  elseif kind=='SustainedNoHit' then table.insert(missCues,{p,sequence})
  elseif kind=='SustainedBeam' and visualRecipients then table.insert(visualRecipients,{p,total}) end
@@ -159,6 +160,7 @@ local function measure(level,targetLevel,power,kind,tier,phase,quiet,quantum)
  elseif kind=='cover' or kind=='midCover' then
   check(#coverCues==1 and coverCues[1][1]==attacker and coverCues[1][2]==1,'Missing/duplicate or public cover cue')
   check(coverCues[1][3]>=.4,'Cover cue emitted before two blocked ticks')
+  check(coverCues[1][5].Z==3 and coverCues[1][6].Z==-1,'Cover feedback lost wall position or normal')
   if kind=='midCover' then check(coverCues[1][4]==9 and coverCues[1][3]>=1,'Cover cue lost the last confirmed damage') end
  else
   check(#coverCues==0,'Non-cover resolver branch showed cover')
@@ -245,8 +247,8 @@ do
  blocker=instance('Part',a.Character);noCue('attacker character')
  blocker=instance('Part',b.Character);noCue('defender character')
  blocker=body
- ts.dodgingUntil=6;noCue('dodge');ts.premiumRoll=true;noCue('premium roll')
- ts.dodgingUntil=0;ts.premiumRoll=nil
+ ts.dodgingUntil=6;noCue('dodge')
+ ts.dodgingUntil=0
  ts.protectedUntil=6;noCue('spawn protection');ts.protectedUntil=0
  ts.testBaseline={};noCue('different combat mode');ts.testBaseline=nil
  ts.flight=true;noCue('flight');ts.flight=nil
@@ -254,9 +256,12 @@ do
  b.root.Position=v(Config.ZoneMax.X+1,3,z);noCue('safe area')
  b.root.Position=v(x+19,3,z+12);noCue('outside target volume')
  b.root.Position=pos
+ ts.dodgingUntil=5;resolve(a,5)
+ check(#bodyCues==3,'Expired dodge suppressed real body cover')
  blocker=nil
  ids,targets,packet=resolve(a,5)
- check(#bodyCues==2 and #ids==2 and targets['player:2'].humanoid==b.h and packet.length==54.75,'Unblocked beam changed damage eligibility or emitted cover')
+ check(#bodyCues==3 and #ids==2 and targets['player:2'].humanoid==b.h and packet.length==54.75,'Unblocked beam changed damage eligibility or emitted cover')
+ ts.dodgingUntil=0
  -- A shielded front avatar still blocks the far player's sight ray.
  local shooter=sessions[a]
  shooter.micReady=true;shooter.voiceEligibility=true;shooter.data={level=1};shooter.sustained=sustained.New()
@@ -275,6 +280,7 @@ do
  check(b.h.Health==480 and c.h.Health==480,'Shielded body block allowed damage')
  check(#bodyCues==1 and bodyCues[1][1]==b,'Shielded body block did not preserve private defender feedback')
  check(#coverCues==1 and coverCues[1][1]==a,'Body-blocked attacker did not receive the cover cue')
+ check(not coverCues[1][5] and not coverCues[1][6],'Body block created a wall ricochet')
  check(#missCues==0,'Body-blocked attacker received a generic miss')
  sightRay=nil;roster=nil
 end
@@ -325,6 +331,7 @@ if '--negative-controls' in sys.argv:
   ('effect:FireClient(p,"BeamBodyBlocked",h)','effect:FireClient(ctx.player,"BeamBodyBlocked",h)','Eligible body cover did not send one private defender cue'),
   ('ts.nextBeamBodyBlockCueAt=now+1','ts.nextBeamBodyBlockCueAt=now','Different beam bypassed defender cooldown'),
   ('elseif hit and h and now>=ts.dodgingUntil then','elseif hit and h then','Body cover cue leaked to dodge'),
+  ('elseif hit and h and now>=ts.dodgingUntil then','elseif hit and h and now>ts.dodgingUntil then','Expired dodge suppressed real body cover'),
   ('if blocker and blocker~=p and blocker~=ctx.player and blocker.Character==ancestor then','if ancestor:IsA("Model") then','Body cover cue leaked to geometry or NPC'),
  ]:
   assert old in code

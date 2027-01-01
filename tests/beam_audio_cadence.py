@@ -26,10 +26,11 @@ local function make()
  function(h,position,volume,pitch)h.volume=volume;h.pitch=pitch;updates+=1 end,function(h)h.dead=true;destroyed+=1 end)
  local calls,contextCalls,cueCalls=0,0,0;local passed={}
  local step=attackAudio.Step
- function attackAudio:Step(clock,dt,voice,calibrating)
-  calls+=1;table.insert(passed,{clock,dt,voice,calibrating});step(self,clock,dt,voice,calibrating)
+ function attackAudio:Step(clock,dt,voice,calibrating,threat)
+  calls+=1;table.insert(passed,{clock,dt,voice,calibrating});step(self,clock,dt,voice,calibrating,threat)
  end
- local gameplayAudio={SetContext=function()contextCalls+=1 end,Step=function()cueCalls+=1 end}
+ local gameplayAudio={enabled=true,SetContext=function()contextCalls+=1 end,Step=function()cueCalls+=1 end,ObserveMotion=function()end}
+ function p:GetAttribute()return nil end
 '''
 after_context='\n local function frame(dt)\n now+=dt\n'
 after_fragment=r'''
@@ -68,6 +69,19 @@ local f=make();f.seed();f.mix:Stop(1,0);f.frame(.01);check(f.handles[1].volume<.
 for i=1,16 do f.frame(.01)end
 check(f.handles[1].dead==true and f.mix.count==0,'Fade cleanup missed first eligible frame')
 f=make();f.seed();f.frame(.65);check(f.handles[1].dead==true,'Stall timeout cleanup failed')
+do
+ local test=make();test.seed()
+ academy.zoneBossCue='Leave the sweep lane'
+ for i=1,5 do test.frame(.016) end
+ check(test.handles[1].volume<.18 and test.handles[1].volume>.12,'Boss warning leaves no room in beam mix')
+ local low=test.handles[1].volume
+ academy.zoneBossCue=nil
+ test.frame(.016);check(test.handles[1].volume<=low+.001,'Beam rebounded on strike')
+ for i=1,14 do test.mix:Pulse(1,test.time(),{},false,10);test.frame(.016) end
+ check(test.handles[1].volume<=low+.001,'Beam rose over the impact transient')
+ for i=1,10 do test.mix:Pulse(1,test.time(),{},false,10);test.frame(.016) end
+ check(test.handles[1].volume>low and test.handles[1].volume<.4,'Warning recovery missing or too abrupt')
+end
 f=make();f.seed();f.mix:SetLevel('OFF');local n=f.counts();f.frame(.01);check(f.mix.count==0 and f.handles[1].dead,'OFF changed under cadence correction')
 print('PASS '..checks..' actual cadence and mixer assertions; synthetic frames only')
 '''

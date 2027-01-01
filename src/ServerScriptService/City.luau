@@ -448,11 +448,6 @@ local function oldTown(parent,x,z,index,walk,activities)
  for n=-2,2 do table.insert(walk,V(x+n*28,4,z+29));table.insert(walk,V(x+n*28,4,z-29)) end
  for _,dx in ipairs({-22,22}) do cafe(m,x+dx,z,Color3.fromRGB(132,77,61));tree(m,x+dx,z+12,false) end
  table.insert(activities,{position=V(x,4,z),kind="Browse"})
- for j=-2,2 do
-  local cf=CFrame.new(x+j*25,17,z+27)
-  part(m,"FestivalPennant",V(5,3,.12),cf,({cream,terra,Color3.fromRGB(81,144,147)})[(j+2)%3+1],Enum.Material.Fabric,false)
- end
- part(m,"FestivalString",V(120,.08,.08),V(x,18.5,z+27),iron,nil,false)
  sign(m,"CARRER DEL SOL",CFrame.new(x-60,6,z-48),19)
 end
 local function waterfrontHomes(parent,x,z,index,walk,activities)

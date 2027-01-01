@@ -22,11 +22,12 @@ do
   local p=ps[1];local s=sessions[p];local c,r,h=parts(p)
   assert(c and r and h and not s.flight,"Living grounded test player required")
   local chosen
-  for _,b in ipairs(bosses.bosses) do
+  local encounters=bosses:List(p)
+  for _,b in ipairs(encounters) do
    if b.spec.id==id then chosen=b end
   end
   assert(chosen,"Unknown boss")
-  for _,b in ipairs(bosses.bosses) do
+  for _,b in ipairs(encounters) do
    if b.warning then b.warning:Destroy();b.warning=nil end
    rules.Reset(b,b.spec,os.clock())
    b.readyAt=0
@@ -64,7 +65,7 @@ do
    chosen.root.CFrame=CFrame.new(chosen.center+Vector3.new(0,chosen.spec.aimHeight,0))*CFrame.Angles(0,chosen.motion.yaw,0)
    chosen.recoverUntil=now+3
    chosen.nextAttack=now
-   bosses.nextStep=0
+   chosen.owner.service.nextStep=0
    assert(bosses:Hit(chosen,p,1,now)==1,"Point-blank participant could not engage")
    bosses:Step(now)
    local strike=assert(chosen.strike,"Missing point-blank strike")
@@ -213,7 +214,7 @@ do
     local damage=health-h.Health
     print("BOSSQA_RESULT",id,mode,strike.style,strike.kind,"damage",damage,"shove",offset,"HP",h.Health,"ground",tostring(h.FloorMaterial))
     if gapMode then
-     assert(bosses:Valid(chosen,p,os.clock()),"Player left the encounter")
+     assert(bosses:List(p)==encounters and chosen.owner.service:Valid(chosen,p,os.clock()),"Player left the encounter")
      assert(damage==0 and s.dodgingUntil==0,"Safe gap inflicted damage")
     elseif mode=="dodge" then assert(damage==0 and offset<.25,"Dodge immunity regression")
     elseif mode=="melee" then assert(damage==chosen.spec.meleeDamage and offset>=strike.push-.3,"Expected balanced grounded melee displacement")

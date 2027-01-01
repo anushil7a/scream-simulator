@@ -114,6 +114,7 @@ def clear_old_planting_trim(finish_path):
 def apply_arena_guidance(server_dir):
     server = Path(server_dir).resolve()
     for name, old, replacement in (
+        ("Bootstrap.server", "PvP is active in the stadium arena", "PvP is active in Meridian Bowl"),
         ("CompactCity", 'station(-225,0,140,-330,120,"Watching the arena")',
          'station(Layout.MasterArenaCoach.X,Layout.MasterArenaCoach.Y,Layout.MasterArenaCoach.Z,Layout.MasterArenaCenter.X,Layout.MasterArenaCenter.Z,"Watching Meridian Bowl")'),
         ("Map10Finish", 'StadiumMarquee="COASTAL ARENA"', 'StadiumMarquee="AURELIA COLOSSEUM"'),

@@ -141,7 +141,7 @@ def builder_contract():
  function=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='inline')
  regex=next(n for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='REQUIRE' for t in n.targets))
  import re
- modules={name:R/f'src/ReplicatedStorage/Shared/{name}.luau' for name in ('Config','TrainingRules')}
+ modules={name:R/f'src/ReplicatedStorage/Shared/{name}.luau' for name in ('Config','TrainingRules','BeamStyle')}
  ns={'re':re,'client':R/'src/StarterPlayer/StarterPlayerScripts','MODULES':modules}
  exec(compile(ast.Module(body=[regex,function],type_ignores=[]),'actual_harness_resolver','exec'),ns)
  class Input:
@@ -152,7 +152,8 @@ def builder_contract():
  assert 'require(' not in result
  assert all(f'WaitForChild("{name}")' not in result for name in ('Shared','Config','TrainingRules'))
  assert (result.index('script.Destroying:Connect')<result.index('local Config=modules.Config')
-         <result.index('local TrainingRules=modules.TrainingRules')<result.index('Collection:GetInstanceAddedSignal'))
+         <result.index('if Config.ResonanceLayout then return end')<result.index('local TrainingRules=modules.TrainingRules')
+         <result.index('local beamStyle=modules.BeamStyle')<result.index('Collection:GetInstanceAddedSignal'))
  invalid=[resident.replace('WaitForChild("Shared")','WaitForChild("Wrong")'),resident.replace('WaitForChild("Config")','WaitForChild("Other")'),resident.replace('require(configModule)','require(otherModule)'),resident.replace('local configModule=shared:','local configModule=elsewhere:'),resident.replace('local Config=require(configModule)','configModule=other;local Config=require(configModule)')]
  invalid.extend(resident.replace(old,new) for old,new in [
   ('WaitForChild("TrainingRules")','WaitForChild("Other")'),
@@ -171,7 +172,7 @@ def builder_contract():
   try:ns['inline'](Input(resident))
   except RuntimeError:pass
   else:raise AssertionError(f'Missing bundled {missing} accepted')
- print('PASS 14 actual harness resolver assertions, including 11 rejected bindings')
+ print('PASS 15 actual harness resolver assertions, including 12 rejected bindings')
 
 if __name__=='__main__':
  if '--baseline' in sys.argv:

@@ -30,6 +30,7 @@ local labelWrites=0;local created={}
 Instance={new=function(class)
  local attrs={}
  local values={SetAttribute=function(_,k,v)attrs[k]=v end,GetAttribute=function(_,k)return attrs[k]end,ClassName=class,Destroy=function(self)self.destroyed=true end}
+ if class=="Part" then values.CastShadow=true end
  local node=setmetatable({}, {__index=values,__newindex=function(_,key,value)
   if class=="TextLabel" and key=="Text" then labelWrites+=1 end
   if key=="CFrame" and value.Position then values.Position=value.Position end
@@ -52,8 +53,17 @@ local service=Service.new({}, {
 })
 check(#service.bosses==#Catalog.Entries,"all catalog bosses constructed")
 for _,b in pairs(service.bosses) do
+ check(b.root.CastShadow==false,"Boss Core must not cast a shadow")
  check(b.model:GetAttribute("BossHealth")==b.spec.health and b.model:GetAttribute("BossMaxHealth")==b.spec.health,"initial authoritative HP")
 end
+local boundaries=0
+for _,node in ipairs(created) do
+ if node.Name=="Boundary" then
+  check(node.CastShadow==false,"Boss Boundary must not cast a shadow")
+  boundaries+=1
+ end
+end
+check(boundaries>0,"Boss boundary parts must be present")
 check(service.bosses[1].center.Y==32 and service.bosses[1].root.Position.Y==32+Catalog.Entries[1].aimHeight,"elevated boss ground/anchor")
 check(service.bosses[1].root.Transparency==1,"obsolete box body visible")
 local function nameplates()
@@ -107,13 +117,15 @@ for _,id in ipairs({"aurelia","typhon","golem"}) do
  check(actual==(id=="aurelia" and 13 or 0),"Stadium-only admission for "..id)
  ctx.inPvp=false
  ctx.level=b.spec.level-1
- check(service:Hit(b,challenger,13,now)==0,"Level gate lost for "..id)
+ Rules.Reset(b,b.spec,0)
+ check(service:Hit(b,challenger,13,now)==13,"Starter hit blocked for "..id)
+ check(b.credit[999].damage==0 and b.credit[999].at==now,"Under-level hit earned reward credit")
  Rules.Reset(b,b.spec,0);contexts[999]=nil;users[999]=nil;rewardIdentities[999]=nil
 end
 for _,b in ipairs(service.bosses) do
  service.nextStep=0
  local p=player(1,b,b.spec.level-1)
- check(not service:CanHit(b,p,1),"level gate")
+ check(service:CanHit(b,p,1),"all tiers may engage")
  contexts[1].level=b.spec.level
  check(service:CanHit(b,p,1),"eligible hit")
  contexts[1].position=b.center+Vector3.new(b.spec.radius+1,3,0)
@@ -141,6 +153,10 @@ for _,b in ipairs(service.bosses) do
   and service:RewardDeadlines(800)==nil,"reward deadlines are stable, private, and in the synced epoch")
  check(rewards[#rewards].coins+rewards[#rewards-1].coins<=b.spec.coins,"bounded coin pot")
  check(rewards[#rewards].xp+rewards[#rewards-1].xp<=b.spec.xp,"bounded XP pot")
+ local shares={}
+ for i=before+1,#rewards do shares[rewards[i].id]=rewards[i].xp end
+ check(shares[p.UserId]==math.floor(b.spec.xp*.6) and shares[q.UserId]==math.floor(b.spec.xp*.4),
+  "XP must follow damage even when the smaller contributor finishes")
  check(service:Hit(b,p,100,4)==0 and #rewards==before+2,"no duplicate KO")
  local respawn=4+Catalog.Respawn
  service:Step(respawn);check(b.health==hp,"respawn")
@@ -163,6 +179,46 @@ for _,b in ipairs(service.bosses) do
  check(not deadlines or deadlines[b.spec.id]==nil,"expired reward deadline retained")
  service:Hit(b,p,hp,expiry)
  check(#rewards==before+4 and rewards[#rewards].id==p.UserId and #cooldowns==noticesBefore+1,"repeat defeat must not extend reward cooldown")
+ check(rewards[#rewards].xp==b.spec.xp,"first eligible solo repeat must pay the full XP pot")
+ local testPlayer=player(88,b)
+ contexts[88].practice=true
+ service:Step(expiry+Catalog.Respawn+1)
+ check(service:Hit(b,testPlayer,hp,expiry+Catalog.Respawn+2)==hp,"practice could not defeat personal boss")
+ check(#rewards==before+4 and not service:RewardDeadlines(88),"practice paid rewards or spent real cooldown")
+ contexts[88]=nil
+end
+-- Every beam tier can participate. Damage before the reward level never
+-- unlocks XP, a cooldown or a larger share, even on a mid-fight level-up.
+for index,boss in ipairs(service.bosses) do
+ local spec=boss.spec
+ local now=600
+ local junior=player(4000+index,boss,1)
+ local ctx=contexts[junior.UserId]
+ for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100}) do
+  Rules.Reset(boss,spec,now);boss.readyAt=0;ctx.level=level
+  check(Rules.CanHit(boss,spec,level,spec.radius,now),"pure rules rejected a playable tier")
+  check(not Rules.CanHit(boss,spec,level,spec.radius+.01,now),"pure rules accepted out-of-range damage")
+  check(service:Hit(boss,junior,2,now)==2 and service:Hit(boss,junior,3,now+.2)==3,"tier contact")
+  local entry=boss.credit[junior.UserId]
+  check(entry and entry.damage==(level>=spec.level and 5 or 0),"reward threshold changed")
+  check(boss.model:GetAttribute("BossHealth")==spec.health-5,"continuous damage replication")
+ end
+ for _,invalid in ipairs({0,-1,0/0,math.huge,1.5,101,"1",false}) do
+  ctx.level=invalid
+  check(not service:CanHit(boss,junior,now),"invalid level admitted")
+  check(not Rules.CanHit(boss,spec,invalid,0,now),"pure rules accepted invalid level")
+  check(Rules.Hit(boss,spec,junior.UserId,ctx.identity,10,now,invalid)==0,"invalid level applied damage")
+ end
+ Rules.Reset(boss,spec,now);ctx.level=1
+ local before=#rewards
+ service:Hit(boss,junior,spec.health,now)
+ check(boss.health==0 and #rewards==before and not service:RewardDeadlines(junior.UserId),"junior KO paid or consumed cooldown")
+ Rules.Reset(boss,spec,now);boss.readyAt=0
+ service:Hit(boss,junior,spec.health*.6,now)
+ ctx.level=spec.level
+ service:Hit(boss,junior,spec.health,now+.5)
+ check(#rewards==before+1 and rewards[#rewards].coins==math.floor(spec.coins*.4),"pre-level damage inflated reward share")
+ Rules.Reset(boss,spec,now);boss.readyAt=0;boss.model:SetAttribute("BossRespawnAt",nil)
 end
 -- In a melee cadence slot, a close participant wins over the distant
 -- rotation target; if both are distant, the boss casts a ranged tell.
@@ -200,6 +256,7 @@ for _,b in ipairs(service.bosses) do
   check(b.strike.kind==style and (b.strike.push~=nil)==(i==2),"one melee and one ranged mode per boss: "..b.spec.id)
   check(b.model:GetAttribute("BossAttackKind")==style and b.model:GetAttribute("BossAttackStyle")==b.strike.style,"server animation cue semantics")
   check(b.model:GetAttribute("BossAttackStartAt")==b.model:GetAttribute("BossStateAt"),"shared server start clock")
+  check(type(b.model:GetAttribute("BossApproachAt"))=="number" and b.model:GetAttribute("BossApproachAt")<=b.model:GetAttribute("BossAttackStartAt"),"Missing outgoing patrol epoch")
   local before=#damage
   local impactShape=b.strike.shapes[1]
   local retreat=contexts[20].position
@@ -272,6 +329,7 @@ for index,mode in ipairs({"outside","protected","knocked","uncached character","
 end
 Rules.Reset(b,b.spec,0);b.readyAt=0;service.nextStep=0
 local insetWarningStyles={FaultLine=true,AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
+for _,style in {"Syncopation","GoldenFan","QuarryBreak","Riptide","EclipseChord"} do insetWarningStyles[style]=true end
 local function checkTopWarning(boss)
  local strike=boss.strike
  local legacy=strike.style=="PendulumSweep"
@@ -282,12 +340,16 @@ local function checkTopWarning(boss)
   if marker.Parent~=boss.warning then continue end
   count+=1
   local shape=strike.shapes[count]
+  check(marker:GetAttribute("BossMarkerIndex")==count,"Warning marker order not committed")
   local disk=shape.kind=="disk"
   local label=strike.style..(disk and " disk" or " bar")
   local rotation=marker.CFrame.Rotation
   check(marker.Name=="Hazard" and not marker.CanCollide and not marker.CanTouch and not marker.CanQuery
    and marker.Position.X==boss.center.X+shape.x and marker.Position.Z==boss.center.Z+shape.z,
    label.." changed marker placement or physics")
+  local flatDeck=boss.spec.id=="typhon" or boss.spec.id=="conductor"
+  check(math.abs(marker.Position.Y-boss.center.Y-(flatDeck and .03 or .5))<.0001,
+   label.." raised the inlay through the player or buried a warning")
   if disk then
    check(marker.Shape==Enum.PartType.Cylinder and marker.Size.X==.12
     and marker.Size.Y==shape.radius*2 and marker.Size.Z==shape.radius*2
@@ -500,6 +562,35 @@ for _,id in ipairs({"aurelia","typhon"}) do
  contexts[702]=nil;contexts[701]=nil
  Rules.Reset(boss,spec,2405)
 end
+-- An eligible replacement body shares the same session and earned damage.
+-- It was not present for the start of the telegraph.
+for _,pair in ipairs({true,false}) do
+ local boss=byId.metronome
+ local spec=boss.spec
+ Rules.Reset(boss,spec,2700);boss.motion=Motion.New();boss.turn=0;boss.recoverUntil=nil;service.nextStep=0
+ local original=player(711,boss)
+ local partner=player(712,boss)
+ service:Hit(boss,original,3,2702)
+ if pair then service:Hit(boss,partner,4,2702) end
+ service:Step(2702)
+ local warning=boss.warning
+ local shape=boss.strike.shapes[1]
+ local prior=#damage
+ local oldImpact=boss.model:GetAttribute("BossAttackImpactSerial")
+ original.Character=Instance.new("Model")
+ contexts[711].position=boss.center+Vector3.new(shape.x,3,shape.z)
+ contexts[712].position=contexts[711].position
+ service:Step(2702+spec.windup+.1)
+ if pair then
+  check(#damage==prior+1 and damage[#damage].p==partner,"Replacement avatar took an unwarned party hit")
+ else
+  check(#damage==prior and boss.model:GetAttribute("BossAttackImpactSerial")==oldImpact,
+   "Replacement avatar kept an unwarned solo strike")
+ end
+ check(warning.destroyed and boss.credit[711].damage==3,"Avatar replacement dropped earned credit or retained a hazard")
+ contexts[711]=nil;contexts[712]=nil
+ Rules.Reset(boss,spec,2705)
+end
 -- Point-blank directional attacks still commit a facing with their ground warning.
 for _,id in ipairs({"aurelia","typhon"}) do
  local boss=byId[id]
@@ -577,7 +668,7 @@ end
 -- casts still hit a stationary contributor and offer reachable escape gaps.
 do
  local spec=byId.ignis.spec
- for _,turn in ipairs({1,3,5}) do
+ for _,turn in ipairs({1,3,7}) do
   for _,offset in ipairs({2.6,-2.6}) do
    local x,z=-offset,23
    local pattern=Patterns.Build("ignis",turn,x,z,spec.radius,spec.moveLeash)
@@ -675,7 +766,8 @@ do
 end
 local captain=byId.leviathan.spec
 check(captain.name=="Seagull Siren Captain" and captain.level==70,"captain public name and exact level")
-check(captain.coins==95 and captain.xp==340,"captain unchanged reward pool")
+check(captain.coins==95 and captain.xp==1200,"captain reward pool")
+check(byId.conductor.spec.coins==110 and byId.conductor.spec.xp==1600,"conductor reward pool")
 check(captain.x==420 and captain.y==0 and captain.z==420 and captain.radius==38,"captain existing pier arena")
 for _,angle in ipairs({0,math.pi/4,math.pi/2,math.pi}) do
  local dx,dz=math.sin(angle),math.cos(angle)
@@ -697,6 +789,8 @@ for i,boss in ipairs(service.bosses) do
  local now=50000+i*(Catalog.Respawn+5)
  local finisher=player(601,boss)
  check(service:Hit(boss,finisher,13,now)==13 and boss.model:GetAttribute("BossHealth")==boss.spec.health-13,"hit replicated")
+ local hitDirection=boss.model:GetAttribute("BossHitDirection")
+ check(boss.model:GetAttribute("BossHitAt")==workspace:GetServerTimeNow() and (not hitDirection or math.abs(hitDirection.Magnitude-1)<.001),"authoritative reaction direction")
  check(service:Hit(boss,finisher,boss.spec.health+77,now+.1)==boss.spec.health-13,"lethal hit clamps overkill")
  check(boss.model:GetAttribute("BossHealth")==0 and boss.model:GetAttribute("BossMaxHealth")==boss.spec.health,"defeat replicated")
  service:Step(now+1+Catalog.Respawn)
@@ -757,7 +851,7 @@ for _,id in ipairs({"metronome","conductor"}) do
  local boss
  for _,candidate in ipairs(isolated.bosses) do if candidate.spec.id==id then boss=candidate;break end end
  local challenger=player(610,boss)
- for turn,variant in ipairs({0,1,0,-1,1}) do
+ for turn,variant in ipairs({0,1,2,-1,1}) do
   local now=960+(turn-1)*boss.spec.interval
   local ctx=contexts[610]
   local close=variant==-1
@@ -768,6 +862,9 @@ for _,id in ipairs({"metronome","conductor"}) do
   check(strike and strike.serial==turn and boss.turn==turn,"Fallback changed the encounter cadence or serial: "..id)
   if close then
    check(strike.kind=="Melee","A reachable melee turn was skipped: "..id)
+  elseif variant==2 then
+   local style=id=="metronome" and "Syncopation" or "EclipseChord"
+   check(strike.kind=="Ranged" and strike.style==style,"Ranged fallback repeated a warning variant: "..id.." turn "..turn)
   else
    local shape=strike.shapes[1]
    local offset=id=="metronome" and shape.angle-math.atan2(strike.aimX,strike.aimZ)
@@ -790,6 +887,115 @@ for _,id in ipairs({"metronome","conductor"}) do
   end
  end
 end
+-- Hits run more frequently than the ten-Hz AI pass. A new hit just beyond
+-- the idle cutoff must not inherit a depleted bar or a prior warning.
+for index,boss in ipairs(service.bosses) do
+ local t=9000+index*100
+ local hp=boss.spec.health
+ Rules.Reset(boss,boss.spec,t);boss.readyAt=0;boss.recoverUntil=nil
+ service.nextStep=0
+ local prior=player(5000+index,boss)
+ local newcomer=player(5100+index,boss)
+ local rewarded=#rewards
+ check(service:Hit(boss,prior,hp-1,t)==hp-1,"Could not stage idle boundary")
+ service:Step(t+Catalog.ResetAfter)
+ local warning=boss.warning
+ check(boss.health==1 and warning and boss.strike,"Exact idle boundary expired early")
+ local nextHit=t+Catalog.ResetAfter+.05
+ service:Step(nextHit)
+ check(service:Hit(boss,newcomer,2,nextHit)==2 and boss.health==hp-2,"Stale health survived the idle cutoff")
+ check(boss.model:GetAttribute("BossHealth")==hp-2 and not boss.warning and warning.destroyed
+  and not boss.strike and boss.phase~="Windup" and #boss.targets==0,"Old attack survived idle re-entry")
+ check(not boss.credit[prior.UserId] and boss.credit[newcomer.UserId].damage==2 and #rewards==rewarded,
+  "Old damage leaked through the idle cutoff")
+ service:Step(nextHit+.2)
+ check(not boss.strike and #boss.targets==1 and boss.targets[1].player==newcomer,"Fresh participant inherited a strike")
+end
+-- Third ranged turn. Commit one telegraph per shape and charge only once,
+-- even when a stationary player is inside overlapping hazards.
+do
+ local variants={
+  metronome={"Syncopation",2,"Step between beats"},aurelia={"GoldenFan",3,"Move between rays"},
+  golem={"QuarryBreak",3,"Leave the slabs"},typhon={"DrumRoll",4,"Sidestep the drums"},
+  ignis={"CinderTrail",5,"Leave the embers"},leviathan={"Riptide",2,"Clear the X"},
+  conductor={"EclipseChord",3,"Slip between spokes"},
+ }
+ local n=0
+ for _,spec in Catalog.Entries do
+  local style,count,hint=table.unpack(variants[spec.id])
+  local room=spec.radius-spec.moveLeash-.5
+  check(Patterns.Build(spec.id,5,4,8,18,4).style~=style,"Unsuitable custom preview used oversized variant")
+  for _,radius in {22,spec.radius} do
+   local room=radius-spec.moveLeash-.5
+   for _,distance in {0,3,10,room*.7,room-2,radius+spec.moveLeash} do
+    for heading=1,12 do
+     local a=heading*math.pi/6
+     local x,z=math.sin(a)*distance,math.cos(a)*distance
+     local attack=Patterns.Build(spec.id,5,x,z,radius,spec.moveLeash)
+     check(attack.style==style and #attack.shapes==count,"Missing third ranged pattern: "..spec.id)
+     check(attack.kind=="Ranged" and not attack.push,"Variant altered damage or push class")
+     check(Patterns.Build(spec.id,11,x,z,radius,spec.moveLeash).style==style,"Variant did not recur")
+     if distance<=room-2 then
+      check(Patterns.Hits(attack,x,z),"Variant missed stationary player: "..style)
+      -- At most eight studs (0.5s of unboosted walking). Require a full
+      -- stud past the danger edge, with no need to exit the combat ring.
+      local safe=false
+      for index=0,32*8-1 do
+       local t=index%32*math.pi/16
+       local steps=math.floor(index/32)+1
+       local tx,tz=x+math.sin(t)*steps,z+math.cos(t)*steps
+       if tx^2+tz^2>room^2 then continue end
+       local clear=true
+       for _,shape in attack.shapes do
+        local larger=table.clone(shape)
+        if larger.kind=="disk" then larger.radius+=1 else larger.length+=2;larger.width+=2 end
+        if Patterns.Contains(larger,tx,tz) then clear=false;break end
+       end
+       if clear then safe=true;break end
+      end
+      check(safe,"No walking escape for "..style.." at "..distance)
+     end
+     for _,shape in attack.shapes do
+      if shape.kind=="disk" then
+       check(shape.radius>0 and math.sqrt(shape.x^2+shape.z^2)+shape.radius<=room+.001,"Disk escaped: "..style)
+      else
+       check(shape.length>0 and shape.width>0,"Empty bar")
+       for _,sx in {-1,1} do for _,sz in {-1,1} do
+        local dx,dz=sx*shape.width*.5,sz*shape.length*.5
+        local tx=shape.x+math.cos(shape.angle)*dx+math.sin(shape.angle)*dz
+        local tz=shape.z-math.sin(shape.angle)*dx+math.cos(shape.angle)*dz
+        check(tx*tx+tz*tz<=room*room+.001,"Corner escaped: "..style)
+       end end
+      end
+     end
+    end
+   end
+  end
+  local battle=Service.new({},service.callbacks)
+  local boss
+  for _,candidate in battle.bosses do if candidate.spec.id==spec.id then boss=candidate end end
+  local attacker=player(930,boss)
+  for turn=1,3 do
+   local now=100+spec.interval*(turn-1)
+   contexts[930].position=boss.center+Vector3.new(0,3,math.min(18,room-3))
+   battle:Hit(boss,attacker,1,now);battle:Step(now)
+   local strike=boss.strike
+   check(strike and strike.kind=="Ranged" and (strike.style==style)==(turn==3),"Wrong attack sequence: "..spec.id)
+   if turn==3 then
+    checkTopWarning(boss)
+    check(boss.warning:GetAttribute("BossAttackHint")==hint and boss.warning:GetAttribute("BossMarkerCount")==count,"Variant lost escape cue")
+    check(boss.model:GetAttribute("BossAttackStyle")==style and strike.at==now+spec.windup,"Variant desynced from tell")
+   end
+   local previous=#damage
+   battle:Step(now+spec.windup+.05)
+   if turn==3 then
+    check(#damage==previous+1 and damage[#damage].amount==spec.damage and not boss.warning,"Variant impact must hit once and clean up")
+   end
+  end
+  n+=1
+ end
+ check(n==7,"Missing boss variant")
+end
 print("Boss service: "..checks.." assertions passed (mocked)")
 '''
 def run_service(source, expected=None, pattern_source=patterns):
@@ -809,8 +1015,23 @@ def run_service(source, expected=None, pattern_source=patterns):
 
 run_service(service)
 if '--negative-controls' in sys.argv:
+    run_service(service.replace('math.min(1,entry.damage/b.spec.health)', '.5'),
+                'XP must follow damage even when the smaller contributor finishes')
+    run_service(service.replace('if committed and b.strike.characters[id]~=p.Character then committed[id]=nil end',''),
+                'Replacement avatar took an unwarned party hit')
+    run_service(service.replace('\n  resetIdle(b,now)\n  local actual=', '\n  local actual='),
+                'Stale health survived the idle cutoff')
+    run_service(service.replace('now-b.lastHit<=Catalog.ResetAfter','now-b.lastHit<Catalog.ResetAfter'),
+                'Exact idle boundary expired early')
+    run_service(service.replace('not Rules.ValidLevel(c.level)', 'c.level<b.spec.level'),
+                'Starter hit blocked for aurelia')
+    run_service(service.replace('damage,now,c.level)', 'damage,now,b.spec.level)'),
+                'Under-level hit earned reward credit')
     run_service(service, 'Metronome sweep missed its stationary target on turn 2',
                 patterns.replace('lane(offset,5,a+(across and math.pi/2 or 0))','lane(0,5,a+(across and math.pi/2 or 0))'))
+    run_service(service, 'Variant missed stationary player: Riptide',
+                patterns.replace('lane(-depth*math.sin(angle),4,a+angle)','lane(depth*math.sin(angle),4,a+angle)'))
+    run_service(service.replace('QuarryBreak="Leave the slabs"', 'QuarryBreak="Wrong hint"'), 'Variant lost escape cue')
     golem_lane='lane(math.clamp(x,-maxOffset,maxOffset),6,0)'
     assert patterns.count(golem_lane)==1
     run_service(service, 'Golem Fault-line missed the stationary diagonal challenger',
@@ -921,7 +1142,11 @@ local callbacks
 local V=Vector3.new
 Vector3.zero=V(0,0,0)
 RaycastParams={new=function()return {}end};Enum.Material.Air=2;Enum.RaycastFilterType={Exclude=1}
-local script={Parent={BossService="BossService",BossKnockback="BossKnockback"}};local workspace={ScreamSimulatorWorld={}}
+local script={Parent={BossRooms="BossRooms",BossKnockback="BossKnockback"}}
+local sessions={};local fixture=false
+local function parts(p)return {},p.root,p.h end
+local partyRemote={}
+local function remote(name)check(name=="Party","Wrong boss room remote");return partyRemote end
 local shoves,query,cover=0,nil,false
 local require=function(name)
  if name=="BossKnockback" then return {Target=function(_,_,_,_,params,_,inWorld)
@@ -929,16 +1154,22 @@ local require=function(name)
   assert(inWorld(V(3,3,3)) and not inWorld(V(50,3,0)),"world guard")
   shoves+=1;return query
  end} end
- assert(name=="BossService");return {new=function(_,cb)callbacks=cb;return {}end}
+ assert(name=="BossRooms","Bosses bypassed private rooms")
+ return {new=function(channel,active,resolve,cb)
+  check(channel==partyRemote and active==sessions and resolve==parts,"Boss room dependencies changed")
+  callbacks=cb
+  return {roster={}}
+ end}
 end
 local function audible(c,origin,target,model)assert(c and origin and target and model);return not cover end
 local Config={CompactCity=true,HealQuietSeconds=12,MapMin=V(-30,-10,-30),MapMax=V(30,30,30),InArena=function(p)return p.arena end}
-local sessions={};local fixture=false
 local Players={GetPlayerByUserId=function(_,id)return id end}
-local function canDamageBots(s)return s~=nil and not s.flight and (s.testBaseline==nil or fixture)end
-local function parts(p)return {},p.root,p.h end
-local rewards={coins=0,xp=0};local function coins(_,n)rewards.coins+=n;return n end;local function xp(_,n)rewards.xp+=n;return n end
-local notices={};local function state(_,message,_,urgent,key)if message then table.insert(notices,{message=message,urgent=urgent,key=key}) end end
+local function canDamageBots(s)return s~=nil and not s.flight and s.testBaseline==nil end
+local function privatePve(p,s)return s and not s.flight and not s.grouped and s.testBaseline and (fixture or p.tools) end
+local rewards={coins=0,xp=0};local paid={}
+local function coins(p,n)rewards.coins+=n;paid.coins=p;return n end
+local function xp(p,n)rewards.xp+=n;paid.xp=p;return n end
+local notices={};local function state(p,message,_,urgent,key)if message then table.insert(notices,{player=p,message=message,urgent=urgent,key=key}) end end
 local ejected=0;local knockoutSource
 local function eject(_,_,name)ejected+=1;knockoutSource=name end
 local cues={};local effect={FireClient=function(_,player,kind,humanoid)cues[#cues+1]={player,kind,humanoid,humanoid.Health}end}
@@ -961,6 +1192,9 @@ sessions[p].flight=true;check(callbacks.rewardIdentity(p)==nil,"flight mode can 
 sessions[p].flight=nil
 sessions[p].testBaseline={};check(callbacks.context(p,1)==nil,"live test-mode isolation")
 check(callbacks.rewardIdentity(p)==nil,"test profile can collect live contribution")
+p.tools=true
+check(callbacks.context(p,1).practice==true and callbacks.rewardIdentity(p)==identity,"Authorized solo tester lost boss participation")
+p.tools=nil
 fixture=true;check(callbacks.context(p,1)~=nil,"guarded local fixture usable")
 fixture=false;sessions[p].testBaseline=nil;sessions[p].protectedUntil=10
 check(callbacks.context(p,1)==nil,"protected state admission")
@@ -973,12 +1207,15 @@ sessions[p].knockedUntil=nil
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100,"protected players unharmed")
 check(#cues==0,"Spawn protection showed a boss result")
 sessions[p].protectedUntil=0;sessions[p].dodgingUntil=10
+local counters={}
+sessions[p].records={Add=function(_,key)counters[key]=(counters[key] or 0)+1 end}
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100,"dodge avoids hazard")
 check(#cues==1 and cues[1][1]==p and cues[1][2]=="BossDodged" and cues[1][3]==p.h
  and shoves==0 and not sessions[p].nextHeal,"Effective boss dodge missed its private cue or changed combat")
 table.clear(cues)
 cover=true;callbacks.damage(p,20,1,boss,melee)
 check(#cues==0,"Taking cover during a roll showed a false boss dodge")
+check(counters.dodges==1,"Cover counted as a successful evade")
 sessions[p].dodgingUntil=0;cover=true
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100 and shoves==0,"cover blocks melee damage and shove")
 check(#cues==0,"Blocked, protected or dodged attack showed a hit")
@@ -1004,9 +1241,18 @@ check(#notices==2 and notices[2].message=="Boss defeated · Reward cooldown 2s"
  and notices[2].key==nil and not notices[2].urgent,"cooldown notice states remaining time without reward priority")
 check(rewards.coins==10 and rewards.xp==31,"cooldown notice cannot credit XP or coins")
 sessions[p].testBaseline={}
+callbacks.reward(p,{name="Boss",coins=35,xp=100},.31)
+check(counters.bossWins==1,"Practice or ineligible boss recorded a win")
 callbacks.rewardCoolingDown(p,{name="Boss"},1.25)
 check(#notices==2,"test session must not show the ordinary reward cooldown")
 sessions[p].testBaseline=nil
+local helper={}
+callbacks.resident(p,{player=helper,coins=2,xp=1})
+check(rewards.coins==12 and rewards.xp==32 and paid.coins==helper and paid.xp==helper,"NPC share missed its recipient")
+check(#notices==3 and notices[3].player==helper and notices[3].message=="Assist · +1 XP · +2 coins"
+ and not notices[3].key,"NPC assist was not private to its recipient")
+callbacks.resident(p,{player=p,coins=1,xp=2})
+check(rewards.coins==13 and rewards.xp==34 and paid.coins==p and paid.xp==p and #notices==3,"Owner share duplicated an assist notice")
 p.root.Position.arena=true;check(callbacks.context(p,1).inPvp==true,"Arena context did not reach encounter-specific admission")
 check(callbacks.rewardIdentity(p)==identity,"arena entry erased a prior reward owner")
 sessions[p]=nil;check(callbacks.rewardIdentity(p)==nil,"departed session can collect")
@@ -1027,6 +1273,13 @@ def run_adapter(adapter, expected=None):
         print(result.stdout,end='')
 run_adapter(block)
 if '--negative-controls' in sys.argv:
+    for original,mutated,reason in (
+        ('remote("Party"),sessions,parts','remote("Party"),{},parts','Boss room dependencies changed'),
+        ('local p=grant.player','local p=owner','NPC share missed its recipient'),
+        ('if p~=owner then state','if true then state','Owner share duplicated an assist notice'),
+    ):
+        assert block.count(original)==1
+        run_adapter(block.replace(original,mutated),reason)
     source_call='eject(p,h,boss.spec.name)'
     assert block.count(source_call)==1
     run_adapter(block.replace(source_call,'eject(p,h)'),'Boss knockout omitted its authoritative source')
@@ -1037,22 +1290,22 @@ if '--negative-controls' in sys.argv:
     assert block.count(dodge_cue)==1
     run_adapter(block.replace(dodge_cue,''),'Effective boss dodge missed its private cue or changed combat')
     cover_gate='   if not audible(c,boss.root.Position,r.Position,boss.model) then return end\n'
-    dodge_gate='   if now<s.dodgingUntil then\n'+dodge_cue+'    return\n   end\n'
+    dodge_gate='   if now<s.dodgingUntil then\n    if s.records then s.records:Add("dodges") end\n'+dodge_cue+'    return\n   end\n'
     assert block.count(cover_gate+dodge_gate)==1
     run_adapter(block.replace(cover_gate+dodge_gate,dodge_gate+cover_gate),'Taking cover during a roll showed a false boss dodge')
     early=block.replace(cue,'').replace('   if not audible(c,boss.root.Position',cue+'   if not audible(c,boss.root.Position')
     assert early!=block
     run_adapter(early,'Effective boss dodge missed its private cue or changed combat')
-assert 'add("boss:"..boss.spec.id,{boss=boss})' in server
+assert 'add("boss:"..boss.spec.id,{boss=boss,bossContact=sample})' in server
 assert 'dealt+=bosses:Hit(target.boss,p,hit.damage,now)' in server
 assert 'bosses:Hit(boss,p,sound.damage,now)' in server
 assert 'if bosses then bosses:Step(now) end' in server
 print('Boss sustained/legacy/heartbeat wiring source contracts passed')
 
-dodge=(root/'src/ServerScriptService/DodgeMotion.luau').read_text()
+dodge=(root/'src/ReplicatedStorage/Shared/DodgeMotion.luau').read_text()
 shove=(root/'src/ServerScriptService/BossKnockback.luau').read_text()
 motion_setup=r'''
-local script={Parent={DodgeMotion="DodgeMotion"}}
+local game={GetService=function(_,name)assert(name=="ReplicatedStorage");return {Shared={DodgeMotion="DodgeMotion"}}end}
 local function require(name)assert(name=="DodgeMotion");return DodgeMotion end
 '''
 motion_tests=r'''

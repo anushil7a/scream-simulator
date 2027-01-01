@@ -77,18 +77,18 @@ function Reactor.new(parent)
  -- Retain the existing threshold/progress track as a truthful instantaneous input cue.
  local track=frame("Track",UDim2.new(1,-20,0,3),UDim2.new(0,10,1,-5),theme.Well,root)
  local fill=frame("Fill",UDim2.fromScale(0,1),UDim2.new(),theme.Edge,track)
- local self={root=root,text=text,fill=fill,track=track,bars=bars,history=history,elapsed=0}
- function self:DockTrack(button)
-  local parent=button or root
-  if track.Parent==parent then return end
+ local reactor={root=root,text=text,fill=fill,track=track,bars=bars,history=history,elapsed=0}
+ function reactor:DockTrack(button)
+  local targetParent=button or root
+  if track.Parent==targetParent then return end
   -- The Cast face owns the live input rail. Its lower rail still shows attack/cooldown time.
   track.Position=button and UDim2.fromOffset(10,3) or UDim2.new(0,10,1,-5)
-  track.Parent=parent
+  track.Parent=targetParent
  end
  local heights=table.create(#bars,2)
  local lastPower,lastReduced,lastEnabled=0,false,false
  local samplesToClear=0
- function self:Step(power,dt,reduced,enabled)
+ function reactor:Step(power,dt,reduced,enabled)
   power=Reactor.Power(power)
   reduced=not not reduced;enabled=not not enabled
   local powerChanged=power~=lastPower
@@ -122,6 +122,6 @@ function Reactor.new(parent)
   end
   lastPower,lastReduced,lastEnabled=power,reduced,enabled
  end
- return self
+ return reactor
 end
 return Reactor

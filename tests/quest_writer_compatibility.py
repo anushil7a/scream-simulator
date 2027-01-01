@@ -32,7 +32,17 @@ local n=0;local function check(ok,message)assert(ok,message);n+=1 end
 local ids={nick=true,garden=true,beach=true,delivery=true,crowd=true,sprint=true,dodge=true,arena=true}
 local legacyCount=0
 for _,q in ipairs(oldConfig.Quests)do
- if ids[q.id] then local current=Config.GetQuest(q.id);check(current.goal==q.goal and current.xp==q.xp and current.coins==q.coins and current.event==q.event,'Legacy reward/catalog parity changed');legacyCount+=1 end
+ if ids[q.id] then
+  local current=Config.GetQuest(q.id)
+  check(current.goal==q.goal and current.event==q.event,'Legacy quest progress semantics changed')
+  if q.id=='beach' then
+   check(q.goal==6 and q.xp==100 and q.coins==50 and current.xp==130 and current.coins==60,
+    'Unexpected change to historic or current bottle payout')
+  else
+   check(current.xp==q.xp and current.coins==q.coins,'Legacy reward/catalog parity changed')
+  end
+  legacyCount+=1
+ end
 end
 check(legacyCount==8,'Historical catalog lost original IDs')
 local function moduleFor(old) return old and oldProfileFactory() or loadProfiles() end
@@ -80,6 +90,22 @@ for _,id in ipairs({'practice_beams','arena_assist'})do
  release(nextCandidate,nextData)
  check(durable.coins==2*q.coins and durable.quests.garden.claimed,'Mixed writer replay not durably demonstrated')
  print('REPRO',id,'historical acquisition erases claim; coins',q.coins,'->',durable.coins,'XP callback total',earned)
+end
+-- A prior writer may have already settled the former price. Preserve it
+-- without a second payout. Only an outstanding claim gets today's amount.
+for _,settled in {false,true} do
+ durable=P.Default();durable.availableQuests.beach=true
+ durable.quests.beach={progress=6,claimed=settled}
+ durable.coins=settled and 50 or 0
+ earned=0
+ local old=moduleFor(true);release(old,acquire(old))
+ local current=moduleFor(false);local data=acquire(current)
+ local session=attach(data);claim(p,session,'beach');claim(p,session,'beach')
+ check(data.coins==(settled and 50 or 60) and earned==(settled and 0 or 130) and data.quests.beach.claimed,
+  'Repricing replayed or lost the bottle quest')
+ release(current,data)
+ old=moduleFor(true);release(old,acquire(old))
+ check(durable.quests.beach.claimed and durable.coins==data.coins,'Prior writer forgot the settled bottle claim')
 end
 print('PASS',n,'writer compatibility assertions; exact pinned historical persistence/catalog, fake store and reward callbacks; not full historical server or deployment safety')
 """
@@ -133,9 +159,22 @@ local function verify(data,seed,stage)
  assert(type(data.gearOwned)=="table" and data.gearOwned.MosaicMic==seed.gearOwned.MosaicMic,
   'Writer lost earned Mosaic Studio Mic at '..stage)
  assert(data.gearEquipped==seed.gearEquipped,'Writer changed equipped gear at '..stage)
+ assert(data.schemaVersion==6 and data.legacyProgress and data.legacyProgress.level==215,'Writer changed migration state at '..stage)
+ for key,value in pairs(seed.records) do
+  assert(data.records and data.records[key]==value,'Writer lost personal record '..key..' at '..stage)
+ end
+ local book=data.bossMastery
+ assert(book and book.medals.typhon and book.weekly.typhon and book.week==42 and book.crowns==7,'Writer lost mastery at '..stage)
+ local marks=data.journey
+ assert(marks and marks.entry and marks.route=='Voice' and marks.success and marks.hall,'Writer lost journey at '..stage)
 end
 for _,kind in ipairs({'partial','completed-unclaimed','claimed','discovered-only'}) do
  local seed=P.Default();seed.coins=577;seed.level=20;seed.xp=7
+ seed.legacyProgress={level=215,xp=8,sound='TinyAah'}
+ seed.bossMastery={medals={typhon=true},weekly={typhon=true},week=42,crowns=7}
+ seed.journey={entry=true,route='Voice',success=true,hall=true}
+ seed.records={casts=13,connects=8,damage=92.25,best=13.75,dodges=7,bossWins=4,trainerWins=3,pvpWins=2,assists=1,
+  duels=5,duelWins=3,duelDraws=1,dashStandard=18430,dashBoosted=10985,precision=1,chain=3,tempo=2}
  assert(Config.Gear.Act(seed,"Megaphone","buy"))
  assert(Config.Gear.Act(seed,"MosaicMic","buy"))
  assert(seed.coins==177 and seed.megaphoneOwned and seed.gearOwned.MosaicMic and seed.gearEquipped=="MosaicMic")
@@ -196,6 +235,9 @@ def main():
     hall_checks=r"""
 assert(#probeConfig.Quests==0 and probeConfig.GetQuest("garden")==nil,"Hall offered a City quest")
 local seed=P.Default();seed.coins=177;seed.level=20;seed.xp=7
+seed.bossMastery={medals={golem=true},weekly={golem=true},week=47,crowns=4}
+seed.journey={entry=true,route='Hold',boss=true}
+seed.records={dashBoosted=10530,duels=3,duelWins=1,duelDraws=1,damage=67.25,best=8.75}
 local partial,completed,claimed,sprint="garden","beach","arena_assist","sprint"
 local states={partial,completed,claimed,sprint}
 for _,id in ipairs(states) do seed.availableQuests[id]=true end
@@ -213,6 +255,11 @@ local function verify(profile)
  assert(quests[claimed] and quests[claimed].progress==1 and quests[claimed].claimed,"Hall changed a claimed City reward")
  assert(quests[sprint]==nil,"Hall started a discovery-only City quest")
  assert(profile.coins==177 and profile.level==20 and profile.xp==7,"Hall changed unrelated economy")
+ assert(profile.schemaVersion==6 and not profile.legacyProgress,"Hall changed archive or schema")
+ assert(profile.records.dashBoosted==10530 and profile.records.duelWins==1 and profile.records.duelDraws==1
+  and profile.records.damage==67.25 and profile.records.best==8.75,"Hall lost personal records")
+ assert(profile.bossMastery.medals.golem and profile.bossMastery.weekly.golem and profile.bossMastery.crowns==4,"Hall lost mastery")
+ assert(profile.journey.route=="Hold" and profile.journey.boss,"Hall lost journey")
 end
 durable=seed;now+=10;clock+=10
 local hall,allowed=probe.Load(7);assert(allowed,"Hall simulation did not acquire its fake lease")
@@ -260,6 +307,9 @@ print("PASS Hall round trip preserves four City quest states and economy while t
             assert not ok and 'Writer altered quest' in output,output
             print('PASS negative control:',name)
         for old,new,reason in (
+            ('copyRecords(data.records,raw.records)','data.records={}','Writer lost personal record'),
+            ('data.bossMastery=book','data.bossMastery=nil','Writer lost mastery'),
+            ('data.journey=marks','data.journey=nil','Writer lost journey'),
             ('data.megaphoneOwned=raw.megaphoneOwned==true','data.megaphoneOwned=false','Writer lost earned Megaphone'),
             ('Config.Gear.Sanitize(data,raw)','data.gearOwned={};data.gearEquipped=raw.gearEquipped','Writer lost earned Mosaic Studio Mic'),
             ('Config.Gear.Sanitize(data,raw)','Config.Gear.Sanitize(data,raw);data.gearEquipped=nil','Writer changed equipped gear'),

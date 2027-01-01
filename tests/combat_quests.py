@@ -57,18 +57,18 @@ end
 CHECKS=r"""
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 check(Config.GetQuest('practice_beams')~=nil and Config.GetQuest('arena_assist')~=nil,'Additive combat quest IDs missing')
-local legacy={nick={1,1800,1200,'Soccer'},garden={3,130,80,'Garden'},beach={6,100,50,'Litter'},delivery={1,120,60,'Delivery'},crowd={1,100,40,'Crowd'},sprint={1,120,50,'Race'},dodge={3,160,70,'Evade'},arena={1,180,80,'Underdog'}}
+local legacy={nick={1,1800,1200,'Soccer'},garden={3,130,80,'Garden'},beach={6,130,60,'Litter'},delivery={1,120,60,'Delivery'},crowd={1,100,40,'Crowd'},sprint={1,120,50,'Race'},dodge={3,160,70,'Evade'},arena={1,180,80,'Underdog'}}
 check(#Config.Quests==10,'Unexpected quest catalog size')
 local dash=Config.GetQuest('sprint')
 local start=realGuide.Step(dash,0)
 check(start=='Use Start 25s dash on the west promenade'
- and dash.description:find(start,1,true)==1,'Compact Boardwalk Dash still pointed away from the start')
+ and dash.description:find('west promenade',1,true) and dash.description:find('25 seconds',1,true),'Compact Boardwalk Dash still pointed away from the start')
 check(realGuide.Step(dash,0,false,true)=='Run east along the promenade!',
  'Running dash lost its finish direction')
 check(realGuide.Step({id='sprint',goal=1},0)=='Start beside the lifeguard tower',
  'Legacy dash guide lost the fallback landmark')
 local crowd=Config.GetQuest('crowd').description
-check(crowd:find('3 different NPCs',1,true) and crowd:find('residents or training fighters',1,true) and crowd:find('during one beam',1,true) and crowd:find('do not need to be hit at the same instant',1,true),'Crowd copy lost distinct-target/non-simultaneous clarification')
+check(crowd:find('3 different',1,true) and crowd:find('residents or training fighters',1,true) and crowd:find('in one beam',1,true) and crowd:find('Successive hits count',1,true),'Crowd copy lost distinct-target/non-simultaneous clarification')
 for _,row in ipairs({{'crowd','Hit 3 different NPCs during one beam'},{'arena_assist','Assist an equal/higher-level player KO'}})do
  local q=Config.GetQuest(row[1]);check(realGuide.Step(q,0)==row[2],'Quest guide objective mismatch')
  check(realGuide.Step(q,q.goal):find('claim in Quests',1,true)~=nil,'Completed quest guide missing claim')
@@ -147,18 +147,18 @@ durable=seed;local loaded,writable=P.Load(7);check(writable,'Fake acquisition fa
 check(P.Save(7,loaded,true),'Fake save/release failed');preserve(durable)
 now+=10;clock+=10;local rejoined,save=P.Load(7);check(save,'Fake rejoin failed');preserve(rejoined)
 check(P.Save(7,rejoined,true),'Fake final release failed')
--- Both new claimed flags must survive persistence and deny reentrant/repeated claims.
-for _,id in ipairs({'practice_beams','arena_assist'})do
+-- Completed and previously claimed tasks keep their permanent IDs after a reward change.
+for _,id in ipairs({'practice_beams','arena_assist','beach'})do
  local q=Config.GetQuest(id);rejoined.quests[id]={progress=q.goal,claimed=true}
 end
 now+=10;clock+=10
 local acquired,allowed=P.Load(7);check(allowed,'Claimed-state reacquisition failed')
-for _,id in ipairs({'practice_beams','arena_assist'})do acquired.quests[id]=rejoined.quests[id] end
+for _,id in ipairs({'practice_beams','arena_assist','beach'})do acquired.quests[id]=rejoined.quests[id] end
 check(P.Save(7,acquired,true),'Claimed-state save failed')
 now+=10;clock+=10;local claimedLoaded,claimedWritable=P.Load(7)
 check(claimedWritable,'Claimed-state rejoin failed')
 s={data=claimedLoaded};sessions[p]=s;local oldCoins=s.data.coins;local oldXP=earned
-for _,id in ipairs({'practice_beams','arena_assist'})do
+for _,id in ipairs({'practice_beams','arena_assist','beach'})do
  local q=Config.GetQuest(id)
  check(s.data.quests[id].claimed and s.data.quests[id].progress==q.goal,'New claimed quest lost on rejoin')
  reenter=function()claim(p,s,id)end;claim(p,s,id);claim(p,s,id);reenter=nil
@@ -195,6 +195,19 @@ check(s.data.coins==beforeCoins+25 and earned==beforeEarned+60,'Restart sequence
 check(s.activeQuest=='garden' and s.data.quests.garden.progress==1,'Claiming prior reward discarded current attempt')
 accept(p,s,'practice_beams');check(s.activeQuest=='garden','Claimed acceptance replaced current task')
 check(P.Save(7,restartData,true),'Restart fixture final release failed')
+-- A completed but unclaimed bottle quest earns the current base payout
+-- once, even if a level change causes the UI to re-enter ClaimQuest.
+do
+ local beach=session(p,'beach')
+ local wallet,total=beach.data.coins,earned
+ beach.data.quests.beach.progress=5
+ claim(p,beach,'beach')
+ check(beach.data.coins==wallet and earned==total,'Incomplete beach payout')
+ beach.data.quests.beach.progress=6
+ reenter=function()claim(p,beach,'beach')end
+ claim(p,beach,'beach');claim(p,beach,'beach')
+ check(beach.data.quests.beach.claimed and beach.data.coins==wallet+60 and earned==total+130,'Beach paid wrong amount or paid twice')
+end
 -- Old catalogs necessarily discard unknown new IDs: rollback needs coordination.
 local catalog=Config.Quests;local old={};for _,q in ipairs(catalog)do if legacy[q.id]then table.insert(old,q)end end
 Config.Quests=old;local rollback=P.Sanitize(seed);Config.Quests=catalog

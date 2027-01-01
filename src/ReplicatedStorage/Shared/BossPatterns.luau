@@ -17,7 +17,68 @@ function Patterns.Build(id,turn,x,z,radius,leash)
   local length=2*math.sqrt(math.max(0,room*room-edge*edge))
   return bar(math.cos(angle)*offset,-math.sin(angle)*offset,width,length,angle)
  end
- if id=="metronome" then
+ -- Every third ranged commitment adds a new counter. Server-side melee
+ -- fallbacks advance this same sequence. No extra damage ticks or tracking.
+ -- The smallest surveyed floor leaves 17.5 studs after the patrol margin.
+ -- Smaller custom previews keep the base cast instead of clipping new slabs.
+ if turn%6==5 and room>=17.5 then
+  local distance=math.sqrt(x*x+z*z)
+  local sx,sz=math.sin(a),math.cos(a)
+  if id=="metronome" then
+   name="Syncopation · step between beats";style="Syncopation"
+   -- Two transverse beats, with five clear studs between their borders.
+   local first=math.min(distance,room-2.25)
+   shapes={lane(-first,4,a+math.pi/2),lane(9-first,4,a+math.pi/2)}
+  elseif id=="aurelia" then
+   name="Golden fan · move between rays";style="GoldenFan"
+   -- Throw the prongs forward only. The gaps widen away from the hand.
+   local reach=math.sqrt(room*room-1.75^2)
+   for i=-1,1 do
+    local heading=a+i*.55
+    table.insert(shapes,bar(math.sin(heading)*reach*.5,math.cos(heading)*reach*.5,3.5,reach,heading))
+   end
+  elseif id=="golem" then
+   name="Quarry break · leave the slabs";style="QuarryBreak"
+   -- Stagger two fracture plates around the main block. Shorten the
+   -- approach at the arena rim, never push a corner off the floor.
+   for i=-1,1 do
+    local offset=i*11
+    local width=i==0 and 8 or 6
+    local far=math.sqrt(room^2-(math.abs(offset)+width*.5)^2)
+    local depth=math.min(distance+i*5,far-4)
+    table.insert(shapes,bar(depth*sx+offset*sz,depth*sz-offset*sx,width,8,a))
+   end
+  elseif id=="typhon" then
+   name="Drum roll · sidestep the drums";style="DrumRoll"
+   -- Four skins in a single marching file. Only the accents count down.
+   local start=math.min(distance,room-3.5)
+   local spacing=math.min(8,(start+room-3.5)/3)
+   for i=0,3 do
+    local depth=start-spacing*i
+    table.insert(shapes,disk(depth*sx,depth*sz,3.5))
+   end
+  elseif id=="ignis" then
+   name="Cinder trail · leave the embers";style="CinderTrail"
+   -- A serpentine trail of coals behind the ignition point.
+   local start=math.min(distance,room-3.75)
+   local spacing=math.min(6,(start+math.sqrt((room-3.75)^2-4^2))/4)
+   for i=0,4 do
+    local depth=start-spacing*i
+    local offset=i==0 and 0 or i%2==1 and 4 or -4
+    table.insert(shapes,disk(depth*sx+offset*sz,depth*sz-offset*sx,3.75))
+   end
+  elseif id=="leviathan" then
+   name="Riptide · clear the X";style="Riptide"
+   -- Crossing currents meet at the locked target, not the Captain.
+   local depth=math.min(distance,room-2)
+   for _,angle in {-math.pi/4,math.pi/4} do
+    table.insert(shapes,lane(-depth*math.sin(angle),4,a+angle))
+   end
+  elseif id=="conductor" then
+   name="Eclipse chord · slip between spokes";style="EclipseChord"
+   for i=0,2 do table.insert(shapes,lane(0,3.5,a+i*math.pi/3)) end
+  end
+ elseif id=="metronome" then
   if melee then
    name="Resonance kick · step back or aside";style="ResonanceKick";push=4
    shapes={forward(5.5,8,8)}

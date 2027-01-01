@@ -52,11 +52,14 @@ function methods:GetChildren()local a={};for _,o in ipairs(objects)do if o.Paren
 function methods:GetDescendants()local a={};for _,o in ipairs(objects)do if o~=self and o:IsDescendantOf(self)then table.insert(a,o)end end;return a end
 function methods:Destroy()if self.dead then return end;self.dead=true;self.Destroying:Fire();for _,o in ipairs(self:GetChildren())do o:Destroy()end;for _,v in pairs(self)do if type(v)=='table' and v.connections then for _,c in ipairs(v.connections)do c:Disconnect()end end end;self.Parent=nil end
 function methods:JSONEncode()return 'fixture' end
-function methods:GetTextSize()return {Y=30}end
+function methods:GetTextSize(text,size)return {X=#text*size*.55,Y=30}end
 function methods:IsStudio()return true end
 function methods:IsA(c)return c==self.ClassName or c=='GuiObject' end
 function methods:WaitForChild(n)boundary('wait:'..self.Name..'/'..n);assert(self[n],'Missing mock child '..n);return self[n] end
-function methods:FindFirstChild(n)return self[n] end
+function methods:FindFirstChild(n,recursive)
+ if self[n] then return self[n] end
+ if recursive then for _,child in ipairs(self:GetDescendants()) do if child.Name==n then return child end end end
+end
 function methods:GetAttribute(n)return self.attrs[n]end
 function methods:SetAttribute(n,v)self.attrs[n]=v end
 function methods:GetPropertyChangedSignal(n)local k='property:'..n;if not rawget(self,k)then rawset(self,k,signal(self.Name..'.'..k))end;return self[k]end
@@ -68,6 +71,7 @@ workspace.CurrentCamera=object('Camera',workspace);workspace.CurrentCamera.Viewp
 function workspace:GetServerTimeNow()return 100 end
 local services={};function game:GetService(n)assert(services[n],'Missing service '..n);return services[n] end
 for _,n in ipairs({'Players','ReplicatedStorage','UserInputService','RunService','TweenService','Debris','TextService','GuiService','HttpService','CollectionService','ProximityPromptService'})do services[n]=object(n,game)end
+function services.UserInputService:GetFocusedTextBox()return nil end
 function services.CollectionService:GetTagged(_)return {} end
 function services.CollectionService:GetInstanceAddedSignal(tag)return self:GetPropertyChangedSignal('added:'..tag)end
 function services.CollectionService:GetInstanceRemovedSignal(tag)return self:GetPropertyChangedSignal('removed:'..tag)end
@@ -98,19 +102,95 @@ local function resource(name)
  local o={name=name,destroyed=0,ready=false,power=0,gate={OnPower=.5},sequence=0}
  function o:Destroy()self.destroyed+=1;table.insert(cleanupOrder,name);if variant=="cleanup-error" and name=="Microphone" then error("fixture cleanup error")end end
  function o:Clear()end
+ if name=='GearPreview' then
+  function o:Begin()end
+  function o:Bind()end
+  function o:Step()end
+ end
+ if name=='QuickSlots' then
+  function o:Sync()end
+  function o:Draw()end
+  function o:Input()return false end
+  function o:Step()end
+ end
  function o:Remove()end
  function o:Cancel()end
  if name=='AttackAudio' then function o:PrepareLocal()end end
  function o:Pulse()end
+ if name=="HapticFeedback" then
+  function o:Stop()end
+  function o:Step()end
+ end
  if name~='NotificationQueue' and name~='HitFeedback' and name~='DamageNumbers' and name~='VoiceActivation' then table.insert(owned,o)end;if variant=="late-"..name then script.Destroying:Fire()end;return o
 end
-for _,n in ipairs({'DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamGuide','InteractionRules','Microphone','AttackAudio','AttackAudioConfig','GameplayAudio','GameplayAudioConfig','ShopUI','ScreamEffects','BeamScreenFeedback','NotificationQueue','NoticeLayout','NoticeView','SustainedAttack','VoiceActivation','SustainedControls','HitFeedback','DamageNumbers','BeamVisuals','SustainedBeams','VoiceReactor','NavigationCatalog','BeamCollection','DailyRewards','DailySignalAmount','TrainingRules','BossCatalog','BossRules','NavigationGuide','TestBeamTools'})do
+for _,n in ipairs({'RouteEmblems','AimFeedback','BeamAccents','BeamFinisher','CombatAccents','MenuFeedback','HapticFeedback','QuickSlots','GearPreview','SoccerGuide','BossRewardFeedback','DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamGuide','InteractionRules','Microphone','AttackAudio','AttackAudioConfig','GameplayAudio','GameplayAudioConfig','ShopUI','ScreamEffects','BeamScreenFeedback','NotificationQueue','NoticeLayout','NoticeView','SustainedAttack','VoiceActivation','SustainedControls','HitFeedback','DamageNumbers','BeamVisuals','SustainedBeams','VoiceReactor','NavigationCatalog','BeamCollection','DailyRewards','DailySignalAmount','TrainingRules','BossCatalog','BossRules','NavigationGuide','TestBeamTools'})do
  local node=object(n,shared);shared[n]=node;scriptParent[n]=node
  modules[n]={new=function(...)return resource(n)end,Clear=function()singletonClears[n]=(singletonClears[n] or 0)+1;table.insert(cleanupOrder,n)end}
 end
+-- Both UI helpers live under the existing GUI. Use the production factory
+-- and its actual Activated callback so teardown checks include the HUD control.
+local styled,foldButton,afterFoldTeardown={},nil,nil
+scriptParent.SoundCheckView=object("SoundCheckView",scriptParent)
+scriptParent.RecordsView=object("RecordsView",scriptParent)
+modules.RecordsView={}
+scriptParent.Arcade=object("Arcade",scriptParent)
+modules.Arcade={new=function(host)
+ local controller=resource("Arcade")
+ controller.host=host;controller.opens=0;controller.closes=0
+ controller.first=object("ArcadeChoice",host);controller.first.Selectable=true
+ function controller:Focus()return self.first end
+ function controller:Open(data)
+  assert(not self.open and data.level and host.Visible)
+  self.opens+=1;self.open=true
+ end
+ function controller:Playing()return self.playing==true end
+ function controller:Back()
+  if not self.playing then return false end
+  self.playing=false;return true
+ end
+ function controller:Close()
+  assert(self.open,"Arcade closed twice")
+  self.open=false;self.playing=false;self.closes+=1
+ end
+ function controller:Sync(data)self.last=data end
+ return controller
+end}
+scriptParent.RouteBoard=object("RouteBoard",scriptParent)
+modules.RouteBoard={}
+modules.SoundCheckView={Destroy=function()end}
+scriptParent.InterfaceAccess=object("InterfaceAccess",scriptParent)
+modules.InterfaceAccess={new=function() return {Destroy=function()end} end}
+scriptParent.FestivalButtons=object("FestivalButtons",scriptParent)
+modules.FestivalButtons={Style=function(b)
+ assert(b.ClassName=="TextButton" and not b.dead,"Unexpected button style target")
+ styled[b]=true
+end}
+scriptParent.HudFold=object("HudFold",scriptParent)
+modules.HudFold={
+ Objective=function()return nil end,
+ new=function(hud,button,toggle)
+  assert(not foldButton and hud.Name=="CompactHUD" and type(toggle)=="function","Unexpected HUD constructor")
+  foldButton=button(hud,"HudSize","",UDim2.fromScale(1,1),UDim2.new(),toggle)
+  assert(styled[foldButton] and foldButton.Parent==hud,"HUD bypassed styled button factory")
+  if variant=="late-HudFold" then script.Destroying:Fire() end
+  return {hud=hud,button=foldButton,Layout=function()end,Step=function()end}
+ end,
+}
+-- The deck is owned by the modal, not a separately retired service.
+-- Exercise its launcher through a real registered client button. The full
+-- menu artwork, routes and callbacks are covered by lune/festival_menu.
+scriptParent.FestivalMenu=object("FestivalMenu",scriptParent)
+modules.FestivalMenu={new=function(modal,button,open)
+ local root=object("Backstage",modal)
+ root.Visible=false
+ local gear=button(root,"OpenStyle","GEAR",UDim2.new(),UDim2.new(),function()
+  if modal.Visible and root.Visible then open("Style",true) end
+ end)
+ return {root=root,first=gear,cards={{button=gear}},Progress=function()end}
+end}
 modules.DailyRewards.Launcher=function()return {}end
 modules.TestBeamTools=RealTestBeamTools
-modules.DodgeVisuals={Destroy=function()end,Play=function()end}
+modules.DodgeVisuals={Destroy=function()singletonClears.DodgeVisuals=(singletonClears.DodgeVisuals or 0)+1 end,Play=function()end}
 modules.Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),VoiceCombat=require("../src/ReplicatedStorage/Shared/VoiceCombat"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,XPToNext=function()return 100 end,Auras={Gold={}}}
 modules.SustainedAttack=require("../src/ReplicatedStorage/Shared/SustainedAttack")
 modules.Config.Quests={}
@@ -131,6 +211,7 @@ modules.ShopUI.Render=function()renders+=1 end;modules.ShopUI.ColorMixer=functio
 modules.ShopUI.FeatureLayout=function()return nil end
 modules.ShopUI.PulseFrame=function()return {Visible=false} end
 modules.ScreamEffects.Render=function()renders+=1 end
+modules.BeamVisuals.WatchQuality=function(set) set(false);return signal("SavedQualityLevel"):Connect(set) end
 modules.BeamVisuals.Create=function()renders+=1;return {}end
 modules.SustainedBeams.new=function(create)
  local o=resource('SustainedBeams');o.Update=function()create()end;return o
@@ -146,6 +227,10 @@ modules.SustainedControls.new=function(gate,send,getAim,changed)
 end
 local function require(node)boundary('require:'..node.Name);assert(modules[node.Name]);return modules[node.Name]end
 local function assertRetired()
+ if foldButton then assert(foldButton.dead and not foldButton.Parent,"HUD button not retired") end
+ if table.find(boundaries,"wait:PlayerScripts/FestivalButtons") then
+  assert(singletonClears.DodgeVisuals==1,"Singleton cleanup ownership wrong: DodgeVisuals")
+ end
  for _,o in ipairs(owned)do assert((o.destroyCount or o.destroyed)==1,'Owned resource not retired exactly once: '..o.name..' '..tostring(o.destroyCount or o.destroyed))end
  for _,o in ipairs(objects)do if o.ClassName=='ScreenGui' then assert(o.dead and not o.Parent,'GUI not retired')end end
  for _,sig in ipairs(signals)do if not string.find(sig.name,'Client.',1,true)then assert(sig:Count()==0,'Connection survived: '..sig.name)end end
@@ -168,6 +253,7 @@ if pauseAt>0 then
  local beforeObjects,beforeResources,beforeCommands=#objects,#owned,#commands
  ok,err=coroutine.resume(co);if expectFixed or mode=="reparent" then assert(ok,err)elseif not ok then print("BASELINE_ERROR "..tostring(err))end
  if expectFixed and mode~='reparent' then
+  assert(#boundaries==pauseAt,'Post-terminal dependency work')
   assert(#objects==beforeObjects and #owned==beforeResources,'Post-terminal construction')
   assert(#commands==beforeCommands,'Post-terminal command')
   assertRetired()
@@ -180,13 +266,20 @@ local frames=services.RunService.RenderStepped:Count()
 local sync=0;for _,verb in ipairs(commands)do if verb=='Sync'then sync+=1 end end
 if (pauseAt==0 and not string.find(variant,'late-',1,true)) or INVALIDATE=='reparent' then
  assert(frames==1 and sync==1,'Normal startup did not reach EOF exactly once')
+ if expectFixed then
+  assert(foldButton and foldButton:IsDescendantOf(player.PlayerGui) and foldButton.Activated:Count()==1,
+   'HUD control missing or registered twice')
+ end
  if variant=='used-shop' or variant=='used-style' or variant=='used-shop-switch' then
   local modal,launcher
   for _,o in ipairs(objects)do
    if o.Name=='Menu' then modal=o elseif o.Name=='ShopToggle' then launcher=o end
   end
   assert(modal and launcher)
-  if variant=='used-style' then launcher.Activated:Fire()
+  if variant=='used-style' then
+   launcher.Activated:Fire()
+   assert(modal.Backstage.Visible and renders==0,'Home either failed to open or rendered Store early')
+   modal.Backstage.OpenStyle.Activated:Fire()
   else modal.Visible=true;modal.Shop.Activated:Fire() end
   assert(renders==1,'Actual registered tab did not use Shop module')
   if variant=='used-shop-switch' then modal.Style.Activated:Fire();assert(renders==2 and singletonClears.ShopUI==1,'Ordinary render Clear changed')end
@@ -201,6 +294,7 @@ if (pauseAt==0 and not string.find(variant,'late-',1,true)) or INVALIDATE=='repa
  end
  if variant=='replacement' then player.CameraMode='replacement';player.CameraMinZoomDistance=9;player.CameraMaxZoomDistance=25;services.GuiService.TouchControlsEnabled=false end
  script.Destroying:Fire();if expectFixed then assertRetired();script.Destroying:Fire();assertRetired()end
+ if afterFoldTeardown then afterFoldTeardown() end
  for _,fn in ipairs(jobs)do local thread=coroutine.create(fn);assert(coroutine.resume(thread));if coroutine.status(thread)=='suspended'then assert(coroutine.resume(thread))end end
 elseif expectFixed then assert(frames==0 and sync==0,'Terminal startup reached Sync/frame');assertRetired()end
 if expectFixed then
@@ -211,6 +305,117 @@ end
 print('END frames='..frames..' sync='..sync..' objects='..#objects..' resources='..#owned)
 '''
 def run(source,automatic=True,pause=0,mode='destroy',fixed=False,variant='normal'):
+ if variant=='used-arcade':
+  route=source[source.index(" if academy.arcadeOpen then academy.arcade:Sync(data)"):source.index("\nend)\nacademy.noticeTriggerDown=")]
+  source+='\n;(function()\nlocal function receive()\n'+route+'\nend\n'+"""
+academy.gamepad=true
+local controller,entry=academy.arcade,academy.arcadeButton
+local host,back=controller.host,academy.homeButton
+local function pad(code)
+ UIS.InputBegan:Fire({KeyCode=code,UserInputType=Enum.UserInputType.Gamepad1},false)
+end
+for _,hall in {false,true} do
+ Config.ResonanceLayout=hall and {} or nil
+ for _,width in {260,296,356,470,620,840} do
+  academy.menuWidth=width;academy.compactMenu=width<620
+  toggleTab("Home",true)
+  local records=academy.recordsButton
+  assert(entry.Visible and records.Visible and entry.NextSelectionRight==records and records.NextSelectionLeft==entry)
+  assert(width+entry.Position.X.Offset>=10 and entry.Size.X.Offset>=44 and entry.Size.Y.Offset>=44)
+  assert(entry.Position.X.Offset+entry.Size.X.Offset+6<=records.Position.X.Offset)
+  assert(academy.homeTitleHidden or width+entry.Position.X.Offset>=22+width+title.Size.X.Offset)
+  academy.deck.root.CanvasPosition=Vector2.new(0,47)
+  entry.Activated:Fire()
+  assert(selected=="Arcade" and controller.open and host.Visible and host.Parent==modal)
+  assert(not entry.Visible and not records.Visible and not content.Visible and not academy.deck.root.Visible)
+  assert(host.Size.X.Offset==-24 and host.Size.Y.Offset==(academy.compactMenu and -58 or -68))
+  for _,tab in pairs(tabs)do assert(not tab.Visible,"Arcade mixed with navigation") end
+  GuiService.SelectedObject=nil
+  academy.updateControllerFocus();assert(GuiService.SelectedObject==controller.first)
+  controller.playing=true
+  academy.updateControllerFocus();assert(not GuiService.SelectedObject and back.Text=="EXIT")
+  local opens=controller.opens
+  local oldInput=academy.quickSlots.Input
+  academy.quickSlots.Input=function()error("Arcade key reached hot slots")end
+  for _,key in {Enum.KeyCode.DPadRight,Enum.KeyCode.DPadLeft,Enum.KeyCode.DPadUp,Enum.KeyCode.DPadDown,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four} do pad(key) end
+  academy.quickSlots.Input=oldInput
+  controller.last=nil;receive();assert(controller.last==data)
+  academy.compactMenu=not academy.compactMenu;academy.layoutArcade()
+  renderedMenuKey=nil;render()
+  assert(controller.opens==opens and controller.host==host and controller.playing and host.Visible)
+  pad(Enum.KeyCode.ButtonB)
+  assert(not controller.playing and controller.open and selected=="Arcade")
+  back.Activated:Fire()
+  assert(not controller.open and not host.Visible and selected=="Home")
+  assert(GuiService.SelectedObject==entry and academy.deck.root.CanvasPosition.Y==47)
+  entry.Activated:Fire();controller.playing=true
+  toggleTab("Home",true);assert(not controller.open and not host.Visible)
+  entry.Activated:Fire();controller.playing=true
+  closeMenu()
+  assert(controller.opens==controller.closes and not host.Visible)
+  entry.Activated:Fire();assert(not controller.open)
+ end
+end
+toggleTab("Home",true);entry.Activated:Fire();controller.playing=true
+end)()
+"""
+ if variant=='used-records':
+  view=(R/'src/StarterPlayer/StarterPlayerScripts/RecordsView.luau').read_text(encoding='utf8')
+  source+='\n;(function()\nacademy.RecordsView=(function()\n'+view+'\nend)()\n'+"""
+academy.gamepad=true
+local entry,back=academy.recordsButton,academy.homeButton
+for _,hall in {false,true} do
+ Config.ResonanceLayout=hall and {} or nil
+ for _,width in {296,356,620,840} do
+  academy.menuWidth=width;academy.compactMenu=width<500
+  data.records=nil
+  toggleTab("Home",true)
+  assert(entry.Visible and entry.Size.Y.Offset>=44 and academy.deck.first.NextSelectionUp.NextSelectionRight==entry)
+  assert(entry.Position.X.Offset+entry.Size.X.Offset<=-64 and width+entry.Position.X.Offset>22)
+  academy.deck.root.CanvasPosition=Vector2.new(0,72)
+  entry.Activated:Fire()
+  assert(selected=="Records" and not entry.Visible and back.Visible and content.RecordsLoading)
+  assert(GuiService.SelectedObject==content.RecordsScopes.RecordsVisit)
+  data.records={revision=1,visit={casts=4,connects=3},career={casts=6,connects=3}}
+  renderedMenuKey=nil;render()
+  local scopes=content.RecordsScopes
+  assert(back.NextSelectionDown==scopes.RecordsVisit and scopes.RecordsCareer.NextSelectionUp==back)
+  local stale=scopes.RecordsVisit.Activated.connections[1].fn
+  scopes.RecordsCareer.Activated:Fire()
+  assert(academy.recordScope=="career" and GuiService.SelectedObject==content.RecordsScopes.RecordsCareer)
+  assert(content.CanvasPosition.Y==0 and content.RecordsContact.ContactRate.Text=="50%")
+  stale()
+  assert(academy.recordScope=="career","Retired scope callback changed records")
+  GuiService.SelectedObject=content.RecordsContact
+  renderedMenuKey=nil;render()
+  assert(GuiService.SelectedObject==content.RecordsContact,"Reading focus lost on redraw")
+  back.Activated:Fire()
+  assert(selected=="Home" and GuiService.SelectedObject==entry and academy.deck.root.CanvasPosition.Y==72)
+  closeMenu()
+  assert(not academy.recordReturn and not academy.recordScope)
+  entry.Activated:Fire()
+  assert(not modal.Visible,"Hidden record shortcut reopened menu")
+ end
+end
+end)()
+"""
+ if variant=='used-hud':
+  source+="""
+assert(academy.fold.button==foldButton and not academy.folded,'HUD did not start expanded')
+hud.Visible=true;modal.Visible=false
+local activate=foldButton.Activated.connections[1].fn
+GuiService.SelectedObject=foldButton
+foldButton.Activated:Fire({UserInputType=Enum.UserInputType.Gamepad1})
+assert(academy.folded,'Live HUD button did not toggle')
+assert(GuiService.SelectedObject==nil,'HUD toggle trapped controller focus')
+modal.Visible=true;foldButton.Activated:Fire()
+assert(academy.folded,'HUD button toggled under modal')
+modal.Visible=false
+afterFoldTeardown=function()
+ activate()
+ assert(academy.folded,'Post-terminal HUD callback')
+end
+"""
  # Exercise the production touch helper before retiring the client.
  if variant in ('touch-owned','touch-replacement'):
   source+='\nupdateTouchControls(true)\n'
@@ -227,13 +432,21 @@ if __name__=='__main__':
  for auto in [False,True]:
   r=run(source,auto,fixed=not args.baseline);assert r.returncode==0,r.stdout+r.stderr
   boundaries=re.findall(r'^BOUNDARY (\d+) (.+)$',r.stdout,re.M)
-  expected=([name for name in EXPECTED_COMMON if args.baseline or name not in ('wait:Shared/FirstBeamGuide','require:FirstBeamGuide')])+(EXPECTED_AUTO if auto else [])+([name for name in EXPECTED_TAIL if not args.baseline or not any(module in name for module in ("VoiceReactor","NavigationCatalog","TrainingRules","BossCatalog","BossRules","NavigationGuide"))])+(['wait:PlayerScripts/SustainedBeams','require:SustainedBeams'] if auto else [])
+  # Pinned 76ded0b predates DamageNumbers as well as the other HUD helpers.
+  tail=['wait:PlayerScripts/HitFeedback','require:HitFeedback','wait:PlayerScripts/BeamVisuals','require:BeamVisuals'] if args.baseline else EXPECTED_TAIL
+  expected=([name for name in EXPECTED_COMMON if args.baseline or name not in ('wait:Shared/FirstBeamGuide','require:FirstBeamGuide')])+(EXPECTED_AUTO if auto else [])+tail+(['wait:PlayerScripts/SustainedBeams','require:SustainedBeams'] if auto else [])
   if not args.baseline:
-   expected[2:2]=['wait:PlayerScripts/DodgeVisuals','require:DodgeVisuals']
+   expected[2:2]=[label for n in ('DodgeVisuals','FestivalButtons','HudFold') for label in ('wait:PlayerScripts/'+n,'require:'+n)]
    remote_boundary=expected.index('wait:Player/PlayerGui')
    expected[remote_boundary:remote_boundary]=['wait:ScreamRemotes/State','wait:ScreamRemotes/Effect']
   if not args.baseline:
-   insert=expected.index('require:NavigationCatalog')+1;expected[insert:insert]=['wait:PlayerScripts/BeamCollection','require:BeamCollection','wait:PlayerScripts/DailyRewards','require:DailyRewards','wait:Shared/DailySignalAmount','require:DailySignalAmount']
+   insert=expected.index('require:VoiceReactor')+1
+   expected[insert:insert]=[label for n in ('SoccerGuide','AimFeedback','BossRewardFeedback','BeamAccents','BeamFinisher','CombatAccents','MenuFeedback','HapticFeedback','FestivalMenu','QuickSlots','GearPreview') for label in ('wait:PlayerScripts/'+n,'require:'+n)]
+   insert=expected.index('require:NavigationCatalog')+1;expected[insert:insert]=['wait:Shared/RouteEmblems','require:RouteEmblems','wait:PlayerScripts/BeamCollection','require:BeamCollection','wait:PlayerScripts/DailyRewards','require:DailyRewards','wait:Shared/DailySignalAmount','require:DailySignalAmount']
+   insert=expected.index('require:BeamCollection')+1;expected[insert:insert]=['wait:PlayerScripts/SoundCheckView','require:SoundCheckView']
+   insert=expected.index('require:RouteEmblems')+1;expected[insert:insert]=['wait:PlayerScripts/RouteBoard','require:RouteBoard']
+   insert=expected.index('require:SoundCheckView')+1;expected[insert:insert]=['wait:PlayerScripts/RecordsView','require:RecordsView','wait:PlayerScripts/InterfaceAccess','require:InterfaceAccess']
+   insert=expected.index('require:RecordsView')+1;expected[insert:insert]=['wait:PlayerScripts/Arcade','require:Arcade']
    insert=expected.index('require:NoticeView')+1;expected[insert:insert]=['wait:PlayerScripts/DamageReadout','require:DamageReadout']
    insert=expected.index('require:DamageNumbers')+1;expected[insert:insert]=['wait:PlayerScripts/TestBeamTools','require:TestBeamTools']
   assert [name for _,name in boundaries]==expected,'Startup dependency boundary coverage changed'
@@ -249,9 +462,14 @@ if __name__=='__main__':
  print(f'PASS {total} whole-script boundary scenarios; '+('historical continuation reproduced' if args.baseline else 'terminal cleanup and in-DataModel reparent controls'))
 
  if not args.baseline:
-  for variant in ['touch-owned','touch-replacement','used-shop','used-style','used-shop-switch','used-effects','used-beams','active-stop','cleanup-error','replacement','late-gui','late-Microphone','late-AttackAudio','late-GameplayAudio','late-BeamScreenFeedback','late-DamageNumbers','late-NoticeView','late-SustainedControls','late-SustainedBeams','late-NavigationGuide']:
+  for variant in ['touch-owned','touch-replacement','used-shop','used-style','used-shop-switch','used-effects','used-beams','active-stop','cleanup-error','replacement','late-gui','late-Microphone','late-AttackAudio','late-GameplayAudio','late-BeamScreenFeedback','late-DamageNumbers','late-NoticeView','late-SustainedControls','late-SustainedBeams','late-NavigationGuide','late-AimFeedback','late-BossRewardFeedback','late-BeamAccents','late-BeamFinisher','late-CombatAccents','late-MenuFeedback','late-HapticFeedback','late-QuickSlots','late-GearPreview','late-SoccerGuide','late-HudFold','used-hud']:
    r=run(source,True,fixed=True,variant=variant);assert r.returncode==0,variant+'\n'+r.stdout+r.stderr
-  print('PASS 19 actual ownership/late-constructor/Controls cancellation scenarios')
+  print('PASS actual ownership/late-constructor/Controls cancellation scenarios')
+  r=run(source,True,fixed=True,variant="used-records");assert r.returncode==0,r.stdout+r.stderr
+  print('PASS records entry, scope switch, stale click, focus and back across both menu variants')
+  for variant in ('late-Arcade','used-arcade'):
+   r=run(source,True,fixed=True,variant=variant);assert r.returncode==0,r.stdout+r.stderr
+  print('PASS Arcade host, layout, focus, key isolation, back and lifecycle with a simulated controller')
   if args.negative_controls:
    mutations=[('table.insert(clientConnections,script.Destroying:Connect(retireClient))','',1,'destroy','normal'),('if not clientDestroyed and not script:IsDescendantOf(game) then retireClient() end','',1,'ancestor','normal'),('if clientDestroyed then attemptClientCleanup(cleanup) else table.insert(clientCleanups,cleanup) end','if not clientDestroyed then table.insert(clientCleanups,cleanup) end',0,'destroy','late-Microphone'),('if shopUsed then ShopUI.Clear() end','ShopUI.Clear()',0,'destroy','normal'),('if screamEffectsUsed then ScreamEffects.Clear() end','ScreamEffects.Clear()',0,'destroy','normal'),('if beamVisualsUsed then BeamVisuals.Clear() end','BeamVisuals.Clear()',0,'destroy','normal')]
    mutations += [('screamEffectsUsed=true;ScreamEffects.Render(', 'ScreamEffects.Render(',0,'destroy','used-effects'),('if verb=="SustainedStop" or not clientDestroyed then','if not clientDestroyed then',0,'destroy','active-stop'),('local ok=pcall(callback)','callback();local ok=true',0,'destroy','cleanup-error')]
@@ -260,8 +478,10 @@ if __name__=='__main__':
    revoke='elseif touchControlsClaim and GuiService.TouchControlsEnabled then\n   touchControlsClaim=false'
    mutations += [(release,'',0,'destroy','touch-owned'),
                  (revoke,'elseif false then',0,'destroy','touch-replacement')]
+   mutations += [('ownClient(function() DodgeVisuals.Destroy() end)','',expected.index('require:HudFold')+1,'destroy','normal'),
+                 ('FestivalButtons.Style(b,buttonFeedback)','',0,'destroy','normal')]
    for old,new,pause,mode,variant in mutations:
     assert source.count(old)==1,old
     r=run(source.replace(old,new),True,pause,mode,True,variant)
-    assert r.returncode and any(x in r.stderr for x in ['Post-terminal','Owned resource not retired','Singleton cleanup ownership wrong','Actual Controls Stop not exactly once','fixture cleanup error','Touch control replacement/restoration incorrect']),r.stdout+r.stderr
-   print('PASS 12 ownership/startup negative controls')
+    assert r.returncode and any(x in r.stderr for x in ['Post-terminal','Owned resource not retired','Singleton cleanup ownership wrong','Actual Controls Stop not exactly once','fixture cleanup error','Touch control replacement/restoration incorrect','HUD bypassed styled button factory']),r.stdout+r.stderr
+   print(f'PASS {len(mutations)} ownership/startup negative controls')

@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-a=s.index('local function progressLabel(');b=s.index('connectClient(remotes.State',a)
+a=s.index('local function hudNumber(');b=s.index('local trackedQuestText=',a)
 checks='''
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
 check(progressLabel(true)=='30 / 103 XP','Normal compact XP missing')
@@ -34,6 +34,6 @@ check(progressLabel(true)=='TEMPORARY PROGRESS • not saved','Developer status 
 print('PASS '..checks..' actual progress label checks with mocked state')
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
- path=Path(f.name);f.write('local Config={MaxLevel=100};local data={level=1,xp=30,xpNext=103}\n'+s[a:b]+checks)
+ path=Path(f.name);f.write('local academy={};local Config={MaxLevel=100};local data={level=1,xp=30,xpNext=103}\n'+s[a:b]+checks)
 try: subprocess.run(['luau',str(path)],cwd=root,check=True)
 finally: path.unlink()

@@ -27,6 +27,9 @@ for old,new in (
  ('WORLD_PAIR_OWNER_USER_ID = 218290636','WORLD_PAIR_OWNER_USER_ID = 11499795799'),
  ('WORLD_PAIR_UNIVERSE_ID = 10776634121','WORLD_PAIR_UNIVERSE_ID = 10776634122'),
  ('placeId == 115277690549844','true'),
+ ('DEC14_UNIVERSE_ID = 10787608691','DEC14_UNIVERSE_ID = 10787608692'),
+ ('placeId == 113152333117169','true'),
+ ('placeId == 140676738075387','true'),
 ):
  check(old in source and gate.release_gate(source.replace(old,new))['status']=='BLOCKED','Unreviewed world-pair policy passed release')
 old=gate.ACCESS;gate.ACCESS=R/'build'/'intentionally-absent-prelaunch-config.luau'

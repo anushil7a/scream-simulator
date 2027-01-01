@@ -5,7 +5,7 @@ import tempfile
 
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-a=s.index('function academy.trackerLayout(');b=s.index('local function menuKey()',a)
+a=s.index('function academy.portraitRail(');b=s.index('local function menuKey()',a)
 code='local academy={}\n'+s[a:b]+r'''
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
 for _,viewport in ipairs({{844,390},{667,375},{640,350},{1280,360}})do
@@ -46,6 +46,19 @@ for _,viewport in ipairs({{X=750,Y=323},{X=588,Y=315}})do
  check(shared and left+w+8<=viewport.X-274 and top+h<=viewport.Y-102,'Landscape phone tracker cannot share its clear rail')
 end
 local _,_,_,_,_,tooNarrow=academy.trackerLayout({X=587,Y=315},true,160)
+local _,phoneY=academy.trackerLayout({X=317,Y=510},true,214,212)
+check(phoneY+50<=212-14 and 212+24+30+4<=315,'Phone objective must clear the reticle and target')
+local _,normalY=academy.trackerLayout({X=398,Y=775},true,160,344)
+check(normalY==160,'Clear portrait tracker moved unnecessarily')
+for _,screen in ipairs({{310,500,219},{318,509,226},{346,550,242},{374,608,275},{387,720,331}}) do
+ local w,h,cross=table.unpack(screen)
+ for _,active in ipairs({true,false}) do
+  local x,y,width,height,share=academy.trackerLayout({X=w,Y=h},true,234,cross,active)
+  check(x==14 and y>=148 and y+height<=cross-14,'Portrait objective intrudes into the crosshair')
+  check(x+width+8<=w-78 and width>=210,'Portrait objective covers Invite or Daily')
+  check(height>=(active and 56 or 48) and share,'Portrait objective loses progress or the Clear button')
+ end
+end
 local _,_,_,_,_,tooLow=academy.trackerLayout({X=750,Y=323},true,178)
 check(tooNarrow and tooLow,'Landscape phone sharing ignores the combat and touch lanes')
 local _,_,_,_,talkOverlaps=academy.trackerLayout({X=588,Y=400},true,160)
@@ -79,6 +92,8 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
   unconfirmedUntil=voice.retry and (os.clock()+10) or nil}
  local voiceCooldown=voice and voice.cooldown or 0
  data.micReady=voice and voice.ready
+ data.voiceStatus=voice and voice.status
+ data.availableQuests=voice and voice.unlocked
  local windowFocused=not voice or not voice.inactive
  local function beamBlocked()return voice and voice.blocked end
  local function voiceEligibilityHint()return nil,voice and voice.muted end
@@ -98,7 +113,7 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  academy.guideTarget=selected and {label=selection and selection.id=='hall_portal' and 'PvP Arena Portal' or 'Training courtyard',
   action=selection and selection.id=='sprint' and 'RaceStart' or nil} or nil
  academy.guideSelection=selection
- academy.marPosition=marPosition
+ academy.residentPosition=marPosition
  academy.trainingGuideFighter=fighterReady~=nil and {Parent={},GetAttribute=function()return fighterReady end} or nil
  academy.trainingGuideTarget=academy.guideTarget
  academy.trainingGuideReadiness=earlyReach and true or nil
@@ -107,12 +122,14 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  academy.guide={GetStatus=function()return routeStatus or 'Follow the markers',42,'N' end}
  academy.trainingGuideButton={}
  academy.canGuideTraining=function()return not active and not selected end
+ -- The committed counter strip is exercised separately by damage_readout.
+ academy.focusCounter=function()end
  local zone={}
  __SHARED_RAIL__
  return tracked.Visible,academy.guidePanel.Visible,academy.trainingGuideButton.Visible,academy.guideText.Text
 end
 local track,route,guide,text=visibility(false,true)
-check(route and not track and not guide and text=='Training courtyard\nFollow markers · 42 studs N','Selected route does not replace idle progress')
+check(route and not track and not guide and text=='Training courtyard\nFollow markers · N','Selected route does not replace idle progress')
 track,route,guide=visibility(true,true)
 check(track and not route and not guide,'Selected route covered an active quest timer')
 track,route,guide=visibility(false,false)
@@ -120,14 +137,18 @@ check(track and not route and guide,'Clearing a route did not restore the idle G
 track,route,guide=visibility(false,true,true)
 check(not track and not route and not guide,'Selected route remained over a modal')
 track,route,guide,text=visibility(false,true,false,true)
-check(route and not track and not guide and text=='Training courtyard\nFollow markers · 42 studs N','Selected route hidden on landscape phone')
+check(route and not track and not guide and text=='Training courtyard\nFollow markers · N','Selected route hidden on landscape phone')
 track,route,guide=visibility(true,true,false,true)
 check(track and not route and not guide,'Landscape phone route covered active quest status')
 track,route,guide,text=visibility(false,true,false,true,{X=529,Y=242})
-check(route and not track and not guide and text=='Training courtyard\nFollow markers · 42 studs N','Short touch route disappeared after Guide')
+check(route and not track and not guide and text=='Training courtyard\nFollow markers · N','Short touch route disappeared after Guide')
 track,route,guide=visibility(true,true,false,true,{X=529,Y=242})
 check(track and not route and not guide,'Short touch route covered an active quest timer')
 local training={kind='place',id='training'}
+for _,size in {{X=1280,Y=720},{X=667,Y=375},{X=529,Y=242}} do
+ local _,shown,_,warning=visibility(false,true,false,true,size,{kind='boss',id='conductor'},'Jump the chain')
+ check(shown and warning=='Jump the chain\nWater kills','Chain warning lost to a misleading distance or cue')
+end
 local _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',false,true)
 check(arrival=='Hit the fighter to spar\nFighters 0/3','Training arrival does not teach the first action')
 _,_,_,arrival=visibility(false,true,false,true,{X=667,Y=375},training,'Arrived',false,true)
@@ -139,15 +160,15 @@ check(arrival=='Sparring pad\nFighters 1/3','An unobserved fighter was reported 
 _,_,_,arrival=visibility(false,true,false,true,{X=666,Y=316},training,'Arrived',false,true,1)
 check(arrival=='Hit the fighter to spar\nFighters 1/3','A returned fighter did not restore the action')
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Follow the markers')
-check(arrival=='Training courtyard\nFollow markers · 42 studs N','Unconfirmed fighter cut short the training route')
+check(arrival=='Training courtyard\nFollow markers · N','Unconfirmed fighter cut short the training route')
 _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},training,'Follow the markers',false,true,0,nil,nil,nil,true)
 check(arrival=='Training courtyard\nHit the fighter to spar','Regular guide kept directions for a reachable fighter')
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Finding a route',false,true,0,{ready=true},nil,nil,true)
-check(arrival=='Training courtyard\nFinding a route · 42 studs N','Unresolved route reused a stale spar cue')
+check(arrival=='Training courtyard\nFinding a route','Unresolved route reused a stale spar cue')
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},{kind='place',id='gardens'},'Arrived',false,true)
-check(arrival=='Training courtyard\nArrived · 42 studs N','Another destination showed fight instructions')
+check(arrival=='Training courtyard\nArrived','Another destination showed fight instructions')
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},{kind='quest',id='training'},'Arrived',false,true)
-check(arrival=='Training courtyard\nArrived · 42 studs N','Another guide type showed fight instructions')
+check(arrival=='Training courtyard\nArrived','Another guide type showed fight instructions')
 local portal={kind='place',id='hall_portal'}
 local _,_,_,portalArrival=visibility(false,true,false,false,{X=1280,Y=720},portal,'Arrived')
 check(portalArrival=='PvP Arena Portal\nHold F at the portal','Full portal guide omits the keyboard hold')
@@ -158,7 +179,7 @@ check(portalArrival=='Hold X/Square at the portal','Controller portal guide omit
 _,_,_,portalArrival=visibility(false,true,false,true,{X=667,Y=375},portal,'Arrived',nil,nil,nil,nil,nil,'keyboard')
 check(portalArrival=='Hold F at the portal','Preferred keyboard received the touch instruction')
 _,_,_,portalArrival=visibility(false,true,false,false,{X=1280,Y=720},portal,'Follow the markers')
-check(portalArrival=='PvP Arena Portal\nFollow markers · 42 studs N','Portal cue replaced active directions')
+check(portalArrival=='PvP Arena Portal\nFollow markers · N','Portal cue replaced active directions')
 local mar={kind='mar',id='gardens'}
 _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},mar,'Arrived')
 check(arrival=='Training courtyard\nLook for Mar Soler','Garden fallback fails to identify the quest giver')
@@ -169,22 +190,26 @@ for _,case in ipairs({{'garden','Use the Water prompt'},{'beach','Use the Collec
  _,_,_,arrival=visibility(id,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Arrived')
  check(arrival=='Training courtyard\n'..expected,'Active '..id..' arrival lacks its interaction')
  _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Arrived')
- check(arrival=='Training courtyard\nArrived · 42 studs N','Inactive '..id..' guide incorrectly prompted a quest action')
+ check(arrival=='Training courtyard\nArrived','Inactive '..id..' guide incorrectly prompted a quest action')
  _,_,_,arrival=visibility(id,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Follow the markers')
- check(arrival=='Training courtyard\nFollow markers · 42 studs N','Interaction guidance replaced '..id..' directions before arrival')
+ check(arrival=='Training courtyard\nFollow markers · N','Interaction guidance replaced '..id..' directions before arrival')
 end
 for _,case in ipairs({
  {{ready=false,armed=false},'Check the Beams button'},
+ {{ready=false,armed=false,status='denied'},'No voice? Quests → Guide to Mar'},
+ {{ready=false,armed=false,status='denied',unlocked={garden=true}},'Check the Beams button'},
+ {{ready=false,armed=false,status='unavailable'},'Check the Beams button'},
+ {{ready=false,armed=false,status='denied',strike=true},'Move or dodge'},
  {{ready=true,armed=false,blocked=true},'Check the Beams button'},
  {{ready=true,armed=false,blocked=true,protected=true},'Wait for spawn shield'},
  {{ready=true,armed=true,muted=true},'Check the Beams button'},
  {{ready=true,armed=true,inactive=true},'Check the Beams button'},
- {{ready=true,armed=false},'Turn Beams on to spar'},
+ {{ready=true,armed=false},'Tap Beams to turn attacks on'},
  {{ready=true,armed=true,quiet=true},'Go quiet, then speak'},
  {{ready=true,armed=true,quiet=true,cooldown=3},'Wait for cooldown'},
  {{ready=true,armed=true,retry=true},'Go quiet, then speak'},
  {{ready=true,armed=true,attack={}},'Starting beam…'},
- {{ready=true,armed=true,attack={acknowledged=true}},'Beam in progress'},
+ {{ready=true,armed=true,attack={acknowledged=true}},'Keep aiming. Go quiet to stop.'},
  {{ready=true,armed=true,onset=.1},'Keep speaking'},
  {{ready=true,armed=true,far=true},'Move closer to the fighter'},
  {{ready=true,armed=true,strike=true},'Move or dodge'},
@@ -194,6 +219,10 @@ for _,case in ipairs({
 })do
  _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',false,true,1,case[1])
  check(arrival==case[2]..'\nFighters 1/3','Regular guide did not reflect automatic beam availability: '..case[2])
+end
+for _,case in ipairs({{'pad','Press RB/R1 to turn Beams on'},{'keyboard','Press E to turn Beams on'}}) do
+ _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',false,true,1,{ready=true,armed=false},nil,case[1])
+ check(arrival==case[2]..'\nFighters 1/3','Touch capability replaced preferred '..case[1]..' beam control')
 end
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',false,false,1,{ready=false})
 check(arrival=='Fighter recovering\nFighters 1/3','Voice availability overrode fighter recovery')
@@ -211,7 +240,9 @@ stop=s.index(' local now=workspace:GetServerTimeNow();local protected=',start)
 code=code.replace('__SHARED_RAIL__',visibility_guard+s[start:stop])
 start=s.index('function academy.trainingArrival(')
 arrival_source=s[start:s.index('function academy.compactObjectiveText(',start)]
-code=code.replace('__ARRIVAL__',arrival_source)
+solo_labels=s[s.index('academy.soloTasks='):s.index('function academy.idleChoice(')]
+resident_stops=s[s.index('academy.residentStops='):s.index('function academy.resolveGuide(')]
+code=code.replace('__ARRIVAL__',solo_labels+resident_stops+arrival_source)
 start=s.index(' local meterWidth,meterHeight=')
 stop=s.index(' local testBottom=',start)
 code=code.replace('__METER_LAYOUT__',s[start:stop])
@@ -236,6 +267,9 @@ local top,shop,questsToggle={},{},{}
 academy.passesToggle={}
 local data={training='Rookie',quests={},combatChallenges={fighters=1}}
 data.level=1
+local boss={GetAttribute=function(_,name)if name=="BossHealth" then return 350 end end}
+local workspace={FindFirstChild=function(self,name)if name=='aurelia' then return boss end return self end}
+academy.bossDisplayPhase=function(model)assert(model==boss);return 'Moving' end
 local sustainedControl
 local voiceCooldown=0
 local protectionRemaining=0
@@ -265,6 +299,7 @@ local UDim2={fromOffset=function(x,y)return {x=x,y=y}end,new=function()return {}
 academy.surface=function()end
 academy.canGuideTraining=function()return not data.activeQuest and not academy.guideSelection end
 academy.selectGuide=function(kind,id)check(kind=='place' and id=='training','Compact Guide picked the wrong route');academy.guideSelection={kind=kind,id=id}end
+academy.useIdleOffer=function() academy.selectGuide('place','training') end
 local status='Follow the markers'
 local guideClears=0
 academy.guidePanel={Visible=true}
@@ -291,6 +326,28 @@ check(top.Position.x+questsToggle.Position.x+questsToggle.Size.x<=232
 
 
 refresh(true);check(b.Visible and b.Text=='ROOKIE GUIDE\n1/3 fighters','Compact idle objective lost the first-spar goal')
+do
+ local clicked
+ local defaultAction=academy.useIdleOffer
+ academy.useIdleOffer=function(source)check(source==b,'Wrong compact offer source');clicked=academy.idleOffer end
+ academy.nickRetryText=function()return 'RETRY\n1/4 gates' end
+ for _,offer in ipairs({'mar','garden','beach','pau','delivery','runner','sprint','setup','retry'}) do
+  academy.idleOffer=offer
+  for _,tight in ipairs({false,true}) do
+   academy.refreshCompactObjective(tight)
+   local expected=({mar='Mar',garden='Garden',beach='Beach',retry='RETRY',pau='Pau',delivery='Coffee',runner='Runner',sprint='Dash',setup='Solo'})[offer]
+   check(b.Text:lower():find(expected:lower(),1,true) and not b.Text:find('Rookie'),'Compact helper missing '..offer)
+   clicked=nil;b.Activated();check(clicked==offer,'Compact offer not clickable')
+  end
+ end
+ academy.useIdleOffer=defaultAction
+ academy.idleOffer=nil;academy.refreshCompactObjective(false)
+ academy.walkupCue="AIM & SPEAK";academy.refreshCompactObjective(true)
+ check(b.Text=="Aim\nSpeak\nGUIDE","Short pad cue lost aim, speak or Guide")
+ academy.walkupCue="RB/R1 · BEAMS";academy.refreshCompactObjective(false)
+ check(b.Text=="RB/R1 · BEAMS\nGUIDE","Walk-up cue lost controller input")
+ academy.walkupCue=nil
+end
 for _,name in ipairs({'Rookie','Brawler','Elite'})do
  data.training=name;academy.refreshCompactObjective(true)
  check(b.Text==name..'\nGUIDE\n1/3' and b.Size.x==52 and b.Size.y==46,
@@ -331,6 +388,11 @@ academy.trainingGuideTarget=nil
 academy.trainingGuideReadiness=nil
 academy.trainingReachSelection=nil
 academy.trainingReachCharacter=nil
+status='Jump the chain'
+academy.guideSelection={kind='place',id='district_conductor'}
+refresh(true);check(b.Text=='Jump the chain\nWater kills\nClear guide','Compact guide lost the chain warning')
+academy.refreshCompactObjective(true)
+check(b.Text=='CLEAR\nWater\nkills','Tight guide lost the water warning')
 status='Arrived'
 academy.guideSelection={kind='place',id='hall_portal'}
 refresh(true);check(b.Text=='Clear guide\nHold prompt','Compact portal objective omits the touch hold')
@@ -358,14 +420,14 @@ check(b.Text=='CHECK BEAMS\n1/3 · Clear','Connecting mic did not replace the sp
 academy.refreshCompactObjective(true)
 check(b.Text=='CLEAR\nBeams\n1/3','Tight route made the voice check look like a toggle')
 data.micReady=true;refresh(true)
-check(b.Text=='BEAMS OFF\n1/3 · Clear','Ready but disarmed still showed the spar instruction')
+check(b.Text=='TAP BEAMS\n1/3 · Clear','Ready but disarmed still showed the spar instruction')
 protectionRemaining=1
 refresh(true)
 check(b.Text=='SPAWN SHIELD\n1/3 · Clear','Compact route did not explain spawn protection')
 academy.refreshCompactObjective(true,voiceCooldown,nil,true)
 check(b.Text=='CLEAR\nShield\n1/3','Tight route lost its shield status or Clear')
 protectionRemaining=0;refresh(true)
-check(b.Text=='BEAMS OFF\n1/3 · Clear','Expired shield did not restore the next action')
+check(b.Text=='TAP BEAMS\n1/3 · Clear','Expired shield did not restore the next action')
 academy.trainingMovement='FINISH DODGE';refresh(true)
 check(b.Text=='FINISH DODGE\n1/3 · Clear','Compact route lost its dodge wait instruction')
 academy.trainingMovement='KNOCKDOWN'
@@ -373,7 +435,7 @@ academy.refreshCompactObjective(true)
 check(b.Text=='CLEAR\nDown\n1/3','Tight route lost its knockdown cue or Clear')
 academy.trainingMovement=nil
 academy.refreshCompactObjective(true)
-check(b.Text=='CLEAR\nBeam off\n1/3','Tight route lost the disarmed status or Clear')
+check(b.Text=='CLEAR\nTap ON\n1/3','Tight route lost the disarmed status or Clear')
 sustainedControl.armed=true;sustainedControl.gate.needsQuiet=true;refresh(true)
 check(b.Text=='GO QUIET\n1/3 · Clear','Newly armed guide invites a shot while the voice gate needs quiet')
 academy.refreshCompactObjective(true,voiceCooldown)
@@ -401,14 +463,14 @@ check(b.Text=='CLEAR\nCloser\n1/3','Tight route lost the approach instruction or
 status='Follow the markers'
 check(not academy.trainingNeedsCloser(),'Range hint appeared before arriving at training')
 status='Arrived'
-academy.guideSelection={kind='mar',id='gardens'};academy.marPosition=nil
+academy.guideSelection={kind='mar',id='gardens'};academy.residentPosition=nil
 refresh(true)
 check(b.Text=='Clear guide\nLook for Mar Soler','Compact Mar guide lost the fallback action')
 academy.refreshCompactObjective(true)
 check(b.Text=='CLEAR\nFind Mar','Tight Mar guide hid the fallback action')
-academy.marPosition={};academy.refreshCompactObjective(true)
+academy.residentPosition={};academy.refreshCompactObjective(true)
 check(b.Text=='CLEAR\nTalk Mar','Tight Mar guide hid the conversation action')
-academy.marPosition=nil;academy.guideSelection={kind='place',id='training'}
+academy.residentPosition=nil;academy.guideSelection={kind='place',id='training'}
 local quietStats=Config.VoiceCombat.Stats(1,0)
 local launchStats=Config.VoiceCombat.Stats(1,.33)
 local loudStats=Config.VoiceCombat.Stats(1,.85)
@@ -453,7 +515,7 @@ for _,entry in ipairs({{'arena_assist','ArenaAssist'},{'arena','Underdog'},{'dod
  quests[id]={id=id,goal=3,event=event}
  data.activeQuest=id;data.quests[id]={progress=1}
  academy.guideSelection={kind='mar',id='gardens'};academy.guideTarget={}
- academy.marPosition={}
+ academy.residentPosition={}
  status='Follow the markers';refresh(true);academy.refreshCompactObjective(true)
  check(b.Text=='CLEAR\nEn route','Active PvP quest hid the selected solo route')
  status='Arrived';refresh(true);academy.refreshCompactObjective(true)
@@ -525,7 +587,7 @@ showQuest=false
 academy.guideSelection={kind='boss',id='aurelia'}
 academy.guideTarget={minimumLevel=20}
 status='Arrived';refresh(true)
-check(b.Visible and b.Text=='Requires Lv 20\nClear guide','Stadium hid an arrived, explicitly selected boss guide')
+check(b.Visible and b.Text=='Hit boss to join\nClear guide','Stadium hid an arrived, explicitly selected boss guide')
 status='Follow the markers';refresh(true)
 check(not b.Visible,'An approaching boss guide crossed the PvP HUD boundary')
 status='Arrived';data.activeQuest='sprint';refresh(true)
@@ -680,12 +742,12 @@ academy.trainingMovement=nil
 sustainedControl={armed=false,gate={needsQuiet=false,onset=0,OnPower=.33}}
 data.micReady=true;data.activeQuest=nil;data.questTime=0;status='Arrived'
 academy.layoutObjectiveNav(galaxy,true,false);refresh(true)
-check(b.Visible and b.Text=='BEAMS OFF\n1/3 · Clear' and b.Size.x==104 and b.Size.y==46,
+check(b.Visible and b.Text=='TAP BEAMS\n1/3 · Clear' and b.Size.x==104 and b.Size.y==46,
  'Galaxy training guide did not leave the avatar lane with its status and Clear action')
 for _,shortcut in ipairs({'NOTICE','REWARD'})do
  questsToggle.Text=shortcut
  academy.refreshCompactObjective(true)
- check(b.Visible and b.Text=='CLEAR\nBeam off\n1/3' and b.Size.x==52 and b.Size.y==46
+ check(b.Visible and b.Text=='CLEAR\nTap ON\n1/3' and b.Size.x==52 and b.Size.y==46
   and b.Position.x+b.Size.x+6<=questsToggle.Position.x,
   'Galaxy training guide lost status, progress or usable Clear beside the shortcut')
 end
@@ -738,6 +800,9 @@ training_cue_source=arrival_source[:arrival_source.index('academy.bossArrivalVoi
 code+=r'''
 do
 local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')}
+local Config={CompactCity=true}
+local UIS={PreferredInput='pad'}
+local Enum={PreferredInput={Touch='touch',Gamepad='pad'}}
 local data={level=1,micReady=true}
 local p={Character={}}
 local sustainedControl={armed=true,gate={needsQuiet=false,onset=0}}
@@ -775,9 +840,21 @@ local actor={Parent={},GetAttribute=function(_,name)return attributes[name]end,
 local other={Parent={},GetAttribute=function()return 'other-tier' end}
 local selection={kind='place',id='training'}
 academy.guideSelection=selection
-academy.guideTarget={label='Rookie Training'}
+academy.guideTarget={label='Rookie Training',position=vector(0,-.2,0)}
+-- The pier apprentice also uses the rookie tier. Streaming order must
+-- not let its position or recovery state override the Academy route.
+local apprentice={Parent={},GetAttribute=function(_,name)
+ if name=='TrainingHome' then return vector(114,3.2,493) end
+ return attributes[name]
+end}
+academy.refreshTrainingGuide(root,{apprentice})
+check(not academy.trainingGuideFighter and not academy.trainingGuideReadiness,'Pier apprentice took the Academy guide')
+status='Arrived'
+academy.refreshTrainingGuide(root,{actor,apprentice})
+check(academy.trainingGuideFighter==actor,'Pier apprentice replaced Academy Rookie')
+status='Follow the markers'
 local function sample()
- academy.refreshTrainingGuide(root,{other,actor})
+ academy.refreshTrainingGuide(root,{other,apprentice,actor})
  return academy.trainingReachSelection==selection and academy.trainingGuideReadiness==true
 end
 check(sample() and academy.trainingGuideFighter==actor and academy.trainingGuideTarget==academy.guideTarget
@@ -796,7 +873,7 @@ actorRoot.Position=vector(8,0,0)
 check(not sample() and rays==3,'Out-of-range fighter triggered the spar cue or a sightline ray')
 root.Position=vector(10,1,9);actorRoot.Position=vector(0,0,0)
 attributes.TrainingHome=nil
-check(not sample() and rays==3,'Missing TrainingHome triggered a spar cue')
+check(academy.trainingCourtReadiness(root,actor)==nil and not sample() and rays==3,'Missing TrainingHome triggered a spar cue')
 attributes.TrainingHome=vector(0,0,0);attributes.ResidentActive=false
 check(not sample() and rays==3,'Inactive fighter triggered a spar cue')
 attributes.ResidentActive=true;humanoid.Health=0
@@ -842,6 +919,25 @@ blocked=false;actorRoot.Position=vector(-14,0,0);previousRays=rays;sample()
 check(not cue() and rays==previousRays,'Newly restored fighter outside launch reach offered a spar cue')
 actorRoot.Position=vector(0,0,0)
 check(sample() and cue()=='Aim at the fighter and speak','Clear restored fighter did not regain the spar cue')
+local pad=academy.guideTarget
+academy.NavigationCatalog={Resolve=function(kind,id)assert(kind=='place' and id=='training');return pad end}
+academy.guideSelection=nil;academy.guideTarget=nil
+local function walk()
+ academy.refreshTrainingGuide(root,{apprentice,actor})
+ check(not academy.guideSelection and not academy.guideTarget,'Walking up enabled a route')
+ return academy.walkupHint(0,false)
+end
+check(walk()=='AIM & SPEAK','Unguided fighter had no first shot hint')
+sustainedControl.armed=false
+check(walk()=='RB/R1 · BEAMS','Walk-up controller cue absent')
+UIS.PreferredInput='touch';check(walk()=='TAP BEAMS','Walk-up touch cue absent')
+UIS.PreferredInput='mouse';check(walk()=='E · BEAMS','Walk-up keyboard cue absent')
+data.activeQuest='sprint';check(not walk(),'Walk-up displaced a timed quest');data.activeQuest=nil
+academy.idleOffer='mar';check(not walk(),'Walk-up displaced a mic-free goal');academy.idleOffer=nil
+blocked=true;check(not walk(),'Walk-up invited a shot through a wall');blocked=false
+root.Position=vector(40,0,0);check(not walk(),'Walk-up cue outside training court')
+root.Position=vector(10,1,9);check(walk(),'Walking back did not restore the cue')
+attributes.ResidentActive=false;check(not academy.walkupHint(0,false),'Recovering fighter reused a stale walk-up cue')
 end
 print('PASS '..checks..' total navigation and compact objective assertions')
 '''
@@ -862,7 +958,7 @@ cases = [
 
     (' if selection.id=="crowd" then return "Hit 3 NPCs in one beam","3 NPCs" end', '',
      'Active crowd arrival lacks its interaction'),
-    (' if academy.trainingWarning then return short and "MOVE OR DODGE" or "Move or dodge" end', '',
+    (' if academy.trainingWarning then return academy.trainingDrill or (short and "MOVE OR DODGE" or "Move or dodge") end', '',
      'Regular guide did not reflect automatic beam availability: Move or dodge'),
     ('if cue then return progress,nil,cue end', 'if false then return progress,nil,cue end',
      'Compact Garden arrival hid the Water prompt cue'),
@@ -872,14 +968,16 @@ cases = [
      'selection.kind=="quest" and academy.guide:GetStatus()=="Arrived"', 'Garden cue appeared without a current route target'),
     ('then return "Use the Deliver prompt","Deliver" end', 'then return "Use the order prompt","Pick up" end',
      'Tight delivery drop-off hid the timer or retained the pickup cue'),
-    ('return "Look for Mar Soler","Find Mar"', 'return "Arrived","Arrived"', 'Garden fallback fails to identify the quest giver'),
+    ('return "Look for "..stop.name,"Find "..stop.short', 'return "Arrived","Arrived"', 'Garden fallback fails to identify the quest giver'),
     ('selection.kind~="quest" or selection.id~=data.activeQuest', 'selection.kind~="quest"', 'Inactive garden guide incorrectly prompted a quest action'),
     ('if quest and not academy.hideQuestHUD and not academy.compactMarGuide() then', 'if quest then', 'Active PvP quest hid the selected solo route'),
     ('if data.activeQuest and not academy.hideQuestHUD and not academy.compactMarGuide() then', 'if data.activeQuest then',
      'Clearing the solo route opened, changed, or hid the active PvP quest'),
     ('and (data.questTime or 0)<=0', '', 'Solo route hid an active quest timer'),
-    ('"Talk to Mar Soler","Talk Mar"', '"Talk to Mar Soler","Arrived"', 'Tight Mar guide hid the conversation action'),
+    ('"Talk to "..stop.name,"Talk "..stop.short', '"Talk to "..stop.name,"Arrived"', 'Tight Mar guide hid the conversation action'),
     ('status=academy.portalPromptHint()', 'status="Arrived"', 'Full portal guide omits the keyboard hold'),
+    ('status="Water kills"', 'status="Follow markers"', 'Chain warning lost to a misleading distance or cue'),
+    ('"Water\\nkills" end', '"Arrived" end', 'Tight guide lost the water warning'),
     ('return "Clear guide\\n"..hold,tight', 'return "ARRIVED\\nClear guide"', 'Compact portal objective omits the touch hold'),
     ('return "Clear guide\\n"..hold,tight', 'return "Clear guide\\n"..hold,"Arrived"', 'Tight portal objective omits the touch hold'),
     ('if input==Enum.PreferredInput.Gamepad then', 'if false then', 'Controller portal guide omits the hold on a touch-capable device'),
@@ -938,6 +1036,8 @@ cases = [
      '(root.Position-home).Magnitude>=academy.TrainingRules.Radius', 'Court boundary excluded the server radius'),
     ('(root.Position-home).Magnitude', 'math.abs(root.Position.X-home.X)',
      'Court gate ignored elevation'),
+    ('if typeof(home)~="Vector3" or (home-court).Magnitude>1 then continue end',
+     'if false then continue end','Pier apprentice took the Academy guide'),
     ('typeof(home)~="Vector3" or (root.Position-home).Magnitude>academy.TrainingRules.Radius',
      'home and (root.Position-home).Magnitude>academy.TrainingRules.Radius', 'Missing TrainingHome triggered a spar cue'),
     ('delta.Magnitude<=academy.trainingLaunchStats().range and not targetLineBlocked(origin,delta,fighter)',
@@ -956,7 +1056,9 @@ cases = [
     ('if ready==false then return short', 'if false then return short', 'Recovery or progress is missing on the shared tracker'),
     ('or "Sparring pad" end', 'or "Fighter recovering" end', 'An unobserved fighter was reported alive or recovering'),
     (' or data.micReady~=true or beamBlocked()', ' or beamBlocked()', 'Regular guide did not reflect automatic beam availability'),
-    ('if not sustainedControl.armed then return short', 'if false then return short', 'Regular guide did not reflect automatic beam availability'),
+    ('if not sustainedControl.armed then\n', 'if false then\n', 'Regular guide did not reflect automatic beam availability'),
+    ('if data.voiceStatus=="denied" and not data.voiceEligible', 'if false and not data.voiceEligible', 'Regular guide did not reflect automatic beam availability'),
+    ('if UIS.PreferredInput==Enum.PreferredInput.Gamepad then return short and "RB/R1 · BEAMS"', 'if false then return short and "RB/R1 · BEAMS"', 'Touch capability replaced preferred pad beam control'),
     ('if inputMuted or not windowFocused', 'if not windowFocused', 'Regular guide did not reflect automatic beam availability'),
     ('if voiceCooldown>0 then return short', 'if false then return short', 'automatic beam availability: Wait for cooldown'),
     ('if sustainedControl.gate.needsQuiet or os.clock()', 'if os.clock()', 'automatic beam availability: Go quiet, then speak'),

@@ -8,12 +8,13 @@ root=Path(__file__).resolve().parents[1]
 server=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 path=root/'src/ServerScriptService/CombatRules.luau'
 rules=path.read_text().split('\n',1)[1]
-block=server[server.index('local function resolveTestBeam('):server.index('local function sustainedContext(')]
+block=server[server.index('local function actorHit('):server.index('local function bossInBeam(')] + server[server.index('local function privatePve('):server.index('local function sustainedContext(')]
 helper=server[server.index('local function publishDamageNumber('):server.index('local damageSummary=remote(')]
-for denied in ('awardCombatKO','recordCredit','questProgress','BossService','World.Bots','Commerce','coin','xp','reward','Destruction','Soccer','BeachVolley','FireAllClients'):
+for denied in ('awardCombatKO','recordCredit','questProgress','BossService','World.UpdateBot','knockOutBot','Commerce','coin','xp','Destruction','Soccer','BeachVolley','FireAllClients'):
     assert denied not in block,denied
 assert 'applyTestBeam(p,s,now,hits,details)' in server
 assert 'pcall(Profiles.Save,p.UserId,s.testBaseline or s.data' in server
+mic=server[server.index('local function canDamageBots('):server.index('-- Ledger ownership')]+server[server.index('local function resolveSustained('):server.index('local function clearTrainingStrike(')]+server[server.index('local function stepSustained('):server.index('local function cast(')]
 setup=r'''
 local count=0;local function check(v,msg)assert(v,msg);count+=1 end
 local V;local mt={}
@@ -26,15 +27,29 @@ mt.__index=function(a,k)
 end
 local function typeof(v)return getmetatable(v)==mt and "Vector3" or type(v) end
 local VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
-local numbers={}
+local numbers,private={},{}
+local wins=0
+local function beamVictory(p,s,position,level)
+ check(level==70 and s.testBeam==nil and p.UserId==10 and position~=nil,"Wrong final tick presentation")
+ wins+=1
+end
 local effect={FireClient=function(_,viewer,kind,model,amount,position,life)
+ if kind=="SustainedHit" then return end
+ if kind=="PracticeHealth" then
+  check(viewer.UserId==10 and life==viewer.Character,"Private health leaked")
+  table.insert(private,{model,amount,position})
+  return
+ end
  check(kind=="DamageNumber" and life==viewer.Character,"Wrong damage event/life")
  table.insert(numbers,{viewer,model,amount,position})
 end}
-local Config={HealQuietSeconds=12,InArena=function(p)
+local Config={VoiceCombat=VoiceCombat,HealQuietSeconds=12,InArena=function(p)
  return p.X>=0 and p.X<=100 and p.Y>=0 and p.Y<=12 and p.Z>=0
 end}
 local sessions,players={},{}
+local TrainingRules={Radius=32}
+local World={Bots={}}
+Config.BotRespawnSeconds=7
 local Players={GetPlayers=function()return players end}
 local function player(id,x,y,z)
  local p={Parent=true,UserId=id,allowed=true,root={Position=V(x,y,z)},health={Health=100}}
@@ -50,8 +65,8 @@ local function toolAuthorized(p)return p.allowed==true end
 local cover,sight=nil,true
 local localFixture=false
 local TestBeamRules={LocalFixture=function(fixture)return fixture==true end}
-local boss={model={},root={Position=V(1,2,3)},spec={id="typhon"},health=100,eligible=true}
-local bosses={bosses={boss},CanHit=function(_,b,p)return b==boss and p.UserId==10 and b.eligible end,
+local boss={model={},root={Position=V(1,2,3)},spec={id="typhon"},health=100,eligible=false}
+local bosses={bosses={boss},List=function(self)return self.bosses end,CanHit=function(_,b,p)return b==boss and p.UserId==10 and b.eligible end,
  Hit=function(_,b,p,amount)check(b==boss and p.UserId==10,"boss attacker mismatch");b.health-=amount;return amount end}
 local function bossInBeam(_,_,_,_,length)return sight and length>=12 end
 local function beamObstruction(_,_,_,_,seen)
@@ -70,6 +85,22 @@ local function eject(p,h)
 end
 local Rules=(function()
 '''
+adapter=r'''
+local sustained={}
+local function sustainedEnd()end
+local function sustainedContext(p,s)
+ return {position=p.root.Position,origin=p.root.Position,character=p.Character,player=p}
+end
+function sustained.Step(_,now,ctx,resolve)
+ local ids,details=resolve(ctx,V(1,0,0),{range=30,width=4},now)
+ local hits={}
+ for _,id in ids do
+  check(details[id].practice==true,"Live test microphone selected a shared NPC")
+  table.insert(hits,{id=id,damage=5})
+ end
+ return hits,true,details,nil
+end
+'''
 checks=r'''
 local p,s=player(10,10,3,10)
 local paired,pairedSession=player(11,20,3,10)
@@ -85,7 +116,9 @@ local ids,data=sample()
 check(#ids==1 and ids[1]=="player:11" and data.length==30,"Only the legitimate paired test opponent should resolve")
 check(data[ids[1]].player==paired,"Wrong target bound")
 local before=pairedSession.credit
+s.testBeam={level=70};ids,data=sample();s.testBeam=nil
 applyTestBeam(p,s,5,{{id=ids[1],damage=17}},data)
+check(wins==0,"Nonfatal hit triggered victory")
 check(#numbers==2 and numbers[1][1]==p and numbers[2][1]==paired and numbers[1][2]==paired.Character and numbers[2][2]==paired.Character and numbers[1][3]==17 and numbers[2][3]==17,"Private confirmed test damage recipients")
 check(paired.health.Health==83 and pairedSession.nextHeal==17 and s.nextHeal==17,"actual isolated target HP not applied")
 check(ordinary.health.Health==100 and other.health.Health==100,"Isolation bypass")
@@ -95,6 +128,7 @@ paired.health.Health=2
 applyTestBeam(p,s,6,{{id=ids[1],damage=100}},data)
 check(#numbers==4 and numbers[3][3]==2 and numbers[4][3]==2 and numbers[3][4]==paired.root.Position,"Test KO overkill or position wrong")
 check(ejections==1 and dealt==19 and paired.health.Health==100,"KO did not eject once or overkill included")
+check(wins==1,"Last tick lost its finisher after Stop")
 applyTestBeam(p,s,6,{{id="object:x",damage=100},{id="player:12",damage=100}},data)
 check(#numbers==4,"Unresolved target produced damage numbers")
 check(dealt==19 and ejections==1 and ordinary.health.Health==100,"Non-resolved target should never apply damage")
@@ -114,19 +148,51 @@ for _,case in ipairs({"coverLength","coverSight","targetRange","aligned","target
 end
 -- Silent beam in an isolated overworld fixture can hit a boss at a valid angle.
 p.root.Position=V(-10,3,10);ctx.origin=p.root.Position
-localFixture=true;s.testBaseline={}
+localFixture=true;s.testBaseline={};boss.eligible=true
 ids,data=sample()
 check(#ids==1 and ids[1]=="boss:typhon","Isolated fixture boss did not resolve")
 applyTestBeam(p,s,8,{{id=ids[1],damage=17}},data)
 check(#numbers==5 and numbers[5][1]==p and numbers[5][2]==boss.model and numbers[5][3]==17 and numbers[5][4]==boss.root.Position,"Confirmed test boss damage not private")
 check(boss.health==83,"Isolated fixture boss health did not change")
 localFixture=false
+p.allowed=false
 applyTestBeam(p,s,8,{{id=ids[1],damage=17}},data)
-check(boss.health==83 and #sample()==0,"Published test accepted stale boss hit")
+check(boss.health==83 and #sample()==0,"Revoked test accepted stale boss hit")
+p.allowed=true
+check(#sample()==1,"Hosted solo test could not engage personal boss")
+s.grouped=true;check(#sample()==0,"Party test shared a boss");s.grouped=nil
 localFixture=true;cover=8
 check(#sample()==0,"Boss damage bypassed obstructions")
 cover=nil;boss.eligible=false
 check(#sample()==0,"Boss damage bypassed admission")
+boss.eligible=true;s.testBeam={level=70}
+ids,data=sample();s.testBeam=nil
+applyTestBeam(p,s,9,{{id=ids[1],damage=83}},data)
+check(wins==2 and boss.health==0,"Last tick lost boss victory after Stop")
+localFixture=false;boss.eligible=false
+local trainer={id=6,training={},root={Parent=true,Position=V(8,3,10)},start=V(8,3,10),maxHealth=35,health=11,alive=true,model={},credit={}}
+local resident={id=7,root={Parent=true,Position=V(10,3,10)},alive=true,maxHealth=30,health=22,model={},credit={}}
+World.Bots={trainer,resident}
+ids,data=sample(12)
+check(#ids==2,"Hosted practice missed trainer or resident")
+applyTestBeam(p,s,12,{{id=ids[1],damage=20},{id=ids[2],damage=19}},data)
+check(#private==2 and private[1][2]==15 and private[2][2]==11,"Practice HP did not start at full")
+applyTestBeam(p,s,13,{{id=ids[1],damage=99}},data)
+check(#private==3 and private[3][2]==0 and #sample(14)==1 and #sample(20)==2,"Practice KO respawn")
+check(trainer.health==11 and resident.health==22 and trainer.alive and not next(trainer.credit) and not trainer.trainingTarget,"Sandbox mutated shared HP or credit")
+s.grouped=true;check(#sample(21)==0,"Grouped practice reached NPC");s.grouped=nil
+cover=3;check(#sample(21)==0,"Practice NPC ignored cover");cover=nil
+trainer.start=V(90,3,0);check(#sample(21)==1,"Trainer leash bypassed")
+trainer.start=trainer.root.Position
+s.sustained={intent={level=70}}
+p.GetAttribute=function()return 1 end
+stepSustained(p,s,22)
+check(#private==5 and private[4][2]==30 and private[5][2]==6 and s.sustained.intent.damageTotal==10,"Test mic failed to continue the private fight")
+p.allowed=false;stepSustained(p,s,23);p.allowed=true
+check(#private==5 and trainer.health==11 and resident.health==22,"Revoked mic altered test or shared targets")
+localFixture=true;stepSustained(p,s,24);localFixture=false
+check(#private==7 and private[6][2]==25 and private[7][2]==1 and trainer.health==11 and resident.health==22,"Local mic switched to shared NPC health")
+World.Bots={}
 table.clear(numbers)
 local crowdHits,crowdDetails={},{}
 local zero=player(20,20,3,10)
@@ -153,7 +219,7 @@ print("PASS "..count.." real test beam targeting, HP and isolation assertions; s
 '''
 def run(source, expected=None):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
-        name=Path(f.name);f.write(setup+rules+'\nend)()\n'+helper+source+checks)
+        name=Path(f.name);f.write(setup+rules+'\nend)()\n'+helper+source+adapter+mic+checks)
     try:
         result=subprocess.run(['luau',str(name)],cwd=root,capture_output=True,text=True)
     finally:
@@ -169,8 +235,11 @@ def run(source, expected=None):
 run(block)
 if '--negative-controls' in sys.argv:
     for old,new,message in [
+        ('details.castLevel=s.testBeam and s.testBeam.level','details.castLevel=nil','Last tick lost its finisher after Stop'),
         ('if isolated and bosses then','if false and bosses then','Isolated fixture boss did not resolve'),
-        ('if TestBeamRules.LocalFixture(localFixture) then\n    local boss=target.boss','if true then\n    local boss=target.boss','Published test accepted stale boss hit'),
+        ('if privatePve(p,s) then\n    local boss=target.boss','if true then\n    local boss=target.boss','Revoked test accepted stale boss hit'),
+        ('not s.grouped and toolAuthorized(p)','toolAuthorized(p)','Party test shared a boss'),
+        ('record={health=maximum,readyAt=0}','record={health=bot.health,readyAt=0}','Practice HP did not start at full'),
     ]:
         assert block.count(old)==1,old
         run(block.replace(old,new),message)

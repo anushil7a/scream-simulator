@@ -12,14 +12,16 @@ local guides=0
 for _,item in hall:GetDescendants() do
  if item.Name=="PortalGuide" then
   assert(item:IsA("SurfaceGui") and item.Face==Enum.NormalId.Front and item.Enabled)
-  assert(item.Parent.Name=="SpeakerCover" and item.MaxDistance<=125 and not item.AlwaysOnTop)
+  assert(item.Parent.Name=="SpeakerCover" and item.MaxDistance==180 and not item.AlwaysOnTop)
+  assert(item.HomeArrow and item.DriverRim and item.Dome and item.EdgeRail and item.MeterPrint)
   guides+=1
  end
 end
 assert(guides==2 and sign.ArrivalFace.Face==Enum.NormalId.Back)
 local samples=0
+local rallyZ=hall.PulseRally.RallyRim.Position.Z
 for _,x in {-6,0,6} do
- for _,z in {297,311,320} do
+ for _,z in {rallyZ-23,rallyZ-9,rallyZ} do
   local eye=Vector3.new(x,8,z)
   for i=-10,10 do
    local target=Vector3.new(half*i/10,y,gate.Position.Z-gate.Size.Z/2)

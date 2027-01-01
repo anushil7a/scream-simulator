@@ -101,7 +101,8 @@ check(#rig.contact.parts==16 and crowded.count==24 and Visuals.Budget()<=512,'Lo
 crowded:Destroy();Visuals.Clear()
 check(Visuals.Budget()==0 and dead==made,'Priority cleanup leaked rigs')
 local viewer=vec(0,20,0)
-local defended=B.new(Visuals.Create,Visuals.Update,Visuals.Destroy,1001,function()return viewer end)
+local contact=require('../src/ReplicatedStorage/Shared/VoiceCombat')
+local defended=B.new(Visuals.Create,Visuals.Update,Visuals.Destroy,1001,function()return viewer end,contact.InBeam)
 local function path(id,t,x,length)
  return defended:Update(id,t,vec(x,0,0),Vector3.yAxis,length,4,color,10,false)
 end
@@ -120,6 +121,21 @@ check(not defended.entries[1] and defended.entries[25] and defended.entries[4],'
 for id in pairs(defended.entries) do path(id,.22,12,40) end
 check(not path(28,.23,12,40),'An incoming beam displaced another incoming beam with no spare slot')
 check(defended.count==24,'Threat admission exceeded the cap')
+-- At a full scene, protect thin shots crossing the head or feet. The
+-- same cast beyond its exact taper must not win a slot over an active hit.
+defended:Clear()
+viewer=Vector3.zero
+local function horizontal(id,t,x,y,depth,level)
+ local stats=contact.Stats(level,1,false)
+ return defended:Update(id,t,vec(x,y,-depth),Vector3.zAxis,stats.range,stats.width,color,level,false)
+end
+check(horizontal(1,.01,0,1.5,15,1),'Initial head shot missing')
+for i=2,24 do check(horizontal(i,i*.01,12,0,15,1),'Crowd setup failed') end
+check(not horizontal(25,.25,3,0,54,100),'Taper miss displaced another beam')
+check(horizontal(25,.26,0,-1.5,15,1),'Starter shot at foot level stayed invisible')
+check(defended.entries[1] and not defended.entries[2],'Starter head shot evicted ahead of a miss')
+check(horizontal(26,.27,3,0,20,100),'Full-width shaft failed threat admission')
+check(not horizontal(27,.28,0,2.8,15,1),'Shot above head displaced another beam')
 defended:Destroy();Visuals.Clear()
 check(Visuals.Budget()==0 and dead==made,'Incoming admission leaked effects')
 print('PASS',checks,'composed assertions; peak',peak,'created',made,'destroyed',dead)
@@ -145,10 +161,12 @@ if args.negative_controls:
   ('manager','if self.destroyed then return false end','if false then return false end','terminal manager recreated'),
   ('manager','local own=id==self.ownerId or id==self.ownerTestKey','local own=false','Local beam was dropped at full visual capacity'),
   ('manager','local own=id==self.ownerId or id==self.ownerTestKey','local own=self.ownerId~=nil','Remote churned a full scene'),
-  ('manager',' and crosses(point,...)',' and false','Incoming beam at capacity stayed invisible'),
-  ('manager',' or depth>length','','Ray continuation outside the finite beam displaced an existing visual'),
-  ('manager','point and type(id)=="number" and crosses(point,...)','point and crosses(point,...)','Remote Test Beam displaced a live visual'),
-  ('manager','local incoming=point~=nil and type(otherId)=="number" and crosses(point,rig.origin,rig.direction,rig.length,rig.width)',
+  ('manager',' and crosses(self,point,...)',' and false','Incoming beam at capacity stayed invisible'),
+  ('manager','point,length,width,1,1.5)','point,length+100,width,1,1.5)','Ray continuation outside the finite beam displaced an existing visual'),
+  ('manager','point,length,width,1,1.5)','point,length,width,1)','Starter shot at foot level stayed invisible'),
+  ('manager','point,length,width,1,1.5)','point,length*1.1,width,1,1.5)','Taper miss displaced another beam'),
+  ('manager','point and type(id)=="number" and crosses(self,point,...)','point and crosses(self,point,...)','Remote Test Beam displaced a live visual'),
+  ('manager','local incoming=point~=nil and type(otherId)=="number" and crosses(self,point,rig.origin,rig.direction,rig.length,rig.width)',
    'local incoming=false','Incoming beam evicted the owner, a live threat, or a fresher unrelated effect'),
   ('manager','if (own or not incoming) and','if true and','An incoming beam displaced another incoming beam with no spare slot'),
   ('visual','for _,part in ipairs(pool) do part:Destroy() end','for _,part in ipairs(pool) do end','final destruction'),

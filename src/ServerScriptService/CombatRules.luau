@@ -6,10 +6,8 @@ end
 function Rules.CanTarget(attackerPosition,targetPosition,targetProtectedUntil,now,radius)
  return Config.InArena(attackerPosition) and Config.InArena(targetPosition) and now>=targetProtectedUntil and (targetPosition-attackerPosition).Magnitude<=radius
 end
-function Rules.InBeam(origin,direction,target,length,width,targetRadius)
- local delta=target-origin;local along=delta:Dot(direction)
- if along<0 or along>length then return false end
- return (delta-direction*along).Magnitude<=width/2+(targetRadius or 0)
+function Rules.InBeam(origin,direction,target,length,width,targetRadius,actorHalfSpan)
+ return Config.VoiceCombat.InBeam(origin,direction,target,length,width,targetRadius,actorHalfSpan)
 end
 function Rules.VehicleSweep(previous,nextFrame,target,halfSize)
  local a=previous:PointToObjectSpace(target);local b=nextFrame:PointToObjectSpace(target)

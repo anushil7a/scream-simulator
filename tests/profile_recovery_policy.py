@@ -30,7 +30,7 @@ local store={UpdateAsync=function(_,key,transform)
  if afterFailures>0 then afterFailures-=1;error('lost response') end
  return copy(result)
 end}
-local config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),Progression={Challenges={},Normalize=function(l,x)return l or 1,x or 0 end},Quests={},Auras={Gold=true},GetSound=function()return {id='TinyAah',level=1}end}
+local config={StyleKit=require("../src/ReplicatedStorage/Shared/StyleKit"),Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),Progression={Challenges={},Normalize=function(l,x)return l or 1,x or 0 end},Quests={},Auras={Gold=true},GetSound=function()return {id='TinyAah',level=1}end}
 local guid=0
 local services={DataStoreService={GetDataStore=function()return store end},ReplicatedStorage={Shared={Config='Config',ProfileLease='Lease'}},RunService={IsStudio=function()return true end},HttpService={GenerateGUID=function()guid+=1;return 'guid-'..guid end}}
 local waits={};local task={wait=function(dt)
@@ -263,6 +263,35 @@ yieldWait=true;duplicate=coroutine.create(function()duplicate29={A.Load(29)}end)
 check(step(duplicate)=='wait','Concurrent load bypassed cached admission lock')
 yieldWait=false;step(co);step(duplicate)
 check(write29 and back29.coins==100 and not duplicate29[2] and not A.Save(29,d,true),'Concurrent cached admission created duplicate or stale writer')
+-- Loading an unreadable value is not permission to initialize a new record.
+for i,raw in ipairs({'legacy payload',false,93,{schemaVersion='4'},{schemaVersion=4.1},{schemaVersion=-1},
+                     {schemaVersion=7,coins=340,extraOwned={token=true}}}) do
+ local id=50+i;local key='Player_'..id
+ records[key]=raw
+ local view,writable,warning=A.Load(id,true)
+ check(records[key]==raw and not writable and warning~=nil,'Unsupported record overwritten on acquire')
+ check(not A.Save(id,view,true) and records[key]==raw,'Unsupported fallback obtained a save handle')
+ records[key]={schemaVersion=3,level=10,coins=57}
+ local fixed,ok=A.Load(id)
+ check(ok and fixed.coins==57 and fixed.legacyProgress.level==10 and A.Save(id,fixed,true),'Compatible restore blocked after refusal')
+end
+-- A retry may observe a new schema even with the same lease token.
+local current=load(A,60)
+retryHook=function() records.Player_60.schemaVersion=7;records.Player_60.extraOwned={token=true} end
+current.coins=700
+local published,reason=A.Save(60,current)
+check(not published and reason=='ownership' and records.Player_60.schemaVersion==7 and records.Player_60.extraOwned.token
+ and records.Player_60.coins==100,'Unknown schema overwritten on commit retry')
+check(not A.Save(60,current,true),'Rejected writer retained ownership')
+local upgraded={schemaVersion=7,coins=98}
+retryHook=function() records.Player_61=upgraded end
+local _,allowed=A.Load(61)
+check(not allowed and records.Player_61==upgraded,'Unknown schema overwritten on acquisition retry')
+-- If the final callback reads a compatible record, do not carry an obsolete refusal.
+records.Player_62=upgraded
+retryHook=function() records.Player_62={level=4,coins=42} end
+local repaired,permit=A.Load(62)
+check(permit and repaired.coins==42 and A.Save(62,repaired,true),'Stale refusal suppressed final compatible callback')
 print('PASS '..checks..' bounded recovery/ownership/replay checks; cloned simulated persistence only')
 '''
 def run(payload,expected=None):
@@ -279,10 +308,68 @@ def run(payload,expected=None):
             result.check_returncode()
     finally:path.unlink()
 payload=setup.replace('__LEASE__',lease)+source+checks
+
+def mixed_writers(previous, ceiling):
+    """Drive both older guarded ceilings against a cloned store, including retries."""
+    old_loader = setup[setup.index('local function loadModule(job)'):].replace('loadModule(job)', 'oldModule(job)')
+    return setup.replace('__LEASE__',lease)+source+'\nend\n'+old_loader+previous+'\nend\nlocal ceiling='+str(ceiling)+r'''
+local old=oldModule('before')
+local city,hall=loadModule('city'),loadModule('hall')
+records.Player_70={schemaVersion=ceiling,level=10,coins=91,legacyProgress={level=230,xp=19,sound='TinyAah'}}
+local prior,writable=old.Load(70)
+assert(writable and prior.schemaVersion==ceiling and old.Save(70,prior,true),'Prior writer control failed')
+local acquired,allowed=city.Load(70)
+assert(allowed and acquired.schemaVersion==6 and records.Player_70.schemaVersion==6,'Acquisition did not promote to v6')
+assert(not next(acquired.records),'Migration invented personal records')
+acquired.records={casts=5,connects=3,damage=31.875,best=16.25,dashStandard=14500}
+acquired.bossMastery={medals={typhon=true},weekly={typhon=true},week=42,crowns=7}
+acquired.journey={entry=true,route='Hold',success=true}
+assert(city.Save(70,acquired,true))
+local durable=records.Player_70
+local view,permit=old.Load(70,true)
+assert(not permit and records.Player_70==durable and not old.Save(70,view,true),'Older writer re-acquired v6')
+local nextData,ok=hall.Load(70,true)
+assert(ok and nextData.coins==91 and nextData.legacyProgress.level==230)
+assert(nextData.bossMastery.crowns==7 and nextData.bossMastery.weekly.typhon)
+assert(nextData.journey.route=='Hold' and nextData.journey.success)
+assert(nextData.records.casts==5 and nextData.records.connects==3 and nextData.records.damage==31.875)
+nextData.records.duels=1;nextData.records.duelDraws=1
+nextData.journey.hall=true
+assert(hall.Save(70,nextData,true))
+local back,admitted=city.Load(70,true)
+assert(admitted and back.journey.hall and back.bossMastery.medals.typhon and city.Save(70,back,true))
+assert(back.records.duelDraws==1 and back.records.best==16.25 and back.records.dashStandard==14500)
+for version=ceiling+1,6 do
+-- A callback retry can see a newer writer even when the first read was compatible.
+local promoted={schemaVersion=version,journey={route='Voice'},records={casts=9}}
+records.Player_72=nil
+retryHook=function() records.Player_72=promoted end
+local _,writableAgain=old.Load(72)
+assert(not writableAgain and records.Player_72==promoted,'Older acquisition retry overwrote promoted record')
+-- Even a stale commit with a matching token cannot project an upgraded record.
+local key='Player_'..(80+version)
+local stale,leased=old.Load(80+version);assert(leased)
+retryHook=function() records[key].schemaVersion=version;records[key].journey={route='Voice'};records[key].records={casts=9} end
+assert(not old.Save(80+version,stale,true) and records[key].journey.route=='Voice' and records[key].records.casts==9,
+ 'Older commit retry overwrote promoted record')
+end
+print('PASS guarded v'..ceiling..' refusal, v6 City/Hall records, mastery and journey, stale commit rejection (simulated)')
+'''
+
 if __name__=='__main__':
     run(payload)
+    # Model an older ceiling offline. No Git dependency on the build machine.
+    assert source.count('local CURRENT_SCHEMA=6')==1
+    for ceiling in (4,5):
+        previous=source.replace('local CURRENT_SCHEMA=6',f'local CURRENT_SCHEMA={ceiling}')
+        run(mixed_writers(previous,ceiling))
+        if '--negative-controls' in sys.argv:
+            run(mixed_writers(previous.replace('incompatible=not compatibleRecord(raw)','incompatible=false'),ceiling),'Older writer re-acquired v6')
+            run(mixed_writers(previous.replace('if not compatibleRecord(raw) then return nil end','-- missing ceiling'),ceiling),'Older commit retry overwrote promoted record')
     if '--negative-controls' in sys.argv:
         for old,new,expected in [
+            ('incompatible=not compatibleRecord(raw)','incompatible=false','Unsupported record overwritten on acquire'),
+            ('if not compatibleRecord(raw) then return nil end','-- no schema guard','Unknown schema overwritten on commit retry'),
             ('if not Lease.Owns(raw,owner,session.token) then return nil end','-- omitted token guard','Old recovery overwrote or stole newer owner save'),
             ('saved.revision>=operation.revision','false','Old same-acquisition revision could overwrite newer save'),
             (' or bindings[data]~=session','','Old handle overwrote newer acquisition'),

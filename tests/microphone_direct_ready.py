@@ -48,6 +48,27 @@ for _,kind in ipairs({'input','analyzer','wire','mute','inactive','invalid'})do
  mic:Step(.05);frame();check(mic.ready and not sustainedControl.armed,'Recovery autoarmed '..kind)
  frame();check(#sends==before+1,'Repeated interruption amplified stops '..kind)
 end
+armActive();local beforeDisconnect=#sends
+mic.wire.Connected=false;mic.analyzer.RmsLevel=.09
+mic:Step(.05)
+check(not mic.ready and mic.power==0 and not mic.captureStarted,'Disconnected wire leaked nonzero input')
+mic.wire.Connected=true;mic.analyzer.RmsLevel=0;mic:Step(.05);frame()
+check(mic.ready and not sustainedControl.armed and #sends==beforeDisconnect+1 and sends[#sends][1]=='SustainedStop','Same-frame wire reconnect retained attack')
+mic.wire.Connected=false;check(not mic:Begin(),'Disconnected direct Begin admitted')
+mic.wire.Connected=true;mic:Step(.05);frame()
+check(mic:Begin(),'Connected capture unavailable')
+mic.analyzer.RmsLevel=.09
+for _=1,8 do now+=.05;mic:Step(.05) end
+check(mic:CapturePower()>.08,'Live fixture had no energy')
+mic.wire.Connected=false
+check(mic:Release()==0 and not mic.ready,'Disconnected release leaked cached energy')
+mic.wire.Connected=true;mic.analyzer.RmsLevel=0;mic:Step(.05);frame()
+check(mic:Begin(),'Capture after wire restore unavailable')
+mic.analyzer.RmsLevel=.09
+for _=1,8 do now+=.05;mic:Step(.05) end
+mic.wire.Connected=false
+check(mic:CapturePower()==0 and not mic.ready,'Disconnected preview leaked cached energy')
+mic.wire.Connected=true;mic.analyzer.RmsLevel=0;mic:Step(.05);frame()
 for _,rms in ipairs({-1,math.huge,0/0})do
  mic.analyzer.RmsLevel=rms;mic:Step(.05);check(not mic.ready and mic.power==0,'Invalid RMS ready')
  mic.analyzer.RmsLevel=0;mic:Step(.05);check(mic.ready,'Finite silence not ready')
@@ -105,6 +126,12 @@ print('PASS 3 no-wall/status source contracts')
 if '--negative-controls' in sys.argv:
  controls=[(m.replace('else self.ready=true;', 'elseif self.model.calibrated then self.ready=true;'),c,'Live input requires calibration'),(m,c.replace('data.voiceEligible==true,false)','data.voiceEligible==true,true)'),'First readiness autoarmed'),(m.replace('self.interruptionEpoch+=1','self.interruptionEpoch+=0'),c,'Loss epoch missing'),(m,c.replace('observedMicInterruption=micInterruption\n  if sustainedControl then sustainedControl:SetArmed(false) end','observedMicInterruption=micInterruption'),'Loss did not disarm')]
  controls.extend([(m.replace(' self:Interrupt()\n self.nextInputSearchAt=nil',' self.nextInputSearchAt=nil'),c,'Fast Check recovery retained armed attack'),(m.replace('  self.input=nil\n  if self.wire','  if self.wire'),c,'Unplugged legacy loss amplified cancellation')])
+ controls.extend([
+  (m.replace('if self.wire.Connected then','if true then'),c,'Disconnected wire leaked nonzero input'),
+  (m.replace('if not self:WireReady() or not self.ready then','if not self.ready then'),c,'Disconnected direct Begin admitted'),
+  (m.replace('if not self:WireReady() then return 0,self.status end',''),c,'Disconnected release leaked cached energy'),
+  (m.replace('and self:WireReady() and self.model:CapturePower()', 'and self.model:CapturePower()'),c,'Disconnected preview leaked cached energy')
+ ])
  for ms,cs,message in controls:
   out=run(build(ms,cs));assert out.returncode and message in out.stderr,(message,out.stdout,out.stderr)
- print('PASS 6 direct-ready negative controls')
+ print(f'PASS {len(controls)} direct-ready negative controls')

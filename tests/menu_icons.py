@@ -7,22 +7,24 @@ def build(c, hall=False, hall_travel=True):
  helpers=c[c.index('local academy={}'):c.index('local top=frame(')]
  a=c.index('academy.menuTabs=')
  register=c[a:c.index('local conversationNPC',a)]
- a=c.index(' local columns=', c.index(' local tabY='));layout=c[a:c.index(' -- Keep desktop controls compact',a)]
+ a=c.index(' local short=viewport.Y<550')
+ scale_request=next(line for line in c.splitlines() if line.strip().startswith('academy.menuScaleRequest='))
+ layout=scale_request+'\n'+c[a:c.index(' -- Keep desktop controls compact',a)]
  selection=next(x for x in c.splitlines() if 'for name,b in pairs(tabs) do b.BackgroundColor3=' in x)
  mode=f'\nConfig.ResonanceLayout={{}};Config.ResonanceTravel={str(hall_travel).lower()}\n' if hall else '\n'
  map_availability=next(line for line in c.splitlines() if line.startswith('academy.hideMap='))
  city_audio_start=c.index('\n  end)\n',c.index('  setting("GameplayAudio"'))+len('\n  end)\n')
- city_audio=c[city_audio_start:c.index('  section("DisplaySettings"',city_audio_start)]
+ city_audio=c[city_audio_start:c.index('  setting("MenuClicks"',city_audio_start)]
  rules_start=c.index(' elseif selected=="Quests" and Config.ResonanceLayout then\n')+len(' elseif selected=="Quests" and Config.ResonanceLayout then\n')
  rules=c[rules_start:c.index(' elseif selected=="Quests" then',rules_start)]
  map_start=c.index(' elseif selected=="Map" then\n')+len(' elseif selected=="Map" then\n')
  map_travel=c[map_start:c.index('  local routeOnTop=',map_start)]
- travel_start=c.index('function academy.worldTravelButton(')
+ travel_start=c.index('function academy.hallDuelCard(')
  travel_button=c[travel_start:c.index('ownClient(',travel_start)]
  focus_state=c[c.index('local renderedMenuKey,renderedTab'):c.index('button(modal,"Close","X"')]
  redraw_cleanup=c[c.index(' end,color)\n end\n',c.index('render=function()'))+len(' end,color)\n end\n'):c.index(' mapDot=nil',c.index('render=function()'))]
  focus_checks=RULES_RENDER+redraw_cleanup+rules+RULES_CHECKS if hall else MAP_RENDER+redraw_cleanup+map_travel+MAP_CHECKS
- return SETUP+mode+TRAVEL_SETUP+travel_button+TRAVEL_CHECKS+helpers+'\n'+map_availability+'\n'+register+'\nlocal function layout(width,shortLandscape,height) local viewport={Y=height or 650};local tabY=height and 44 or 88;local menuHeight=viewport.Y-16;local layoutChanged=true;modal.Size=UDim2.fromOffset(width,menuHeight)\n'+layout+'\nend\nlocal function select(name) selected=name\n'+selection+'\nend\n'+(HALL_CHECKS if hall else CHECKS)+AUDIO_SETUP+city_audio+AUDIO_CHECKS+RULES_SETUP+focus_state+travel_button+focus_checks
+ return SETUP+mode+TRAVEL_SETUP+travel_button+TRAVEL_CHECKS+helpers+'\n'+map_availability+'\n'+register+'\nlocal function layout(w,shortLandscape,height) local viewport={X=w+24,Y=height or 650};local title,subtitle,menuScale={},{},{};modal.Close={};academy.menuWave={};local layoutChanged=true;\n'+layout+'\nend\nlocal function select(name) selected=name\n'+selection+'\nend\n'+(HALL_CHECKS if hall else CHECKS)+AUDIO_SETUP+city_audio+AUDIO_CHECKS+RULES_SETUP+focus_state+travel_button+focus_checks
 SETUP=r'''
 local made={};local Instance={new=function(class)local o={ClassName=class,PaddingLeft={Scale=0,Offset=0},PaddingRight={Scale=0,Offset=0}};table.insert(made,o);return o end}
 local UDim={new=function(s,o)return {Scale=s,Offset=o}end}
@@ -45,9 +47,12 @@ local n=0;local function check(v,m)assert(v,m);n+=1 end
 TRAVEL_SETUP=r'''
 local academy={}
 local remote,remoteCalls,closeCalls,lastButton=nil,0,0,nil
-local remotes={FindFirstChild=function(_,name) assert(name=="PortalTravelRequest");return remote end}
+local duelRemote
+local remotes={FindFirstChild=function(_,name) if name=="HallDuel" then return duelRemote end;assert(name=="PortalTravelRequest");return remote end}
 local function closeMenu() closeCalls+=1 end
 local function card() return {} end
+local printed={}
+local function label(_,text)table.insert(printed,text)end
 function academy.surface(control) lastButton=control end
 '''
 TRAVEL_CHECKS=r'''
@@ -105,15 +110,22 @@ for _,view in ipairs({{320,false},{390,false},{523,true},{524,true},{567,true},{
  local viewport,shortLandscape=view[1],view[2]
  local width=math.min(720,viewport-24)
  local singleRow=viewport>=644 or shortLandscape and viewport>=524
- for _,metricScale in ipairs({1,3})do metrics=metricScale
+ for _,case in ipairs({{1,0},{1,2},{1,4},{3,0}})do
+  metrics=case[1]
+  for _,tab in tabs do
+   tab.TextScaled=case[2]>0
+   function tab:FindFirstChild(name)
+    if name=="ReadingSize" then return {MaxTextSize=self.TextSize+case[2]} end
+   end
+  end
  layout(width,shortLandscape)
  check((tabs.Settings.Position.Y.Offset==tabs.Style.Position.Y.Offset)==singleRow,'Wrong compact tab row count')
- check(tabs.Style.Position.X.Offset==20 and tabs.Style.Position.Y.Offset==88,'Gear not first in the navigation')
+ check(tabs.Style.Position.X.Offset==20 and tabs.Style.Position.Y.Offset==(academy.compactMenu and 54 or width<620 and 102 or 88),'Gear not first in the navigation')
  for _,name in ipairs(names)do
   local b=tabs[name];local icon,padding
   for _,o in ipairs(made)do if o.Parent==b then if o.ClassName=='Frame'then icon=o elseif o.ClassName=='UIPadding'then padding=o end end end
   check(padding~=nil,'Missing text spacing')
-  local textWidth=math.ceil(#b.Text*b.TextSize*.55*metrics)
+  local textWidth=math.ceil(#b.Text*(b.TextSize+case[2])*.55*metrics)
   local expected=20+6+textWidth+16<=b.Size.X.Offset
   check(icon.Visible==expected,'Incorrect fit fallback')
   check(b.Size.Y.Offset==44 and b.Size.X.Offset>=44,'Navigation target smaller than 44 pixels')
@@ -126,54 +138,38 @@ for _,view in ipairs({{320,false},{390,false},{523,true},{524,true},{567,true},{
  end
  end
 end
-layout(485,true,162)
-check(academy.sidebarMenu and content.Position.X.Offset==208 and content.Position.Y.Offset==44 and modal.Size.Y.Offset+content.Size.Y.Offset>=96,'Short menu leaves no gear viewport')
-for _,name in ipairs(names) do
- local tab=tabs[name];local x,y,w,h=tab.Position.X.Offset,tab.Position.Y.Offset,tab.Size.X.Offset,tab.Size.Y.Offset
- check(y>=44 and y+h<=modal.Size.Y.Offset and x+w<=content.Position.X.Offset-8 and w>=44 and h==44,'Sidebar tabs overlap content or header')
+for _,sample in ipairs({{485,162},{456,150},{431,218},{424,150},{642,316},{320,640},{540,275},{490,144},{642,550}}) do
+ local width,height=sample[1],sample[2]
+ layout(width,width>height,height)
+ check(academy.compactMenu and content.Position.X.Offset==14 and content.Size.X.Offset==-28,'Compact card width not restored')
+ check(modal.Close.Position.Y.Offset+44<=content.Position.Y.Offset,'Close overlaps compact card')
+ check(modal.Size.Y.Offset+content.Size.Y.Offset==height-(height<200 and 64 or 80),'Compact pane height')
+ for _,b in pairs(tabs) do check(not b.Visible,'Tab competes with compact pane') end
 end
-layout(456,true,150)
-check(academy.sidebarMenu and content.Position.X.Offset==196 and content.Size.X.Offset==-208 and modal.Size.Y.Offset+content.Size.Y.Offset==86,
- 'Narrow short menu leaves no usable cards')
-for _,name in ipairs(names) do
- local tab=tabs[name]
- check(tab.Size.X.Offset>=44 and tab.Position.X.Offset+tab.Size.X.Offset<=content.Position.X.Offset-8,'Narrow sidebar tabs overlap cards')
-end
-layout(431,true,218)
-check(academy.sidebarMenu and content.Position.Y.Offset==44 and modal.Size.Y.Offset+content.Size.Y.Offset==154,
- 'Narrow landscape clips the first gear action')
-check(content.Position.X.Offset==136 and content.Size.X.Offset==-148,
- 'Narrow landscape failed to make room for card labels')
-for _,name in ipairs(names) do
- local tab=tabs[name];local x,y,w,h=tab.Position.X.Offset,tab.Position.Y.Offset,tab.Size.X.Offset,tab.Size.Y.Offset
- check(y>=44 and y+h<=modal.Size.Y.Offset and x+w<=content.Position.X.Offset-8 and w>=44 and h==44,
-  'Narrow landscape tabs overlap content or header')
-end
-selected='Quests'
-local layoutRenders=renders
-layout(431,true,199)
-check(renders==layoutRenders+1 and content.Size.X.Offset==-208,'Narrow sidebar failed to reflow cards on height change')
-layout(431,true,198)
-check(renders==layoutRenders+1,'Narrow sidebar rerendered without a change in card width')
-layout(424,true,150)
-check(academy.sidebarMenu and content.Position.X.Offset==196 and modal.Size.Y.Offset+content.Size.Y.Offset==86,
- 'Shortest supported menu clips the first gear action')
-for height=144,150 do
- layout(467,true,height)
- check(academy.sidebarMenu and modal.Size.Y.Offset+content.Size.Y.Offset==height-64,
-  'Very short menu leaves no room for its first gear action')
- for _,name in ipairs(names) do
-  local tab=tabs[name]
-  check(tab.Size.Y.Offset==44 and tab.Position.Y.Offset+tab.Size.Y.Offset<=modal.Size.Y.Offset,
-   'Very short sidebar clips a tab hit target')
+for _,scale in {1,1.1,1.2} do
+ academy.uiScale=scale
+ for _,view in {{296,316},{642,316},{820,820},{1640,1100}} do
+  layout(view[1],false,view[2])
+  local actual=academy.appliedMenuScale
+  check(actual>=1 and actual<=scale and modal.Size.X.Offset*actual<=view[1]+.01,'Enlarged menu spilled horizontally')
+  check(modal.Position.Y.Offset+modal.Size.Y.Offset*actual<=view[2],'Enlarged menu spilled vertically')
+  check(modal.Size.X.Offset+content.Size.X.Offset>=268,'Enlargement squeezed content')
  end
- check(tabs.Shop.Position.Y.Offset>=tabs.Style.Position.Y.Offset+tabs.Style.Size.Y.Offset,
-  'Very short tab rows overlap')
 end
+academy.uiScale=1
+layout(1100,false,1060)
+check(academy.menuWidth==840 and modal.Size.Y.Offset==760 and tabs.Settings.Visible,'Desktop panel underused viewport')
+selected='Quests'
+layout(642,true,316)
+local layoutRenders=renders
+layout(642,false,650)
+check(renders==layoutRenders+1 and content.Size.X.Offset==-40,'Rotation did not reflow content')
+layout(642,false,651)
+check(renders==layoutRenders+1,'Unchanged menu width rerendered')
 selected='Screams'
 layout(720,false,350)
 local before=renders
-layout(720,false,700)
+layout(720,false,480)
 check(renders==before+1,'Height-only resize kept the compact Beam preview')
 selected='Map'
 before=renders
@@ -181,47 +177,63 @@ layout(720,false,350)
 check(renders==before+1,'Height-only resize kept the compact map')
 selected='Settings'
 before=renders
-layout(720,false,700)
+layout(720,false,480)
 check(renders==before+1,'Height-only resize kept the compact settings')
-layout(543,true,244)
-check(not academy.sidebarMenu and content.Position.X.Offset==20 and tabs.Settings.Position.Y.Offset==tabs.Style.Position.Y.Offset,'Normal menu did not restore at usable height')
+layout(543,false,630)
+check(not academy.compactMenu and content.Position.X.Offset==20 and tabs.Settings.Visible,'Normal menu did not restore at usable height')
 check(#made==allocated,'Layout allocated new icons')
 for _,name in ipairs(names)do select(name);for other,b in pairs(tabs)do check(b.BackgroundColor3==(other==name and Color3.fromRGB(38,93,200) or Color3.fromRGB(30,48,80)),'Selection highlight changed')end end
 print('PASS '..n..' actual icon/registration/layout assertions; synthetic text metrics only')
 '''
 HALL_CHECKS=r'''
 check(not tabs.Map and #academy.menuTabs==5,'Hall registered a Map tab')
-check(tabs.Quests.Text==(Config.ResonanceTravel and "TELEPORT" or "RULES"),"Hall tab label did not match travel availability")
+check(tabs.Quests.Text==(Config.ResonanceTravel and "DUELS & TRAVEL" or "RULES"),"Hall tab label did not match travel availability")
 check(tabs.Style and tabs.Screams and tabs.Shop and tabs.Settings,"Hall lost its other menu tabs")
 layout(543,true,241)
 check(tabs.Settings.Position.Y.Offset==tabs.Style.Position.Y.Offset
  and tabs.Settings.Position.X.Offset+tabs.Settings.Size.X.Offset<=543-20.0+1e-6,'Hall desktop tabs did not reflow into five columns')
 layout(431,true,218)
-check(academy.sidebarMenu and content.Position.X.Offset>tabs.Settings.Position.X.Offset+tabs.Settings.Size.X.Offset,
- 'Hall short landscape tabs block its content')
+check(academy.compactMenu and content.Position.Y.Offset==54 and not tabs.Settings.Visible,'Hall short landscape tabs block its content')
 print('PASS '..n..' Hall tab registration and reflow checks')
 '''
 AUDIO_SETUP=r'''
-local volume, nextVolume, help
+local p={GetAttribute=function()return nil end}
 local data={settings={volume=.55}}
+do
+local time,queued,refreshed=0,{},0
+local task={delay=function(seconds,f)table.insert(queued,{at=time+seconds,run=f})end}
+local os={clock=function()return time end}
+local selected,modal,render="Settings",{Visible=true},function()refreshed+=1 end
+local volume, nextVolume, help
 local action={FireServer=function(_,name,payload)
  check(name=="SetSettings","City audio action changed");nextVolume=payload.volume
 end}
 local function setting(name,caption,hint,read,callback)
  check(name=="Volume" and caption=="City audio","Unexpected control in City audio section")
  help=hint
- volume={text=read(),callback=callback}
+ volume={text=read(),callback=callback,read=read}
 end
 '''
 AUDIO_CHECKS=r'''
 if Config.ResonanceLayout then
  check(not volume and not help,"Hall exposed City Audio")
 else
- check(volume and volume.text=="55%" and help=="Surf and street music","City lost its audio control")
+ check(volume and volume.text=="55%" and help=="Breeze, pier and fountain","City lost its audio control")
  volume.callback()
  check(math.abs(nextVolume-.8)<.00001,"City volume did not update")
+ time=.08;volume.callback()
+ check(nextVolume==1 and volume.read()=="100%","Rapid second volume click used stale data")
+ data.settings.volume=.8
+ time=.12;volume.callback()
+ check(nextVolume==0 and volume.read()=="0%","Earlier echo overwrote newer volume choice")
+ check(#queued==1,"Volume click spawned an unbounded timer")
+ time=queued[1].at;queued[1].run()
+ check(#queued==2 and refreshed==0,"Volume expired before the final click settled")
+ time=queued[2].at+.01;queued[2].run()
+ check(refreshed==1 and volume.read()=="80%","Rejected volume did not recover")
 end
 print("PASS world-specific City Audio control")
+end
 '''
 RULES_SETUP=r'''
 local title,subtitle={},{}
@@ -248,13 +260,13 @@ for _,rehearsal in ipairs({false,true})do
  local combat,portal=(cards[1] or ""):match("^(.-)\n\n(.*)$")
  if rehearsal then
   portal,combat=(cards[1] or ""):match("^(.*)\n([^\n]+)$")
-  check(portal and portal:find("behind spawn",1,true) and portal:find("10s",1,true) and portal:find("5s",1,true),"Missing travel timing or location")
+  check(portal and portal:find("behind spawn",1,true) and portal:find("10s",1,true) and not portal:find("5s",1,true),"Missing combat gate or obsolete channel text")
  end
- check(title.Text==(rehearsal and "TELEPORT" or "RESONANCE HALL"),"Hall menu title did not match travel availability")
+ check(title.Text==(rehearsal and "DUELS & TRAVEL" or "RESONANCE HALL"),"Hall menu title did not match travel availability")
  check(#cards==1 and combat and portal,"Hall Rules need a single combat and travel card")
- check(combat:find("safe apron",1,true) and combat:find("spawn shield",1,true),"Hall Rules lack combat guidance")
+ check(combat:find("past the cyan line",1,true) and combat:find("spawn shield",1,true),"Hall Rules lack combat guidance")
  if rehearsal then check(portal:find("Rookie Training",1,true),"Missing solo training landmark") end
- check(portal:find("cyan",1,true),"Hall Rules lost portal guidance")
+ check(portal:lower():find("cyan",1,true),"Hall Rules lost portal guidance")
  check((live~=nil)==rehearsal,"Hall travel button in wrong mode")
  check(portal:find(rehearsal and "OVERWORLD" or "TRAINING LANDING",1,true),"Hall Rules misnamed the destination")
  check((portal:find("stays in the Hall",1,true)~=nil)==rehearsal,"Hall Rules describe the wrong travel mode")
@@ -281,6 +293,49 @@ previous=live
 renderRules()
 check(not live and not tab.NextSelectionDown and not previous.NextSelectionUp,"Unavailable remote retained travel link")
 print("PASS Hall rules, down/up directions, redraw, close, and missing remote")
+Config.ResonanceLayout.Duel={level=30,duration=60}
+local width=400
+academy.compactMenu=false
+academy.menuContentWidth=function()return width end
+local commands={}
+duelRemote={Parent=remotes,FireServer=function(_,command,token)table.insert(commands,{command,token})end}
+remote={Parent=remotes}
+renderRules()
+local travel=tab.NextSelectionDown
+check(travel.Name=="WorldTravel" and travel.NextSelectionDown==live and live.Name=="FindDuel","Duel stole the travel slot")
+live.callback()
+check(#commands==1 and commands[1][1]=="join" and not commands[1][2],"Initial match request")
+data.hallCard={phase="offer",token=42,opponent="Partner"}
+renderRules()
+local offer=table.concat(cards," ")
+local _,mentions=offer:gsub("Both players","")
+check(mentions==1,"Show duel consent guidance once")
+check(offer:find("Best of 3",1,true) and offer:find("60s rounds",1,true) and offer:find("No boosts or rewards",1,true),"Duel rules missing")
+local ready=tab.NextSelectionDown.NextSelectionDown
+check(ready.Name=="AcceptDuel" and ready.NextSelectionDown==live and live.Name=="LeaveDuel","Duel consent focus")
+ready.callback()
+check(#commands==2 and commands[2][1]=="ready" and commands[2][2]==42,"Duel consent token")
+data.hallCard={phase="live",token=43,active=true,opponent="Partner",score=0,other=0}
+ready.callback()
+check(#commands==2,"Stale consent reached server")
+renderRules()
+check(tab.NextSelectionDown.NextSelectionDown==live and live.Name=="LeaveDuel","Active duel lacks exit")
+check(not table.concat(cards," "):find("Both players",1,true),"Active duel kept pre-match instructions")
+live.callback()
+check(#commands==3 and commands[3][1]=="leave" and commands[3][2]==43,"Duel exit token")
+data.hallCard=nil;academy.compactMenu=true;academy.homeButton={}
+width=600
+renderRules()
+local join=academy.homeButton.NextSelectionDown
+check(join.Name=="FindDuel" and join.NextSelectionRight.Name=="WorldTravel" and join.NextSelectionRight.NextSelectionLeft==join,"Horizontal dual action focus")
+for _,blocker in {"Mic or Voice Mastery needed","Return to cyan spawn","Wait for combat to clear"} do
+ data.hallDuelBlocker=blocker
+ renderRules()
+ check(live.Interactable==false and not live.Selectable and printed[#printed]==blocker,"Missing first duel blocker")
+ live.callback()
+ check(#commands==3 and academy.homeButton.NextSelectionDown.Name=="WorldTravel","Blocked duel interfered with travel")
+end
+print("PASS Hall duel menu, focus, consent, stale action and early exit")
 '''
 MAP_RENDER=r'''
 local function renderMap()
@@ -331,24 +386,21 @@ if __name__=='__main__':
   out=run(source,hall=True,hall_travel=hall_travel);print(out.stdout,end='');assert out.returncode==0,out.stderr
 
  if '--negative-controls' in sys.argv:
-  cases=[('shape("EmitterInk",2,5,6,11,ink,-18,2)','shape("EmitterInk",1,5,6,11,ink,-18,2)','Rotated glyph outside slot'),('icon.Visible=fits','icon.Visible=false','Incorrect fit fallback'),('padding.PaddingRight=UDim.new(0,fits and (width-total)/2 or 0)','padding.PaddingRight=UDim.new(0,0)','Icon/text group outside padded bounds'),('name=="Screams" and "BEAMS"','name=="Screams" and "WRONG"','Tab label changed'),('academy.tabIcon(tabs[name],name)','academy.tabIcon(tabs[name],"Shop")','Duplicate semantic silhouette'),('icon.Interactable=false','icon.Interactable=true','Icon intercepts input'),(' local fits=width>=total+16',' local fits=width>=total+16;Instance.new("Frame")','Layout allocated new icons'),('shortLandscape and width>=500','shortLandscape and width>=620','Wrong compact tab row count'),('local sidebar=shortLandscape and','local sidebar=false and shortLandscape and','Short menu leaves no gear viewport'),('local contentLeft=tabLeft+columns*(tabWidth+tabGap)+4','local contentLeft=tabLeft+columns*(tabWidth+tabGap)','Short menu leaves no gear viewport')]
+  cases=[('shape("EmitterInk",2,5,6,11,ink,-18,2)','shape("EmitterInk",1,5,6,11,ink,-18,2)','Rotated glyph outside slot'),('icon.Visible=fits','icon.Visible=false','Incorrect fit fallback'),('padding.PaddingRight=UDim.new(0,fits and (width-total)/2 or 0)','padding.PaddingRight=UDim.new(0,0)','Icon/text group outside padded bounds'),('name=="Screams" and "BEAMS"','name=="Screams" and "WRONG"','Tab label changed'),('academy.tabIcon(tabs[name],name)','academy.tabIcon(tabs[name],"Shop")','Duplicate semantic silhouette'),('icon.Interactable=false','icon.Interactable=true','Icon intercepts input'),(' local fits=width>=total+16',' local fits=width>=total+16;Instance.new("Frame")','Layout allocated new icons'),('shortLandscape and width>=500','shortLandscape and width>=620','Wrong compact tab row count')]
   cases.extend([
-   ('shortLandscape and width>=424 and viewport.Y>=144',
-    'shortLandscape and width>=456 and viewport.Y>=144','Narrow landscape clips the first gear action'),
-   ('shortLandscape and width>=424 and viewport.Y>=144',
-    'shortLandscape and width>=424 and viewport.Y>=150','Very short menu leaves no room for its first gear action'),
-   ('local tabPitch=sidebar and math.min(50,viewport.Y-12-tabY-44) or 50',
-    'local tabPitch=50','Very short sidebar clips a tab hit target'),
-   ('columns=(width<456 and viewport.Y>=200) and 2 or 3',
-    'columns=3','Narrow landscape failed to make room for card labels'),
+   ('viewport.Y/scale<=550','viewport.Y/scale<550','Compact card width not restored'),
+   ('micro and -54 or -64','micro and -54 or -90','Compact pane height'),
+   ('micro and 48 or 54','micro and 44 or 54','Close overlaps compact card'),
+   ('not academy.dailyLayout and not compact end','not academy.dailyLayout end','Tab competes with compact pane'),
+   ('math.floor((viewport.X-24)/scale)','math.floor(viewport.X-24)','Enlarged menu spilled horizontally'),
    (' or selected=="Settings" or selected=="Screams" or selected=="Map"',' or selected=="Screams" or selected=="Map"',
     'Height-only resize kept the compact settings'),
    (' or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout',' or (selected=="Shop" and ShopUI.FeatureLayout',
     'Height-only resize kept the compact map'),
    (' or selected=="Screams" or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout',' or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout',
     'Height-only resize kept the compact Beam preview'),
-   (' or content.Size.X.Offset~=previousContentOffset','',
-    'Narrow sidebar failed to reflow cards on height change'),
+   ('if width~=lastLayoutWidth or sidebarChanged or content.Size.X.Offset~=previousContentOffset','if width~=lastLayoutWidth',
+    'Rotation did not reflow content'),
   ])
   for old,new,message in cases:
    assert old in source,old
@@ -360,16 +412,17 @@ if __name__=='__main__':
   out=run(source.replace(audio_guard,audio_guard.replace('not Config.ResonanceLayout','true')),hall=True)
   assert out.returncode and 'Hall exposed City Audio' in out.stderr,out.stderr
   rules_mutations=[
-   ('and (Config.ResonanceTravel and "TELEPORT" or "RULES")','and "RULES"','Hall tab label did not match travel availability'),
-   ('behind spawn','nearby','Missing travel timing or location'),
+   ('and (Config.ResonanceTravel and "DUELS & TRAVEL" or "RULES")','and "RULES"','Hall tab label did not match travel availability'),
+   ('behind spawn','nearby','Missing combat gate or obsolete channel text'),
+   ('unlock 10s after combat','unlock 5s after combat','Missing combat gate or obsolete channel text'),
    ('Rookie Training sign','marker','Missing solo training landmark'),
-   ('Fight past the safe apron once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
-   ('or " This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
-   ('academy.worldTravelButton(button,tabs.Quests)', 'do end', 'Hall travel button in wrong mode'),
+   ('PvP past the cyan line once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
+   ('or " Preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
+   ('academy.worldTravelButton(button,tabs.Quests)', 'nil', 'Hall travel button in wrong mode'),
    ('tab.NextSelectionDown=control','tab.NextSelectionDown=nil','Rules direction misses travel'),
    ('control.NextSelectionUp=tab','control.NextSelectionUp=nil','Rules direction misses travel'),
    ('if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end\n mapDot=nil','mapDot=nil','Redraw retained old travel link'),
-   ('local function closeMenu()\n if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end', 'local function closeMenu()', 'Close retained travel link'),
+   ('if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end\n academy.beamIllustration=nil','academy.beamIllustration=nil', 'Close retained travel link'),
   ]
   for old,new,message in rules_mutations:
    assert old in source,old
@@ -382,6 +435,6 @@ if __name__=='__main__':
   ]
   for old,new,message in map_mutations:
    assert old in source,old
-   out=run(source.replace(old,new,1))
+   out=run(source.replace(old,new))
    assert out.returncode and message in out.stderr,out.stderr
   print(f'PASS {len(cases)+2+len(rules_mutations)+len(map_mutations)} menu icon negative controls')

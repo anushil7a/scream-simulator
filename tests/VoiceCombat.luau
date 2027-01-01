@@ -14,12 +14,17 @@ check(Rules.Stats(100,1,false).maxRange==54.75,'level 100 range')
 check(Rules.Stats(1,1,false).health==100,'level 1 health')
 check(Rules.Stats(100,1,false).health==480,'level 100 health')
 check(Rules.Level(300)==100 and Rules.MaxLevel==100,'legacy level clamps to current cap')
-check(Rules.Stats(100,1,false).width==7,'current max-level beam width')
+local diameters={[0]=.52,.62,.82,1.10,1.40,1.82,2.23,2.75,3.32,4.15,5.10}
+check(Rules.CoreEnd==.88,'Core taper begins at the final twelve percent')
 local previousHealth,previousDps=0,0
 for level=1,100 do
  local stats=Rules.Stats(level,1,false)
  check(stats.health>previousHealth and stats.maxDps>previousDps,'Progression must rise every level')
- check(stats.width>=4 and stats.width<=7,'Progression widened the beam beyond bounds')
+ local diameter=diameters[math.floor(level/10)]
+ check(stats.width==diameter and Rules.Stats(level,.12,true,true,1.32).width==diameter,'Unlock diameter drifted with level, power or gear')
+ check(math.abs(Rules.CoreRadius(50,diameter,44)-diameter/2)<1e-6,'Shaft should stay full width')
+ check(math.abs(Rules.CoreRadius(50,diameter,47)-diameter/4)<1e-6,'Tip midpoint should be half width')
+ check(Rules.CoreRadius(50,diameter,50)==0,'Tip must reach zero radius')
  previousHealth,previousDps=stats.health,stats.maxDps
 end
 for _,tier in ipairs({{1,100,15},{25,155,24},{50,240,40},{75,350,63},{100,480,110}}) do

@@ -8,7 +8,7 @@ setup='''
 local os={clock=function()return 20 end}
 local distance=10;local position=setmetatable({}, {__sub=function()return {Magnitude=distance}end})
 local root={Position=position};local character={FindFirstChild=function()return root end}
-local game={GetService=function()return {GetPlayers=function()return {{Character=character}}end}end}
+local Players={GetPlayers=function()return {{Character=character}}end}
 local reachable=true;local rays=0
 local InteractionRules={CanReachNpc=function()rays+=1;return reachable end}
 local calls=0;local World={Speak=function()calls+=1 end}

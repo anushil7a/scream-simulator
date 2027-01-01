@@ -55,27 +55,20 @@ local function bind(world,spawnPosition,arrivalMessage)
   line.Position=UDim2.fromScale(.04,y);line.Size=UDim2.fromScale(.92,height)
   line.BackgroundTransparency=1;line.Parent=surface
  end
- -- Use the plaza directory mounting point when supplied by the staged map.
+ -- The Nexus directory is for training. The gateway itself carries a
+ -- proximity prompt and a mapped destination, so it needs no extra board.
  local marquee=world:FindFirstChild("NorthAcademyMarqueePostL",true)
- local headerOffset
- if marquee then
-  local stagedMount=marquee:GetAttribute("ArenaDirectionOffset")
-  local mount=stagedMount or Vector3.new(-4.45,5.6,.45)
-  local offset=marquee.Position-groundPosition+mount
-  local direction=piece("ArenaDirection",Vector3.new(stagedMount and 11.6 or 8.9,1.65,.2),offset,ink,Enum.Material.SmoothPlastic)
-  direction.CFrame=CFrame.lookAt(direction.Position,direction.Position+Vector3.zAxis)
-  label(face(direction,"ArenaWayfinding"),"PVP ARENA →",.08,.84,gold)
-  -- Keep both directions in one plane. A foreground board hides Rookie Training
-  -- on approach and sits under the expanded minimap at the landing point.
-  if stagedMount then headerOffset=offset+Vector3.new(0,direction.Size.Y/2+.9,0) end
- end
- local sign=piece("Destination",headerOffset and Vector3.new(11.6,1.8,.2) or Vector3.new(5.3,1.55,.18),
-  headerOffset or Vector3.new(-1.55,8.52,0),ink,Enum.Material.SmoothPlastic)
- sign.CFrame=CFrame.lookAt(sign.Position,sign.Position+(headerOffset and Vector3.zAxis or Vector3.new(-1,0,1)))
- local hallFace=face(sign,"HallSign")
- if headerOffset then
-  label(hallFace,"RESONANCE HALL",.16,.76,Color3.fromRGB(132,235,237))
- else
+ local trainingOnly=marquee and marquee:GetAttribute("TrainingDirectoryOnly")
+ if not trainingOnly then
+  if marquee then
+   local offset=marquee.Position-groundPosition+Vector3.new(-4.45,5.6,.45)
+   local direction=piece("ArenaDirection",Vector3.new(8.9,1.65,.2),offset,ink,Enum.Material.SmoothPlastic)
+   direction.CFrame=CFrame.lookAt(direction.Position,direction.Position+Vector3.zAxis)
+   label(face(direction,"ArenaWayfinding"),"PVP ARENA →",.08,.84,gold)
+  end
+  local sign=piece("Destination",Vector3.new(5.3,1.55,.18),Vector3.new(-1.55,8.52,0),ink,Enum.Material.SmoothPlastic)
+  sign.CFrame=CFrame.lookAt(sign.Position,sign.Position+Vector3.new(-1,0,1))
+  local hallFace=face(sign,"HallSign")
   label(hallFace,"RESONANCE HALL",.08,.5,Color3.fromRGB(247,245,222))
   label(hallFace,"PVP ARENA",.62,.29,gold)
  end

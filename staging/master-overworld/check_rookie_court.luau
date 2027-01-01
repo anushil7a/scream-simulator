@@ -12,14 +12,6 @@ local surround=assert(court:FindFirstChild("Copper board surround"))
 assert(not legacy.Enabled and intro:IsA("SurfaceGui") and not intro.AlwaysOnTop and not intro.Active,
 	"Rookie introduction has duplicate or non-depth-tested presentation")
 local rules=require(game:GetService("ReplicatedStorage").Shared.TrainingRules)
-local function trainingCopy(tier)
-	return {
-		tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,
-		tier.health.." HP  ·  "..tier.xp.." base XP",
-		"Hit with a beam to start sparring",
-		"Move out of red rings",
-	}
-end
 for index=2,3 do
 	local tier=rules.Tiers[index]
 	local mounted=assert(world:FindFirstChild("TrainingSign_"..tier.id))
@@ -35,8 +27,8 @@ for index=2,3 do
 		faces[screen.Face]=true
 		local panel=assert(screen:FindFirstChildOfClass("Frame"))
 		local children=panel:GetChildren()
-		local expected=trainingCopy(tier)
-		assert(#children==#expected,tier.name.." training board lost its four facts")
+		local expected=rules.Board(tier)
+		assert(#expected==3 and #children==#expected,tier.name.." needs a level, stats and one counter")
 		for _,label in children do
 			local entry=label:IsA("TextLabel") and table.find(expected,label.Text)
 			assert(entry,tier.name.." training board copy drifted")
@@ -46,8 +38,8 @@ for index=2,3 do
 	assert(#mounted:GetChildren()==2 and faces[Enum.NormalId.Front] and faces[Enum.NormalId.Back],
 		tier.name.." training board needs both faces")
 end
-local info=trainingCopy(rules.Tiers[1])
-assert(#intro:GetChildren()==#info,"Rookie introduction lost its four facts")
+local info=rules.Board(rules.Tiers[1])
+assert(#info==3 and #intro:GetChildren()==#info,"Rookie needs a level, stats and one counter")
 for i,line in ipairs(info) do
 	assert(intro["Instruction"..i].Text==line,"Rookie introduction copy drifted")
 end
@@ -142,5 +134,5 @@ for _,x in {-4,0,4} do
 		assert(hit and math.abs(hit.Position.Y-32)<.25,"Rookie approach contains an obstacle or gap")
 	end
 end
-print("PASS Rookie four-fact sign, 18 nonphysics pieces, warning height, planter clearance, close reading sightline and 33 route probes")
-print("PASS solid Brawler and Elite replacements, four facts on both world-space faces, no floating billboards")
+print("PASS Rookie three-line sign, 18 nonphysics pieces, warning height, planter clearance, close reading sightline and 33 route probes")
+print("PASS solid Brawler and Elite signs, tier-specific counters on both world-space faces, no floating billboards")

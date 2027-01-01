@@ -71,7 +71,13 @@ table.insert(Layout.MapRoads,{name="Tideglass landing",x=106,z=647,width=29,dept
 table.insert(Layout.MapRoads,{name="Sparring deck",x=162,z=642.5,width=47,depth=33})
 table.insert(Layout.MapRoads,{name="North gate",x=-330,z=-7.5,width=26,depth=75})
 table.insert(Layout.MapRoads,{name="West gate",x=-464,z=120,width=88,depth=26})
-table.insert(Layout.MapRoads,{name="Garden descent",x=-90,z=-120,width=36,depth=100})
+-- Read the final staged deck after the island pass has fitted it to both walls.
+for _,deck in ipairs(Layout.PartSpecs) do
+ if deck.id=="AcademyGarden" then
+  table.insert(Layout.MapRoads,{name="Garden descent",x=deck.position.X,z=-120,width=deck.size.X,depth=100})
+  break
+ end
+end
 return Layout""")
     geometry = server / "Map10FinishGeometry.luau"
     # The new coping and existing landmark mosaic already cover this trim.
@@ -101,12 +107,12 @@ return Layout""")
         replace_once(
             geometry,
             f'{{"NorthAcademyMarqueePost{side}",Vector3.new({old_x},39,-277),Vector3.new(0.8,14.4,0.8),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
-            f'{{"NorthAcademyMarqueePost{side}",Vector3.new({new_x},37.75,-284.16),Vector3.new(0.6,11.9,0.6),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
+            f'{{"NorthAcademyMarqueePost{side}",Vector3.new({new_x},36.75,-284.16),Vector3.new(0.6,9.9,0.6),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
         )
     finish = server / "Map10Finish.luau"
     mount_anchor = "  if names[id] then mark(p,names[id],nil,encounters[encounterSignIds[id]])"
     replace_once(finish, mount_anchor,
-                 '  if id=="NorthAcademyMarqueePostL" then p:SetAttribute("ArenaDirectionOffset",Vector3.new(3.6,5.25,.315)) end\n' + mount_anchor)
+                 '  if id=="NorthAcademyMarqueePostL" then p:SetAttribute("TrainingDirectoryOnly",true) end\n' + mount_anchor)
     replace_once(finish, '{"AcademyPlateau","Sandstone",Color3.fromRGB(200,174,132)}',
                  '{"AcademyPlateau","Limestone",Color3.fromRGB(187,181,161)}')
     replace_once(finish, 'local Finish={}', 'local Finish={}\nlocal plantShrub=require(script.Parent.CivicPlanting)')
@@ -134,7 +140,7 @@ return Layout""")
     if source.count(ANCHOR) != 1 or HOOK in source:
         raise ValueError("Expected the original client menu controller")
     path.write_text(source.replace(ANCHOR, HOOK + ANCHOR), encoding="utf-8")
-    effect = "connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence)"
+    effect = "connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence,sender,identified,castCharacter)"
     replace_once(path, effect, effect + '''
  if kind=="SurveyBossGuide" then
   if type(id)=="string" and not modal.Visible and not GuiService.MenuIsOpen then

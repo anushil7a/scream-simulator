@@ -13,14 +13,15 @@ s=(out/'StudioUIPreview.luau').read_text()
 assert s.count('\nlocal report={}')==1
 s=s.split('\nlocal report={}')[0]
 s=replace_once(s,'ready=true,power=.55,status="UI preview: simulated mic",eligible=true,interruptionEpoch=0','ready=false,power=0,status="UI preview: synthetic input availability",eligible=false,interruptionEpoch=0')
-s=replace_once(s,'local receiver\nlocal sample=','local receiver\nlocal fixtureVerbs={}\nlocal sample=')
+s=replace_once(s,'local receiver\nlocal sample=','local receiver\nmodules.fixtureVerbs={}\nlocal sample=')
 s=replace_once(s,'level=100,xp=30,xpNext=1800','level=1,xp=0,xpNext=103')
 s=replace_once(s,'activeQuest="garden",','')
-s=replace_once(s,'FireServer=function(_,verb) if verb=="Sync"','FireServer=function(_,verb,arg) table.insert(fixtureVerbs,verb); if verb=="SustainedBegin" then p:SetAttribute("SustainedActive",true);p:SetAttribute("SustainedSequence",arg.sequence) elseif verb=="SustainedStop" then p:SetAttribute("SustainedActive",false) end; if verb=="Sync"')
+s=replace_once(s,'FireServer=function(_,verb) if verb=="Sync"','FireServer=function(_,verb,arg) table.insert(modules.fixtureVerbs,verb); if verb=="SustainedBegin" then p:SetAttribute("SustainedActive",true);p:SetAttribute("SustainedSequence",arg.sequence) elseif verb=="SustainedStop" then p:SetAttribute("SustainedActive",false) end; if verb=="Sync"')
 s=replace_once(s,'voiceEligible=true,voiceStatus="eligible"','voiceEligible=false,voiceStatus="checking"')
+# Store fixture state on the harness table to stay under Luau’s register limit.
 # Anchor the global constructor, not render's indented callback-lifetime wrapper.
-s=replace_once(s,'\nlocal function button(parent,name,text,size,pos,callback,color)','\nlocal fixtureCallbacks={}\nlocal function button(parent,name,text,size,pos,callback,color)')
-s=replace_once(s,'b.Activated:Connect(activate)','fixtureCallbacks[name]={button=b,callback=activate};b.Activated:Connect(activate)')
+s=replace_once(s,'\nlocal function button(parent,name,text,size,pos,callback,color)','\nmodules.fixtureCallbacks={}\nlocal function button(parent,name,text,size,pos,callback,color)')
+s=replace_once(s,'b.Activated:Connect(activate)','modules.fixtureCallbacks[name]={button=b,callback=activate};b.Activated:Connect(activate)')
 # Keep fixture-only locals in their own function register scope; actual Client remains intact.
 s+='''
 ;(function()
@@ -46,7 +47,7 @@ local function observe(stage)
   end
   assert(found==1,"Settings voice safety card duplicated or missing")
   for _,name in ipairs({"AttackAudio","GameplayAudio"}) do
-   local entry=fixtureCallbacks[name]
+   local entry=modules.fixtureCallbacks[name]
    assert(entry and entry.button.TextFits,"Native audio label does not fit allocated button: "..name)
   end
   for _,obj in ipairs(content:GetDescendants()) do
@@ -58,7 +59,7 @@ local function observe(stage)
  local pos,size=castButton.AbsolutePosition,castButton.AbsoluteSize
  local hits=p.PlayerGui:GetGuiObjectsAtPosition(pos.X+size.X/2,pos.Y+size.Y/2)
  local top=hits[1];local reachable=top==castButton or top and top:IsDescendantOf(castButton)
- local report={stage=stage,avoidsProfanity=avoidsProfanity,robloxVoiceModeration=moderation,viewport=tostring(gui.AbsoluteSize),armed=sustainedControl.armed,normalSpeechWarning=all:find("normal speech",1,true)~=nil,voiceUnchanged=all:find("voice chat",1,true)~=nil or all:find("live voice",1,true)~=nil or all:find("does not mute voice",1,true)~=nil,button=castButton.Text,buttonSize=tostring(size),buttonPosition=tostring(pos),controlsVisible=controls.Visible,reachable=reachable==true,reachabilityScope="Observation only: synthetic frame may extend outside Studio viewport; not physical-device reachability",clipped=clipped,text=seen,verbs=table.clone(fixtureVerbs),micReady=mic.ready}
+ local report={stage=stage,avoidsProfanity=avoidsProfanity,robloxVoiceModeration=moderation,viewport=tostring(gui.AbsoluteSize),armed=sustainedControl.armed,normalSpeechWarning=all:find("normal speech",1,true)~=nil,voiceUnchanged=all:find("voice chat",1,true)~=nil or all:find("live voice",1,true)~=nil or all:find("does not mute voice",1,true)~=nil,button=castButton.Text,buttonSize=tostring(size),buttonPosition=tostring(pos),controlsVisible=controls.Visible,reachable=reachable==true,reachabilityScope="Observation only: synthetic frame may extend outside Studio viewport; not physical-device reachability",clipped=clipped,text=seen,verbs=table.clone(modules.fixtureVerbs),micReady=mic.ready}
  rowSerial+=1
  local encoded=Http:JSONEncode(report);local chunks={};local start=1
  while start<=#encoded do
@@ -72,7 +73,7 @@ local function check(ok,message) assert(ok,message);fixtureChecks+=1 end
 local function settle() Run.RenderStepped:Wait();Run.RenderStepped:Wait();task.wait(.2) end
 local function checkAudioFits()
  for _,name in ipairs({"AttackAudio","GameplayAudio"}) do
-  local control=fixtureCallbacks[name].button
+  local control=modules.fixtureCallbacks[name].button
   local top=control.AbsolutePosition.Y-content.AbsolutePosition.Y
   check(control.TextFits and control.AbsoluteSize.Y>=44,"Audio button clips or has a small target "..name)
   check(top>=-1 and top+control.AbsoluteSize.Y<=content.AbsoluteWindowSize.Y+1,"Audio button offscreen on open "..name)
@@ -87,9 +88,9 @@ end
 local function receiveEligibility(allowed,status)
  local nextData=table.clone(data);nextData.voiceEligible=allowed;nextData.voiceStatus=status;receiver(nextData)
 end
-local function countVerb(verb) local count=0;for _,v in ipairs(fixtureVerbs) do if v==verb then count+=1 end end;return count end
+local function countVerb(verb) local count=0;for _,v in ipairs(modules.fixtureVerbs) do if v==verb then count+=1 end end;return count end
 local function press(name)
- local entry=fixtureCallbacks[name];check(entry and entry.button.Parent,"Missing actual button callback "..name)
+ local entry=modules.fixtureCallbacks[name];check(entry and entry.button.Parent,"Missing actual button callback "..name)
  entry.callback();settle()
 end
 local fixtureOk,fixtureError=xpcall(function()
@@ -135,20 +136,21 @@ for _,view in ipairs({{320,568,true},{390,844,true},{844,390,true},{1280,720,fal
  toggleVoice();settle();check(not sustainedControl.armed and not sustainedControl.attack,"OFF retained attack")
  check(countVerb("SustainedStop")==stops+1,"OFF did not emit exactly one stop");observe("off")
  selected="Settings";modal.Visible=true;render();settle()
+ if not academy.inputHelpOpen then press("InputHelp") end
  if not gameplayAudio.enabled then press("GameplayAudio") end
  observe("settings");checkAudioFits()
  for _,level in ipairs({"LOW","OFF","NORMAL"}) do
   press("AttackAudio");check(attackAudio.level==level,"Wrong audio level")
-  check(fixtureCallbacks.AttackAudio.button.Text==level,"Wrong beam label");checkAudioFits()
-  local previous=fixtureCallbacks.AttackAudio.button
+  check(modules.fixtureCallbacks.AttackAudio.button.Text==level,"Wrong beam label");checkAudioFits()
+  local previous=modules.fixtureCallbacks.AttackAudio.button
   closeMenu();toggleTab("Settings",true);settle()
-  check(previous~=fixtureCallbacks.AttackAudio.button,"Reopen did not replace sound controls")
-  check(fixtureCallbacks.AttackAudio.button.Text==level,"Reopen reset beam level");checkAudioFits()
+  check(previous~=modules.fixtureCallbacks.AttackAudio.button,"Reopen did not replace sound controls")
+  check(modules.fixtureCallbacks.AttackAudio.button.Text==level,"Reopen reset beam level");checkAudioFits()
  end
  if not gameplayAudio.enabled then press("GameplayAudio") end
  press("GameplayAudio");check(not gameplayAudio.enabled,"Gameplay cues not OFF")
- check(fixtureCallbacks.GameplayAudio.button.Text=="OFF","Pending upload masks OFF")
- closeMenu();toggleTab("Settings",true);settle();check(fixtureCallbacks.GameplayAudio.button.Text=="OFF","Reopen masks cue OFF")
+ check(modules.fixtureCallbacks.GameplayAudio.button.Text=="OFF","Pending upload masks OFF")
+ closeMenu();toggleTab("Settings",true);settle();check(modules.fixtureCallbacks.GameplayAudio.button.Text=="OFF","Reopen masks cue OFF")
  observe("settings-audio-cycle");modal.Visible=false
 end
 -- Input loss must not introduce a setup wall or arm on recovery.
@@ -184,7 +186,7 @@ for _,view in ipairs({{390,844,true},{844,390,true},{1280,720,false}}) do
  Run.RenderStepped:Wait();render();Run.RenderStepped:Wait();Run.RenderStepped:Wait()
  local found,clipped=0,{}
  for _,obj in ipairs(content:GetDescendants()) do
-  if obj:IsA("TextLabel") and (obj.Text:find("FULL-POWER LIMITS",1,true) or obj.Text:find("Your beam shape changes automatically",1,true)) then
+  if obj:IsA("TextLabel") and (obj.Text:match("^Level %d+  ·  .- max DPS") or obj.Text:find("Higher-level beams reach farther",1,true)) then
    found+=1;if not obj.TextFits then table.insert(clipped,obj.Text) end
   end
  end

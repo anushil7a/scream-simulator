@@ -7,6 +7,9 @@ local MAX_BODY_PARTS=16
 local SECOND_SAMPLE=.16
 local ECHO_LIFETIME=.34
 local CAST_LIFETIME=.60
+local FADE_STEPS=16
+local FADE_SEQUENCES={}
+for i=0,FADE_STEPS do FADE_SEQUENCES[i]=NumberSequence.new(.25+.75*(i/FADE_STEPS)) end
 local CYAN=Color3.fromRGB(78,225,255)
 local GOLD=Color3.fromRGB(255,208,108)
 local BODY={Head=true,Torso=true,UpperTorso=true,LowerTorso=true,
@@ -26,13 +29,13 @@ local function filament(parent,from,to,color,width)
  local a=Instance.new("Attachment");a.Position=from;a.Parent=parent
  local b=Instance.new("Attachment");b.Position=to;b.Parent=parent
  local beam=Instance.new("Beam");beam.Name="DashFilament";beam.Attachment0=a;beam.Attachment1=b
- beam.Color=ColorSequence.new(color);beam.Transparency=NumberSequence.new(.25)
+ beam.Color=ColorSequence.new(color);beam.Transparency=FADE_SEQUENCES[0]
  beam.Width0=width;beam.Width1=width*.4;beam.FaceCamera=true;beam.LightEmission=1;beam.Segments=1;beam.Parent=parent
  return beam
 end
 local function snapshot(cast)
  if not cast.character.Parent or not cast.root then return end
- local echo={age=0,parts={},beams={}}
+ local echo={age=0,fadeStep=0,parts={},beams={}}
  local model=Instance.new("Model");model.Name="CyanAfterimage";model.Parent=cast.root;echo.model=model
  for _,body in ipairs(cast.character:GetChildren()) do
   if #echo.parts>=MAX_BODY_PARTS then break end
@@ -73,7 +76,11 @@ local function step(dt)
     else
      local fade=echo.age/ECHO_LIFETIME
      for _,part in ipairs(echo.parts) do part.Transparency=.72+.28*fade end
-     for _,beam in ipairs(echo.beams) do beam.Transparency=NumberSequence.new(.25+.75*fade) end
+     local stepIdx=math.clamp(math.floor(fade*FADE_STEPS+.5),0,FADE_STEPS)
+     if echo.fadeStep~=stepIdx then
+      echo.fadeStep=stepIdx
+      for _,beam in ipairs(echo.beams) do beam.Transparency=FADE_SEQUENCES[stepIdx] end
+     end
     end
    end
    if not cast.second and cast.age>=SECOND_SAMPLE then

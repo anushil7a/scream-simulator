@@ -1,13 +1,15 @@
-# Scream Simulator
+# Scream Evolution
 
 ## Working on now
 
-Playtest travel between the two worlds and check combat balance.
+Retest boss damage and Hall speakers, then verify travel and combat balance with players.
 
 ## Progress
 
-- [x] Added the starting hall and the overworld training and combat areas.
+- [x] Added Nexus Overworld as the starting world and Resonance Hall as the PvP destination.
 - [x] Implemented microphone-based combat and level progression.
+- [x] Tested the updated HUD, NPCs and fountain paving in local Studio rehearsals.
+- [ ] Retest boss damage and Hall speaker flicker.
 - [ ] Verify travel and first-time onboarding in a paired playtest.
 - [ ] Check attack duration and cooldown balance with players.
 

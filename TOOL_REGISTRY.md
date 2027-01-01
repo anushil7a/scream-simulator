@@ -1,4 +1,20 @@
-# Scream Beam Simulator tool registry
+# Scream Evolution tool registry
+
+## Current checkout and optional kit
+
+The [project index](docs/DEVELOPMENT_SKILLS.md) selects a primary skill from 33 tracked specialists. No separate skill install is needed for those files. Optional host skills, private repositories, vault notes and Windows launchers are separate from Git. Use [workflow QA](docs/WORKFLOW_QA.md) for the portable path. Confirm executable paths, pins and usable connections on each PC. Missing kit files do not authorize downloads or configuration changes.
+
+Pulse can use a reviewed local copy of [sfx-skill 0.5.2](https://github.com/owoevan-dev/sfx-skill/tree/c28bc08c4242a95b73c959f5f8fca47b953f7ab7/skills/sound-effects) with the local offline entry point when available. MIT with bundled notices. Use only inspected synthetic inputs. The offline guard limits accidental integrations and is no security sandbox. Confirm the entry point before use. No sample downloads or external music hosts are required for WAV output.
+
+## Local audio authoring · reviewed December 28, 2026
+
+The Windows kit includes [Pedalboard](https://github.com/spotify/pedalboard) for offline processing and [Surge XT](https://github.com/surge-synthesizer/surge) for synthesis. Both are GPL-3.0 projects. These optional authoring tools run outside the Roblox game. From the checkout use `call "..\Audio Check.cmd" --quiet` in cmd.exe where the kit is present. See the kit’s `Audio-Setup.md` and the vault note “Audio authoring and mix checks” for the local verification record. Do not assume other workstations have this setup.
+
+[DawDreamer](https://github.com/DBraun/DawDreamer) duplicates VST3 hosting for the current workflow. Reassess for a specific Faust or graph-rendering need. Use [Creator Hub](https://create.roblox.com/docs/llms.txt) and the vault note “Roblox Creator Docs on demand” for online documentation.
+
+The optional local equivalent pins Pedalboard 0.9.26 and NumPy 2.4.6 in a separate Python 3.13 environment with [Surge XT 1.4.2](https://github.com/surge-synthesizer/surge/releases/tag/v1.4.2) under `../toolchain/audio-1.4.2-pb0.9.26`. The wheel hashes, portable archive checksum and Windows plugin signatures were checked. Pulse can use the local `studio_audio` helper after checking that environment. The first instrument load took about 71 seconds. Reuse it within a batch. See [local Windows equivalents](docs/GAME_DEVELOPMENT_TOOLS.md#local-windows-equivalents) for Blender and capture workflows. Keep binaries, paths specific to a user profile and credentials out of Git.
+
+## Previous inventory
 
 Reviewed December 1, 2026. GitHub counts are a dated snapshot. Each link identifies the upstream owner. The installation column describes what was found in the inspected development environments. “Future,” “defer,” and “redundant” indicate no verified project installation. A cached package, example or MCP wrapper is separate from an operational upstream tool.
 

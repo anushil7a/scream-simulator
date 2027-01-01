@@ -2,9 +2,18 @@
 from pathlib import Path
 import argparse,json,re,subprocess,tempfile
 R=Path(__file__).resolve().parents[1];p=argparse.ArgumentParser();p.add_argument('--negative-controls',action='store_true');a=p.parse_args()
-paths=['NoticeLayout','NoticeView'];sources={n:(R/f'src/StarterPlayer/StarterPlayerScripts/{n}.luau').read_text(encoding='utf-8-sig') for n in paths}
+paths=['NoticeLayout','NoticeView','QuickSlots'];sources={n:(R/f'src/StarterPlayer/StarterPlayerScripts/{n}.luau').read_text(encoding='utf-8-sig') for n in paths}
 client=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text();city=(R/'src/StarterPlayer/StarterPlayerScripts/CityMap.luau').read_text();mini=city[city.index('function CityMap.MiniLayout('):city.index('function CityMap.MiniUpdate(')]
 integration=client[client.index(' -- Pause queue time while covered,'):client.index(' beamScreenFeedback:Step(',client.index(' -- Pause queue time while covered,'))]
+boost_start='do\n local pill=label(gui,"",UDim2.fromOffset('
+assert boost_start in client, 'BoostPill constructor missing from the gameplay Client'
+boost_begin=client.index(boost_start)
+boost=client[boost_begin:client.index('\nend\n',boost_begin)+len('\nend\n')]
+labels=client[client.index('local function label(parent,'):client.index('local buttonFeedback={}')]
+boost_tracker=client[client.index('function academy.portraitRail('):client.index('academy.guideLayout=function(')]
+gameplay_gate=next(line.strip().removeprefix('local ') for line in client.splitlines() if line.startswith(' local gameplayVisible='))
+boss=(R/'src/ServerScriptService/BossService.luau').read_text()
+boss_plate=re.search(r'board.Name="BossNameplate";board.Size=UDim2.fromOffset\((\d+),(\d+)\)',boss)
 trainer_aim=client[client.index('function academy.shortAimInset('):client.index('function academy.updateAimedBossPlate(')]
 badge_layout=client[client.index('function academy.layoutZone('):client.index('\nlocal tracked=',client.index('function academy.layoutZone('))]
 assert 'local arenaActive,hallApron=academy.refreshZone()' in client[client.index('connectClient(Run.RenderStepped,function(dt)'):client.index(integration)]
@@ -23,10 +32,15 @@ setup=r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local now=0;local os={clock=function()return now end};local measured=0
 local V={};V.__index=V;function V.__sub(a,b)return setmetatable({X=a.X-b.X,Y=a.Y-b.Y},V)end
+function V.__add(a,b)return setmetatable({X=a.X+b.X,Y=a.Y+b.Y},V)end
+function V.__mul(a,b)return setmetatable({X=a.X*b,Y=a.Y*b},V)end
 local Vector2={new=function(x,y)return setmetatable({X=x,Y=y},V)end};Vector2.zero=Vector2.new(0,0)
 local UDim={new=function(s,o)return {Scale=s or 0,Offset=o or 0}end}
 local Color3={fromRGB=function(r,g,b)return {R=r,G=g,B=b}end}
-local UDim2={new=function(xs,x,ys,y)return {X={Scale=xs,Offset=x},Y={Scale=ys,Offset=y}}end}
+local dimensions={__eq=function(a,b)
+ return a.X.Scale==b.X.Scale and a.X.Offset==b.X.Offset and a.Y.Scale==b.Y.Scale and a.Y.Offset==b.Y.Offset
+end}
+local UDim2={new=function(xs,x,ys,y)return setmetatable({X={Scale=xs or 0,Offset=x or 0},Y={Scale=ys or 0,Offset=y or 0}},dimensions)end}
 function UDim2.fromOffset(x,y)return UDim2.new(0,x,0,y)end
 local ColorSequence,ColorSequenceKeypoint={new=function(v)return v end},{new=function(t,c)return {t,c} end}
 local Enum={Font={GothamBlack=1},ScrollingDirection={Y=1},TextYAlignment={Top=1},ApplyStrokeMode={Border=1,Contextual=2}}
@@ -221,8 +235,26 @@ local talkButton=rect(100,66,120,44);local hud=rect(14,118,240,88);local tracked
 local residentTalkTarget={GetAttribute=function()return nil end}
 local hitText={Visible=false};local aimInfo={Visible=false}
 local aimVisible=false
+local alive,screenAttack,platformReducedMotion=true,nil,false
 TRAINER_AIM
 local trainerTalkTarget={GetAttribute=function(_,name)if name=="TrainingTier" then return "rookie" end end}
+do
+ -- Roblox computes the pill's absolute rectangle from its authored UDim2.
+ local noticeInstance=Instance
+ local Instance={new=function(class)
+  local item=noticeInstance.new(class)
+  item.AbsolutePosition=nil;item.AbsoluteSize=nil
+  function item:IsA(kind)return kind=="GuiObject" and self.ClassName=="TextLabel" end
+  return setmetatable(item,{__index=function(self,key)
+   local u=key=="AbsolutePosition" and self.Position or key=="AbsoluteSize" and self.Size
+   if u then return Vector2.new(viewport.X*u.X.Scale+u.X.Offset,viewport.Y*u.Y.Scale+u.Y.Offset) end
+  end})
+ end}
+ local Enum={Font={GothamMedium=1},TextXAlignment={Left=1,Center=2}}
+ LABEL_HELPER
+ BOOST_CONSTRUCTOR
+end
+function gui:GetChildren()return self.children or {} end
 local function frame()
  local notice=notifications:Step(0,false)
  local shortLandscape=viewport.Y<300 and viewport.X>viewport.Y
@@ -247,8 +279,8 @@ modal.Visible=false;gameplayVisible=true;frame();check(shop.Visible and not ques
 notifications=Queue.new();selected="Style";frame()
 check(shop.Text=="MENU [B]" and shop.Visible and not questsToggle.Visible,'Ordinary HUD retained separate menu buttons')
 renderedTab,renderedMenuKey="Style","previous position"
-shop.callback();check(modal.Visible and selected=="Style",'Menu toggle did not reopen the last tab')
-check(renderedTab=="Style" and renderedMenuKey=="previous position",'Ordinary menu reopen discarded scroll')
+shop.callback();check(modal.Visible and selected=="Home",'Menu toggle did not open Home')
+check(renderedTab==nil and renderedMenuKey==nil,'Home kept the last tab scroll')
 shop.callback();check(not modal.Visible,'Menu toggle did not close its group')
 selected="Quests";academy.starterGearReady=true
 shop.callback();check(modal.Visible and selected=="Style",'Gear-ready Menu reopened Quests instead of Gear')
@@ -258,7 +290,7 @@ shop.callback();check(modal.Visible and selected=="Style" and renderedTab==nil,
  'Gear-ready Menu preserved scroll below the upgrade')
 closeMenu();academy.starterGearReady=false
 selected="Settings";shop.callback()
-check(modal.Visible and selected=="Settings",'Ordinary Menu stopped reopening the last tab')
+check(modal.Visible and selected=="Home",'Ordinary Menu got stuck on Settings')
 closeMenu();selected="Style"
 
 local beforePassRefresh=shopRefreshes
@@ -337,18 +369,31 @@ local savedViewport=viewport
 viewport=Vector2.new(705,280);hallApron=true;academy.hideMap=true
 frame();check(not questsToggle.Visible,"Standalone Hall promised a world transfer")
 Config.ResonanceTravel=true
-frame();check(questsToggle.Visible and questsToggle.Text=="TELEPORT","Hall spawn has no route to solo training")
+frame();check(questsToggle.Visible and questsToggle.Text=="DUELS\n& TRAVEL","Hall spawn has no route to solo training")
 questsToggle.callback()
 check(selected=="Quests" and modal.Visible and not academy.menuNoticeRequested,"Teleport shortcut missed the travel page")
 closeMenu()
 viewport=Vector2.new(455,218);notifications:Push("Saving unavailable",true,"save")
 frame();check(questsToggle.Visible and questsToggle.Text=="NOTICE","Teleport hid a pending warning")
 notifications:Remove("save");frame()
-check(questsToggle.Visible and questsToggle.Text=="TELEPORT","Teleport did not return after the notice")
+check(questsToggle.Visible and questsToggle.Text=="DUELS\n& TRAVEL","Teleport did not return after the notice")
 hallApron=false;arenaActive=true;frame()
 check(not questsToggle.Visible,"Teleport shortcut followed the player onto the PvP floor")
 arenaActive=false;Config.ResonanceTravel=nil;viewport=savedViewport
 -- The narrow Hall header shares a strip with notices. Defer only ambient traffic.
+do
+ local previous=notifications
+ notifications=Queue.new()
+ notifications:Push("Overworld arrival",false,"travelArrival")
+ academy.hideMap=false;academy.compactMenu=true;modal.Visible=true
+ check(academy.deferArrivalNotice(false,false),"Portrait arrival replaced the menu title")
+ notifications:Push("Hold to fire in PvP\nSettings → Input → Hold",false,"voiceMastery")
+ check(academy.deferArrivalNotice(false,false),"Pending discovery released an ambient welcome over the menu")
+ academy.menuNoticeRequested=true
+ check(not academy.deferArrivalNotice(false,false),"Explicit arrival was hidden in the city")
+ academy.menuNoticeRequested=nil;academy.compactMenu=nil;modal.Visible=false
+ notifications=previous
+end
 academy.hideMap=true;local viewportBefore=viewport
 for _,size in ipairs({Vector2.new(455,218),Vector2.new(567,241)})do
  viewport=size;notifications=Queue.new();modal.Visible=false;gameplayVisible=true
@@ -413,6 +458,9 @@ travelNotice();frame()
 check(notifications.active==nil,"Unchanged portal result replayed after an arrival update")
 travelStatus="42|"..failureText;travelNotice();frame()
 check(noticeView.message==failureText,"New portal attempt did not show its repeated result")
+travelStatus="43|Travel stalled. Leave and rejoin the game.";travelNotice();frame()
+check(noticeView.root.Visible and noticeView.message=="Travel stalled. Leave and rejoin the game."
+ and notifications.active.key=="travel","Rejoin guidance was hidden or clipped by portal status handling")
 
 do
  notifications=Queue.new()
@@ -577,7 +625,7 @@ do
    viewport=Vector2.new(size[1],size[2]);talkTarget=nil
    hud=rect(14,64,242,size[2]<300 and 78 or 94)
    notifications=Queue.new()
-   notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+   notifications:Push("Recent combat. Retry in 4s",false,"travel");frame()
    local card=noticeView.layout
    check(noticeView.visible and card.x==14 and card.x+card.width<=256
     and card.y>=64+hud.AbsoluteSize.Y+4 and card.y+card.height<=size[2]-98
@@ -590,11 +638,11 @@ do
    for _,hall in {false,true} do
     academy.hideMap=hall
     notifications=Queue.new()
-    notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+    notifications:Push("Recent combat. Retry in 4s",false,"travel");frame()
     local card=noticeView.layout
     check(noticeView.visible and card.x>=272 and card.x+card.width<=size[1]-134 and card.y+card.height<=46,
      "Travel card covers portal hold target")
-    notifications:Push("Travel cancelled. Stay still and safe to travel.",false,"travel");frame()
+    notifications:Push("Travel cancelled. Try again from a safe spot.",false,"travel");frame()
     check(noticeView.visible and noticeView.layout.y+noticeView.layout.height<=46,"Cancellation covered retry")
     notifications:Push("Save warning",true,"save");frame()
     check(noticeView.visible and noticeView.message=="Save warning" and noticeView.layout.y>=66,"Travel slot displaced priority warning")
@@ -615,6 +663,127 @@ do
   check(noticeView.layout.x+noticeView.layout.width/2==720 and noticeView.layout.y<=12,"Unlock is not top center")
   notifications:Push("Saving unavailable",true,"save");frame()
   check(not noticeView.banner.Visible and not noticeView.wash.Enabled and noticeView.scroll.Visible,"Banner hid save warning")
+  do
+   -- Exercise the actual placement/queue block. These GUI doubles measure
+   -- containment and dwell, not Roblox font rasterization or TV overscan.
+   local cases={
+    {"voiceMastery","Hold to fire in PvP","Settings → Input → Hold"},
+    {"hallUnlock","Resonance Hall · PvP","Map → Travel → Hall portal"},
+    {"gearReady","Megaphone","250 coins · Menu → Gear"},
+    {"trainingTier","Train with Brawler","Map → Training"},
+   }
+   local function activeBanner()
+    return noticeView.visible and noticeView.root.Visible and noticeView.banner.Visible
+   end
+   local function bounds(item)
+    local w,h=noticeView.root.Size.X.Offset,noticeView.root.Size.Y.Offset
+    local pos,size=item.Position or UDim2.fromOffset(0,0),item.Size
+    local x,y=pos.X.Scale*w+pos.X.Offset,pos.Y.Scale*h+pos.Y.Offset
+    local right=x+size.X.Scale*w+size.X.Offset
+    local bottom=y+size.Y.Scale*h+size.Y.Offset
+    check(x>=0 and x<right and right<=w and y>=0 and y<bottom and bottom<=h,"Discovery row escaped banner")
+    return y,bottom
+   end
+   for _,shape in {{705,280,true},{1440,800,false}} do
+    local w,h,phone=table.unpack(shape)
+    touch=phone;viewport=Vector2.new(w,h)
+    for i,case in cases do
+     local id,name,hint=table.unpack(case)
+     notifications=Queue.new()
+     notifications:Push(name.."\n"..hint,false,id)
+     local entry=notifications.active
+     platformReducedMotion=i%2==0
+     frame()
+     check(entry.discovery and activeBanner() and noticeView.layout.unlock,"Missing discovery banner: "..id)
+     check(not noticeView:CanAdvance(),"First discovery frame charged dwell")
+     local first=noticeView.root.Size.X.Offset
+     now+=.3;frame()
+     local card=noticeView.layout
+     check(noticeView:CanAdvance() and not noticeView.overflow,"Settled discovery cannot advance")
+     check(noticeView.root.Size.X.Offset==card.width and (platformReducedMotion and first==card.width
+      or not platformReducedMotion and first<card.width),"Discovery reveal or motion preference ignored")
+     if phone then
+      check(card.x>=272 and card.x+card.width<=w-134 and card.y>=0 and card.y+card.height<=46,
+       "Discovery covers phone navigation or test controls")
+     else
+      check(math.abs(card.x+card.width/2-w/2)<1 and card.y>=0 and card.y<=12,"Desktop discovery left center")
+     end
+     local title,step=noticeView.banner,noticeView.action
+     check(step.Visible and step.Text==hint and not noticeView.scroll.Visible,"Discovery lost its next action")
+     check(noticeView.subtitle.Visible and noticeView.subtitle.Text~="B E A M   U P G R A D E","Discovery used beam art")
+     check(title.Text==name,"Discovery title changed")
+     local _,kickBottom=bounds(noticeView.subtitle)
+     local titleTop,titleBottom=bounds(title)
+     local stepTop=bounds(step)
+     check(kickBottom<=titleTop and titleBottom<=stepTop,"Discovery rows overlap")
+    end
+   end
+   platformReducedMotion=false
+   do
+    local oldHud,oldTracked,oldGuide=hud,tracked,academy.guidePanel
+    touch=true;viewport=Vector2.new(374,608)
+    hud=rect(14,66,242,80);tracked=rect(14,154,234,50)
+    academy.guidePanel=rect(14,154,234,50)
+    notifications=Queue.new()
+    notifications:Push("Academy Megaphone\n100 coins · Menu → Gear",false,"gearReady")
+    frame()
+    check(activeBanner() and noticeView.layout.y>=212 and hud.Visible and tracked.Visible,
+     "Portrait gear banner hid health or objective")
+    hud,tracked,academy.guidePanel=oldHud,oldTracked,oldGuide
+    touch=false;viewport=Vector2.new(1440,800)
+   end
+   local originalDev=devPanel
+   devPanel=rect(1080,18,290,650);devPanel.Visible=false
+   for _,busy in {"trainer","boss","dead","menu","tools","impact","attack","duel"} do
+    notifications=Queue.new()
+    notifications:Push("Voice Mastery\nSettings → Input",false,"voiceMastery")
+    local entry=notifications.active
+    local remaining=entry.remaining
+    academy.trainingWarning=busy=="trainer";academy.combatFocus=busy=="boss"
+    alive=busy~="dead";modal.Visible=busy=="menu";gameplayVisible=not modal.Visible
+    devPanel.Visible=busy=="tools";hitText.Visible=busy=="impact";screenAttack=busy=="attack" and {} or nil
+    data.hallCard=busy=="duel" and {active=true} or nil
+    for i=1,8 do now+=dt;frame() end
+    check(not activeBanner() and entry.remaining==remaining and notifications.active==entry,"Busy discovery slipped through: "..busy)
+    academy.trainingWarning=nil;academy.combatFocus=nil;alive=true
+    modal.Visible=false;gameplayVisible=true;devPanel.Visible=false;hitText.Visible=false;screenAttack=nil;data.hallCard=nil
+    frame()
+    check(activeBanner() and noticeView.message==entry.text,"Deferred discovery lost: "..busy)
+   end
+   devPanel=originalDev
+   for _,event in {{"trainingReceipt",false},{"knockout",true},{"save",true}} do
+    notifications=Queue.new()
+    notifications:Push("Resonance Hall\nEnter the portal",false,"hallUnlock")
+    frame()
+    local entry=notifications.active
+    academy.trainingWarning=true;frame()
+    notifications:Push("Critical result",event[2],event[1]);frame()
+    check(notifications.active.key==event[1] and noticeView.message=="Critical result"
+     and noticeView.visible and not activeBanner() and noticeView.scroll.Visible and not noticeView.action.Visible,
+     "Discovery obscured priority notice: "..event[1])
+    notifications:Remove(event[1]);academy.trainingWarning=nil;frame()
+    check(notifications.active==entry and activeBanner(),"Preempted discovery failed to resume")
+   end
+   touch=true;viewport=Vector2.new(280,315)
+   notifications=Queue.new()
+   notifications:Push("Brawler training\nFollow Guide",false,"trainingTier");frame()
+   check(not activeBanner() and noticeView.message==notifications.active.text
+    and (noticeView.visible and noticeView.scroll.Visible or not noticeView:CanAdvance()),
+    "Narrow discovery lost fallback or covered controls")
+   viewport=Vector2.new(705,280);frame()
+   check(activeBanner() and noticeView.action.Text=="Follow Guide","Discovery did not recover after rotation")
+   notifications:Push("Coastal Tempest unlocked!",false,"beamUnlock");frame()
+   check(activeBanner() and not noticeView.action.Visible and noticeView.banner.Text=="Coastal Tempest unlocked!",
+    "Discovery broke subsequent beam celebration")
+   -- A beam and a queued discovery share the same box after the reveal.
+   -- Do not reuse the prior art when the promotion frame had to defer.
+   for i=1,110 do
+    now+=dt;frame()
+    if notifications.active and notifications.active.key=="trainingTier" and activeBanner() then break end
+   end
+   check(activeBanner() and noticeView.banner.Text=="Brawler training" and noticeView.action.Visible
+    and noticeView.action.Text=="Follow Guide","Promotion retained the previous banner")
+  end
   academy.phoneBossRail=true
   for _,size in {{705,280},{685,300},{666,316},{749,330},{801,355},{831,369}} do
    viewport=Vector2.new(size[1],size[2]);hud=rect(14,size[2]>=304 and 76 or 64,242,78)
@@ -636,7 +805,7 @@ do
   academy.phoneBossRail=false;hud=rect(14,64,242,94)
   viewport=Vector2.new(831,369);notifications=Queue.new()
   saveNotice=rect(290.5,40,250,28)
-  notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+  notifications:Push("Recent combat. Retry in 4s",false,"travel");frame()
   check(saveNotice.Visible and noticeView.visible and noticeView.layout.y+noticeView.layout.height<=38,"Travel obscured temporary save warning")
   saveNotice=rect(35,40,250,28)
   viewport=Vector2.new(749,330)
@@ -732,6 +901,24 @@ check(not title.Visible and not shop.Visible and noticeView.root.Visible,
  'Short modal hides the warning or leaves header and launch buttons over it')
 notifications:Remove('save');frame()
 check(title.Visible and not shop.Visible,'Short modal title did not return when the notice cleared')
+do
+ local previous=selected
+ selected="Rewards"
+ for _,size in {{317,510,8},{529,221,8},{390,665,25},{530,520,64},{1280,720,64}} do
+  local w,h,top=table.unpack(size)
+  viewport=Vector2.new(w,h);modal.Position=UDim2.fromOffset(0,top)
+  local receipt='Tier 1 · Day 1 claimed · +30 coins · local session.'
+  notifications:Push(receipt,false,'daily');frame()
+  local card=noticeView.layout
+  local right=(w+math.min(720,w-24))*.5
+  check(noticeView.visible and noticeView.message==receipt,'Lost Daily receipt')
+  check(card.y+card.height<=top or card.x+card.width<=right-64 and card.y+card.height<=top+46,'Daily receipt covers Close or claim')
+  check(title.Visible==(top>=64),'Daily receipt overlaps title or hid unused heading')
+  notifications:Remove('daily');frame()
+  check(title.Visible and not noticeView.visible,'Daily title did not return on dismiss')
+ end
+ selected=previous
+end
 local v=make();local id={};v:Update('Short',Layout.Modal(1024,720),true,1,16,id);local before=measured
 local shifted=Layout.Modal(1280,720);shifted.x+=6
 v:Update('Short',shifted,true,2,16,id);check(v.root.Position.X.Offset==shifted.x and measured==before,'Same-size reposition used stale drawn bounds');v:Destroy()
@@ -875,8 +1062,166 @@ do
  academy.trainerAimCard=nil;academy.trainerAimRail=nil;academy.layoutAimCard=originalLayout;aimInfo.Visible=false;aimVisible=false
  academy.hideMap=false;data.devAccess=true
 end
+do
+ BOOST_TRACKER
+ local pill=academy.boostPill
+ check(pill.Name=="BoostPill" and pill.Parent==gui and not pill.Visible,"BoostPill did not start hidden on the gameplay ScreenGui")
+ check(pill.Active==false and pill.Selectable==false and pill.Interactable==false,"BoostPill intercepts pointer or controller focus")
+ local conversationPanel={Visible=false}
+ local function stepBoost()
+  GAMEPLAY_GATE
+  hud.Visible=gameplayVisible
+  frame()
+ end
+ local function area(object)
+  return {x=object.AbsolutePosition.X,y=object.AbsolutePosition.Y,width=object.AbsoluteSize.X,height=object.AbsoluteSize.Y}
+ end
+ local function gameplayBox(x,y,w,h)
+  local box=rect(x,y,w,h)
+  function box:IsA(class)return class=="GuiObject" end
+  return box
+ end
+ local function viewportCase(w,h,mobile,compact)
+  viewport=Vector2.new(w,h);gui.AbsoluteSize=viewport;touch=mobile
+  local y=mobile and 64 or h-(compact and 62 or 108)
+  local width=mobile and w<388 and math.min(242,w-100) or 242
+  local height=mobile and h<300 and w>h and 78 or 94
+  hud=gameplayBox(14,y,compact and math.min(width,218) or width,compact and 48 or height)
+  local tx,ty,tw,th=academy.trackerLayout(viewport,mobile,mobile and 160 or 64,nil,true)
+  tracked=gameplayBox(tx,ty,tw,th)
+  gui.children={hud,pill,tracked}
+  academy.nativeRegions=mobile and (w>h or w==317) and {
+   {x=0,y=h*.55,w=math.min(w*.5,math.max(128,w-234)),h=h*.45},{x=w-95,y=h-90,w=70,h=70}
+  } or nil
+ end
+ function p:GetAttribute()return nil end
+ notifications=Queue.new();talkTarget=nil;devPanel.Visible=false;windowFocused=true;modal.Visible=false;academy.partyOpen=false
+ academy.statusBadgeArea=nil;academy.hideMap=false
+ data.devAccess=false
+ viewportCase(1280,720,false,false)
+ local epoch=1700000000
+ now=1000
+ data.shop=nil;stepBoost()
+ check(not pill.Visible,"Missing shop state exposed BoostPill")
+ data.shop={serverNow=epoch,receivedAt=now,ready=true,ends={xp=epoch+754}}
+ stepBoost()
+ check(pill.Visible and pill.Text=="2× XP 12:34","Active XP timer did not use the server snapshot")
+ data.shop.ready=false;stepBoost();check(not pill.Visible,"Unready shop left the boost active")
+ data.shop.ready=true;data.shop.receivedAt=nil;stepBoost();check(not pill.Visible,"Missing receipt clock left the boost active")
+ data.shop.receivedAt=now;stepBoost();check(pill.Visible,"A restored shop snapshot did not restore the active timer")
+ now+=1;stepBoost()
+ check(pill.Visible and pill.Text=="2× XP 12:33","XP countdown did not tick while the HUD was open")
+ data.shop.ends={coins=epoch+491}
+ stepBoost()
+ check(pill.Visible and pill.Text=="2× COINS 08:10","Active Coins timer retained inactive XP")
+ now+=1;stepBoost()
+ check(pill.Visible and pill.Text=="2× COINS 08:09","Coins countdown did not tick while the HUD was open")
+ data.shop.ends.xp=epoch+754
+ stepBoost()
+ check(pill.Visible and pill.Text:find("2× XP 12:32",1,true) and pill.Text:find("2× COINS 08:09",1,true),"Both active boosts did not show independent countdowns")
+ Config.ResonanceLayout=true;stepBoost();check(not pill.Visible,"Resonance Hall showed overworld boosts")
+ Config.ResonanceLayout=false;modal.Visible=true;stepBoost();check(not pill.Visible,"Menu showed gameplay boosts")
+ modal.Visible=false;stepBoost();check(pill.Visible,"BoostPill did not resume after closing menu")
+ GuiService.MenuIsOpen=true;stepBoost();check(not pill.Visible,"Roblox menu showed gameplay boosts")
+ GuiService.MenuIsOpen=false
+ now=1491;stepBoost()
+ check(pill.Visible and pill.Text=="2× XP 04:23","Expired Coins timer persisted or cleared active XP")
+ now=1754;stepBoost()
+ check(not pill.Visible,"Expiry left a stale pill visible")
+
+ local QuickSlots=(function()
+  local Enum={Font={GothamBold=1},TextXAlignment={Center=1}}
+  QUICK_SLOTS_MODULE
+ end)()
+ local aim={AbsolutePosition=Vector2.zero,AbsoluteSize=viewport}
+ local gear=require('../src/ReplicatedStorage/Shared/GearCatalog')
+ local function slotButton(_,_,_,size,position)return {Size=size,Position=position} end
+ local slots=QuickSlots.new(gui,aim,p,gear,false,GuiService,action,function()return true end,slotButton,function()return {} end,function()end,gold)
+ slots:Sync({level=1,echoBoardPass=true})
+ academy.quickSlots=slots
+ local function reserved(bounds)
+  for _,box in slots.boxes do
+   if box.x==bounds.x and box.y==bounds.y and box.w==bounds.width and box.h==bounds.height then return true end
+  end
+  return false
+ end
+ now+=1;stepBoost()
+ local started=now
+ for _,ends in {{xp=epoch+1800},{xp=epoch+1800,coins=epoch+1800}} do
+  data.shop.ends=ends;now+=.01;stepBoost()
+  check(pill.Visible and reserved(area(pill)) and slots.nextLayout>started+.12,"QuickSlots reused its stale reservation when the pill opened or widened")
+ end
+ for _,case in {{317,510,true},{390,786,true},{515,291,true},{667,316,true},{820,540,true},{1194,776,true},{820,150,false},{1000,640,false},{1100,640,false},{1280,720,false},{1920,1022,false}} do
+  local w,h,mobile=table.unpack(case)
+  local name=w.."x"..h
+  for _,compact in {false,true} do
+   viewportCase(w,h,mobile,compact)
+   if w==1100 then
+    -- Authored wide Voice Reactor layout is 300×96 with a 12px bottom inset.
+    meter=gameplayBox(400,532,300,96)
+    table.insert(gui.children,meter)
+   end
+   aim.AbsoluteSize=viewport
+   now+=1
+   stepBoost()
+   check(pill.Visible,"Active boosts unavailable at "..name)
+   local bounds=area(pill)
+   if mobile and w==317 then
+    check(pill.Text:match("^2× XP %d%d:%d%d\n2× COINS %d%d:%d%d$"),"Portrait BoostPill lost one stacked countdown")
+   end
+   check(bounds.x>=0 and bounds.y>=0 and bounds.x+bounds.width<=w and bounds.y+bounds.height<=h,"BoostPill clipped at "..name)
+   check(not Layout.Overlaps(bounds,area(hud)) and not Layout.Overlaps(bounds,area(tracked)),"BoostPill overlapped the HUD or tracker at "..name)
+   for _,native in academy.nativeRegions or {} do
+    check(not Layout.Overlaps(bounds,{x=native.x,y=native.y,width=native.w,height=native.h}),"BoostPill covered stock controls at "..name)
+   end
+   local bossLane={x=(w-BOSS_WIDTH)/2,y=0,width=BOSS_WIDTH,height=BOSS_HEIGHT}
+   check(not Layout.Overlaps(bounds,bossLane),"BoostPill obstructed the centered boss nameplate lane at "..name)
+   if w==1100 then check(not Layout.Overlaps(bounds,area(meter)),"BoostPill covered the Voice Reactor") end
+   if not mobile and w>=1000 and h>=640 then
+    local bossCard={x=14,y=hud.AbsolutePosition.Y-48,width=310,height=40}
+    check(not Layout.Overlaps(bounds,bossCard),"BoostPill occupied the pending desktop boss card at "..name)
+   end
+   check(reserved(bounds),"QuickSlots did not reserve the visible BoostPill at "..name)
+   local slot=slots.buttons[1].button
+   if w>=820 and h>150 then check(slot.Visible,"BoostPill displaced the Board shortcut at "..name) end
+   if slot.Visible then
+    local shortcut={x=slot.Position.X.Offset,y=slot.Position.Y.Offset,width=slot.Size.X.Offset,height=slot.Size.Y.Offset}
+    check(not Layout.Overlaps(bounds,shortcut),"QuickSlots overlapped BoostPill at "..name)
+   end
+   notifications:Push("Practice notice with both boosts active",false,"ordinary")
+   stepBoost()
+   check(not (pill.Visible and noticeView.visible and Layout.Overlaps(area(pill),noticeView.layout)),"Notice overlapped BoostPill at "..name)
+   notifications=Queue.new()
+  end
+ end
+
+ viewportCase(1280,720,false,false);aim.AbsoluteSize=viewport
+ now+=1;stepBoost()
+ check(pill.Visible,"BoostPill did not recover after notices cleared")
+ local collision=area(pill)
+ local defaultGet=Layout.Get
+ Layout.Get=function(...)
+  local layout=defaultGet(...)
+  layout.x=collision.x;layout.y=collision.y;layout.available=true
+  return layout
+ end
+ notifications:Push("A warning takes priority over this boost",true,"save")
+ now+=1;stepBoost()
+ check(noticeView.visible and Layout.Overlaps(collision,noticeView.layout) and not pill.Visible,"Notice overlapped BoostPill in forced-priority case")
+ local nextLayout=slots.nextLayout
+ for _=1,3 do
+  now+=.01;stepBoost()
+  check(not pill.Visible and slots.nextLayout==nextLayout,"Hidden BoostPill repeatedly invalidated QuickSlots")
+ end
+ Layout.Get=defaultGet
+ notifications=Queue.new();now+=1;stepBoost()
+ check(pill.Visible,"BoostPill did not return after the overlapping notice cleared")
+end
 print('PASS',n,'notice module/Client assertions; mock text metrics/GUI, no native access claim')
 '''.replace('STATUS_BADGES',badge_layout).replace('TRAINER_AIM',trainer_aim).replace('MINI',mini).replace('SAMPLES','{'+','.join(json.dumps(t) for t in texts)+'}').replace('INTEGRATION',integration).replace('HALL_NOTICE_POLICY',client[client.index('do\n local function ambient(entry)'):client.index('\nend',client.index(' function academy.deferArrivalNotice('))+len('\nend')]).replace('TRAVEL_NOTICE',travel_callback).replace('TOGGLE',client[client.index('local function toggleTab('):client.index('local shop=button(')]).replace('MENU_BUTTON',next(x for x in client.splitlines() if x.startswith('local shop=button('))).replace('QUEST_LABEL',client[client.index('local function questLauncherText()'):client.index('local hud=frame(gui,"CompactHUD"')]).replace('RECEIVER_COUNT',client[client.index(' local unclaimed=0'):client.index(' refreshQuestObjects();stats.Text=')]).replace('PASS_BUTTON',client[client.index('academy.passesToggle=button('):client.index('local function questLauncherText()')]).replace('QUEST_BUTTON',client[client.index('local questsToggle=button('):client.index('questsToggle.Visible=false')])
+checks=(checks.replace('BOOST_CONSTRUCTOR',boost).replace('LABEL_HELPER',labels)
+        .replace('BOOST_TRACKER',boost_tracker).replace('GAMEPLAY_GATE',gameplay_gate).replace('QUICK_SLOTS_MODULE',sources['QuickSlots'])
+        .replace('BOSS_WIDTH',boss_plate[1]).replace('BOSS_HEIGHT',boss_plate[2]))
 def run(layout,view,body=checks,error=None):
  code=setup+layout+'\nend\nlocal Layout=loadLayout();local function require(k)if k=="layout"then return Layout end;return _G.require(k)end\nlocal function loadView()\n'+view+'\nend\nlocal View=loadView()\n'+body
  # Preserve ordinary file require while mocking just the module dependency.
@@ -889,6 +1234,17 @@ def run(layout,view,body=checks,error=None):
  else:assert r.returncode==0,out;print(out.strip())
 run(sources['NoticeLayout'],sources['NoticeView'])
 if a.negative_controls:
+ for original,mutation,message in (
+  ('then slots.nextLayout=0 end', 'then end', 'QuickSlots reused its stale reservation'),
+  ('if slots and pill.Visible and (moved', 'if slots and (moved', 'Hidden BoostPill repeatedly invalidated QuickSlots'),
+  ('if desktopBossLane then reserve(pos.X,pos.Y-48,310,40) end', '', 'BoostPill occupied the pending desktop boss card at 1100x640'),
+  ('if beside then break end', 'if true then break end', 'Active boosts unavailable at 317x510'),
+  ('then pill.Visible=false end', 'then end', 'Notice overlapped BoostPill'),
+ ):
+  assert checks.count(original)==1,original
+  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace(original,mutation),error=message)
+ run(sources['NoticeLayout'],sources['NoticeView'].replace('self.action.Text=action or ""','self.action.Text=""'),error='Discovery lost its next action')
+ run(sources['NoticeLayout'],sources['NoticeView'].replace('self.action.Position=UDim2.fromOffset(5,layout.height-foot)','self.action.Position=UDim2.fromOffset(5,layout.height)'),error='Discovery row escaped banner')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('notifications.active.key=="beamUnlock"','false'),error='Phone hid unlocked beam behind shortcut')
  run(sources['NoticeLayout'].replace('if phoneBossRail and','if false and'),sources['NoticeView'],error='Boss notice obstructed fight or movement')
  run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')
@@ -957,8 +1313,9 @@ if a.negative_controls:
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace(' and questShortcut~="QUESTS"',''),'Modal exit failed to restore grouped navigation')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('hiddenTrainingReward and "REWARD" or',''),
      'Hidden training reward did not offer its reward shortcut')
- run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('),toggle,gold);shop.TextColor3', '),function()toggleTab("Shop")end,gold);shop.TextColor3'),'Menu toggle did not reopen the last tab')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('),toggle,gold);shop.TextColor3', '),function()toggleTab("Shop")end,gold);shop.TextColor3'),'Menu toggle did not open Home')
  for old,new,error in [
+     ('else toggleTab("Home",true) end','else toggleTab("Home") end','Home kept the last tab scroll'),
      ('elseif academy.starterGearReady then toggleTab("Style",true)', 'elseif academy.starterGearReady then toggleTab(selected)', 'Gear-ready Menu reopened Quests instead of Gear'),
      ('elseif academy.starterGearReady then toggleTab("Style",true)', 'elseif academy.starterGearReady then toggleTab("Style")', 'Gear-ready Menu preserved scroll below the upgrade'),
  ]:

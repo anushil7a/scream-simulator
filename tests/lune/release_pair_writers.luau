@@ -64,6 +64,7 @@ local function writer(place, role, id)
     local names = {"Healing", "VoiceCombat", "Progression", "CompactLayout", "ProfileLease"}
     -- Some historical Config modules predate earned gear entirely.
     if role ~= "HistoricalStart" or shared:FindFirstChild("GearCatalog") then table.insert(names, "GearCatalog") end
+    if shared:FindFirstChild("StyleKit") then table.insert(names, "StyleKit") end
     if role == "Hall" then table.insert(names, "ResonanceLayout") end
     table.insert(names, "Config")
     table.insert(names, "Profiles")
@@ -100,10 +101,19 @@ local function verify(actual, seed)
     assert(actual.coins == 177 and actual.xp == 7 and actual.level == 20, "Economy changed")
     assert(actual.megaphoneOwned, "Lost earned Megaphone")
     assert(actual.gearOwned and actual.gearOwned.MosaicMic and actual.gearEquipped == "MosaicMic", "Mosaic gear changed")
+    if seed.styleKit then
+        local kit=actual.styleKit
+        assert(kit and kit.style==2 and kit.vip==false and kit.slots["4"].customColor=="00BB55", "Style loadout changed")
+    end
 end
 
 local function cycle(route, state)
     local seed = w.profiles.Default()
+    if seed.styleKit then
+        seed.styleKit.style=2
+        seed.styleKit.vip=false
+        seed.styleKit.slots["4"]={style=2,customColor="00BB55",useCustomColor=true}
+    end
     seed.level, seed.xp, seed.coins = 20, 7, 577
     for _, gear in {"Megaphone", "MosaicMic"} do assert(w.config.Gear.Act(seed, gear, "buy")) end
     for _, id in ids do

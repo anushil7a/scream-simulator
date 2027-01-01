@@ -10,6 +10,7 @@ end=source.index('local sprintButton=',start)
 setup='''
 local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules'),
  BossRules=require('../src/ReplicatedStorage/Shared/BossRules')}
+local p={GetAttribute=function(self,key)return self[key] end}
 local Progression=require('../src/ReplicatedStorage/Shared/Progression')
 local vectorMeta={__sub=function(a,b)return {Magnitude=vector.magnitude(a.value-b.value)}end}
 local function position(x,y,z)return setmetatable({value=vector.create(x,y,z)},vectorMeta)end
@@ -21,6 +22,19 @@ local h={Health=72.5,MaxHealth=135};local checks=0
 local function check(v,msg)assert(v,msg);checks+=1 end
 local text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(ready and text=='Test Player · LV 100\\nARENA OPPONENT','Opponent name/level/status text incorrect')
+local hold={holdSelected=true,voiceMastery=true}
+academy.partyWorld=true
+for _,who in {p,attrs} do
+ for key,value in {PartySize=2,PartyExitLock=true} do
+  who[key]=value
+  text,ready=playerTargetInfo(target,h,true,true,false,10)
+  check(not ready and text=='Test Player · LV 100\\nPvE ONLY','Party actor appeared attackable')
+  text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,hold,true)
+  check(not ready and text:find("PvE ONLY"),"Mastery accepted party PvP")
+  who[key]=nil
+ end
+end
+academy.partyWorld=false
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,'FINISH DODGE')
 check(not ready and text=='Test Player · LV 100\\nFINISH DODGE','PvP target looked attackable during the local dodge')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,'KNOCKDOWN')
@@ -54,6 +68,9 @@ attrs.DodgeEnds=11;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(not ready and string.find(text,'PROTECTED',1,true),'Roll hid protection')
 attrs.ProtectionEnds=10;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(not ready and string.find(text,'DODGING',1,true),'Roll not displayed at protection expiry')
+attrs.DodgeEnds=12;text,ready=playerTargetInfo(target,h,true,true,false,11)
+check(not ready and string.find(text,'DODGING',1,true),'Second dodge looked attackable')
+
 attrs.DodgeEnds=10;text,ready=playerTargetInfo(target,h,true,true,true,10)
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Distant target labeled reachable')
 text,ready=playerTargetInfo(target,h,true,true,false,10)
@@ -108,6 +125,16 @@ text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,be
 check(not ready and text:find('BEAM INTERRUPTED',1,true),'Timed-out beam looked like an ordinary cooldown on the PvP card')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,beams,false,true,false,20,false,true)
 check(not ready and text:find('BEHIND COVER',1,true),'Beam interruption hid cover')
+hold.voiceMastery=false
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,hold,true)
+check(not ready and text:find("VOICE ONLY IN PvP"),"Free Hold advertised PvP")
+hold.voiceMastery=true
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,hold,true)
+check(ready and text:find("ARENA OPPONENT"),"Mastery still needs a microphone")
+hold.holdRestriction="Wait for round"
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,hold,true)
+check(not ready and text:find("Wait for round"),"Hold advertised an early duel attack")
+hold.holdRestriction=nil
 h.Health=0;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(text==nil and not ready,'Dead target retained health readout')
 local residentActive=true;local trainingHome,trainingTier
@@ -120,6 +147,8 @@ check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Resident maximu
 text,ready=residentTargetInfo(resident,h,false,true)
 check(not ready and string.find(text,'BEYOND CURRENT RANGE',1,true),'Resident current range ignored')
 trainingTier='rookie'
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,nil,false,false,false,20,false,true)
+check(not ready and text:find('AIM AT CENTER',1,true),'Trainer outside the beam still looked attackable')
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
 check(ready and string.find(text,'TRAINING FIGHTER',1,true),'Training tier did not identify a fighter')
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true)
@@ -160,6 +189,13 @@ check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Voice cue hid the spaw
 trainingTier=nil
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,disarmed,true)
 check(ready and text=='Gardener\\nCITY RESIDENT','Voice cue leaked to an ordinary resident')
+text,ready=residentTargetInfo(resident,h,false,false,false,nil,false,1,hold,true,false)
+check(ready and text:find("CITY RESIDENT"),"Mastery could not target a resident")
+text,ready=residentTargetInfo(resident,h,false,false,false,nil,false,1,hold,true,true)
+check(not ready and text:find("BEAM COOLDOWN"),"Mastery ignored cooldown")
+hold.voiceMastery=false
+text,ready=residentTargetInfo(resident,h,false,false,false,nil,false,1,hold,true,false)
+check(not ready and text:find("PRACTICE ON TRAINERS"),"Free Hold advertised a resident")
 trainingTier='rookie'
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,44)
 check(ready and text=='Gardener\\nTRAINING FIGHTER','Last level in the Rookie challenge band was excluded')
@@ -250,14 +286,16 @@ text,ready=playerTargetInfo(target,h,true,true,true,10,true,true)
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Cover hid maximum range')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,false)
 check(ready,'Cleared cover retained unavailable status')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,1,265,265,'Idle',true)
-check(not ready and text=='Whispering Metronome · LV 10\\nREQUIRES LV 10','Under-level boss looked available')
+text,ready=bossTargetInfo('Metronome',10,1,265,265,'Idle',true)
+check(not ready and text=='Metronome · REWARDS LV 10+\\nSTEP INTO RING TO FIGHT','Reward level hid the ring restriction')
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',true)
 check(not ready and text=='Whispering Metronome · LV 10\\nSTEP INTO RING TO FIGHT','Outside boss ring looked attackable')
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',false,'OUT OF MAX RANGE')
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Out-of-range boss looked attackable')
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',false,'BEHIND COVER')
 check(not ready and string.find(text,'BEHIND COVER',1,true),'Covered boss looked attackable')
+text,ready=bossTargetInfo('Metronome',10,1,265,265,'Idle',false,'BEHIND COVER')
+check(not ready and text=='Metronome · REWARDS LV 10+\\nBEHIND COVER','Reward level hid cover')
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Windup',false)
 check(ready and text=='Whispering Metronome · LV 10\\nINCOMING ATTACK · DODGE · 265/265','Boss windup warning missing')
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,140,265,'Recovery',false)
@@ -422,9 +460,9 @@ text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Windup',false,nil,'YOUR SPAWN
 check(not ready and string.find(text,'YOUR SPAWN SHIELD',1,true),'Boss looked vulnerable during own spawn shield')
 text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Idle',false,'LINE UP THE BEAM')
 check(not ready and string.find(text,'LINE UP THE BEAM',1,true),'Misaligned boss looked attackable')
-local lockText,lockReady,lockReplaces=bossTargetInfo('Eclipse Conductor',95,80,1570,1570,'Idle',false)
-check(lockText=='Eclipse Conductor\\nREQUIRES LV 95' and not lockReady and lockReplaces,
- 'Level-lock card did not replace duplicate overhead boss identity')
+local earlyText,earlyReady,earlyReplaces=bossTargetInfo('Conductor',95,1,1570,1570,'Idle',false)
+check(earlyText=='Conductor · REWARDS LV 95+\\nBOSS · HIT TO FIGHT · 1570/1570' and earlyReady and earlyReplaces,
+ 'The starter beam lost boss HP, reward level or attack readiness')
 local _,_,defeatReplaces=bossTargetInfo('Eclipse Conductor',95,80,0,1570,'Defeated',false)
 check(not defeatReplaces,'Defeated card suppressed the overhead respawn timer')
 local function patchable(level,phase,blocked,outside)
@@ -432,7 +470,8 @@ local function patchable(level,phase,blocked,outside)
  return warningHP
 end
 check(patchable(95,"Windup")== " · 1500/1570","Visible warning lost its sampled HP suffix")
-check(not patchable(80,"Windup") and not patchable(95,"Windup","YOUR SPAWN SHIELD")
+check(patchable(1,"Windup")==" · 1500/1570","Early entrants lost the live boss dodge cue")
+check(not patchable(95,"Windup","YOUR SPAWN SHIELD")
  and not patchable(95,"UntargetedWindup") and not patchable(95,"Windup",nil,true),
  "A higher priority boss status was eligible for a live cue patch")
 local _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false)
@@ -830,10 +869,10 @@ do
   check(text=="Whispering Metronome · LV 10"..string.char(10)..action.." · 208/265" and replaces,
    "Phone HP changed the critical instruction priority")
  end
- local locked,_,lockedReplaces=bossTargetInfo("Whispering Metronome · LV 10",10,4,208,265,"Windup",
-  true,"BEYOND CURRENT RANGE","YOUR SPAWN SHIELD",nil,"Step forward or back",nil,nil,false,true)
- check(locked=="Whispering Metronome · LV 10"..string.char(10).."REQUIRES LV 10" and lockedReplaces,
-  "Phone changed the level-locked card or restored its duplicate identity")
+ local early,_,earlyReplaces=bossTargetInfo("Metronome",10,1,208,265,"Windup",
+  false,"BEYOND CURRENT RANGE",nil,nil,"Step forward or back",nil,nil,true,true,"Metronome")
+ check(early=="Metronome 208/265"..string.char(10).."FORWARD OR BACK" and earlyReplaces,
+  "Phone lost starter health or dodge cues below the reward level")
  local _,_,withoutHP=bossTargetInfo("Typhon",40,40,208,nil,"Idle",false,"BEYOND CURRENT RANGE",nil,nil,nil,nil,nil,false,true)
  check(not withoutHP,"Phone hid the world plate without replacement HP")
  update(core,phone,true)
@@ -888,6 +927,8 @@ setup+='''
 local function ownClient()end
 local Config={Progression=Progression}
 local gui={AbsolutePosition={X=0,Y=0}}
+local tracked={Visible=true,AbsolutePosition={Y=214},AbsoluteSize={Y=50}}
+local controls={Visible=true,AbsolutePosition={Y=413}}
 local hud={Position={X={Scale=0,Offset=14},Y={Scale=1,Offset=-108}}}
 local aimGui={AbsolutePosition={X=0,Y=-58},AbsoluteSize={X=455,Y=276}}
 local aimInfo={Parent=gui}
@@ -902,7 +943,7 @@ local aimLayoutFixture={card=aimInfo,hud=gui,compactHud=hud,overlay=aimGui,damag
  saveNotice={Size=UDim2.fromOffset(250,28)},noticeLayout=require('../src/StarterPlayer/StarterPlayerScripts/NoticeLayout')}
 '''
 candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
-assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),interrupted)'), 'Aimed fighter did not receive live shield and beam state'
+assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),interrupted,offCenter)'), 'Aimed fighter did not receive live shield and beam state'
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
 aimed_end=source.index('    aimText=text or "";',aimed_start)
 catalog=(root/'src/ReplicatedStorage/Shared/BossCatalog.luau').read_text().split('local Layout=',1)[0]
@@ -938,17 +979,18 @@ local function tabletDamageContext(showDamage,hall,touch,viewport,alive,root)
  local Config={ResonanceLayout=hall}
  local arenaActive=root and root.Position=="arena"
 """+damage_gate+"\nend\n"
-readout=source[start:end]+layout+aimed+motion+damage_context
+protection=source[source.index('function academy.partyProtected('):source.index('function academy.partyRayFilter(')]
+readout=protection+source[start:end]+layout+aimed+motion+damage_context
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
         ('or movement or voiceStatus','or movement','Unavailable mic left an in-range fighter ready'),
         ('and not movement and not voiceStatus','and not movement','Unavailable mic left an in-range fighter ready'),
-        ('incoming and "MOVE OR DODGE" or ', '', 'Incoming strike left the aimed fighter looking ready'),
+        ('incoming and (academy.trainingDrill or "MOVE OR DODGE") or ', '', 'Incoming strike left the aimed fighter looking ready'),
         ('local available=not incoming and not outsidePad', 'local available=not outsidePad', 'Incoming strike left the aimed fighter looking ready'),
         ('local incoming=training and academy.trainingWarning', 'local incoming=academy.trainingWarning', 'Warning changed the ordinary resident card'),
         ('and not trainingShielded and not movement\n local status=incoming', 'and not trainingShielded\n local status=incoming', 'Warning urged another dodge while rolling'),
-        ('voiceStatus=training and academy.aimedBeamStatus(','voiceStatus=academy.aimedBeamStatus(','Voice cue leaked to an ordinary resident'),
+        ('voiceStatus=showBeam and academy.aimedBeamStatus(','voiceStatus=academy.aimedBeamStatus(','Voice cue leaked to an ordinary resident'),
         ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Rolling hid the committed warning or looked attackable'),
         ('  or academy.attackMovementStatus(movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
         ('or rolling and "DODGING" or academy.attackMovementStatus(movement)', 'or rolling and "DODGING"', 'PvP target looked attackable during the local dodge'),
@@ -1041,17 +1083,16 @@ if '--negative-controls' in sys.argv:
         ('viewport.X>=1000 and viewport.Y>=640','viewport.X>=1000 and viewport.Y>=600',
          'Wide boss placement leaked into touch or a short/narrow window'),
         ('viewport.X>=540 and ', '', 'Narrow damage lane was taken by target card'),
-        ('local visibleWarning=not locked and not outsideRing and not blocked and phase=="Windup" and hint',
+        ('local visibleWarning=not outsideRing and not blocked and phase=="Windup" and hint',
          'local visibleWarning=hint',
          'A higher priority boss status was eligible for a live cue patch'),
-        ('locked or (hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix))',
-         'hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix)',
-         'Level-lock card did not replace duplicate overhead boss identity'),
+        ('local visibleWarning=not outsideRing', 'local visibleWarning=playerLevel>=requiredLevel and not outsideRing',
+         'Early entrants lost the live boss dodge cue'),
         ('local trainerRail=trainerCard and academy.trainerAimRail','local trainerRail=nil',
          'Tablet trainer aim did not use its reserved rail'),
         ('board.Enabled=false;academy.hiddenBossPlate=board', '', 'Phone range card retained the overlapping world plate'),
         ('hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix)', 'true', 'Cover cue suppressed the only boss HP display'),
-        ('if compactBoss and not locked and hpSuffix~="" and string.sub(status,-#hpSuffix)~=hpSuffix then', 'if false then',
+        ('if compactBoss and hpSuffix~="" and string.sub(status,-#hpSuffix)~=hpSuffix then', 'if false then',
          'Shortest actual aim layout crowded its escape instruction or lost HP'),
         ('if aimInfo.TextScaled~=scaleText then aimInfo.TextScaled=scaleText end', '',
          'Compact native phone lost the full-height boss-readout lane'),
@@ -1071,19 +1112,21 @@ if '--negative-controls' in sys.argv:
         ('openingStatus=="BEAMS OFF" and "TURN ON BEAMS"', 'openingStatus=="BEAMS OFF" and "AIM & SPEAK"', 'Disarmed voice offered a boss attack'),
         ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
         ('or voiceStatus or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"','or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"','Disarmed PvP readout left an opponent highlighted'),
-        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
-         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,false,voiceActive,localNow,interrupted)',
+        ('showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,false,voiceActive,localNow,interrupted)',
          'Cooling beam left Rookie highlighted'),
-        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
-         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,true,localNow,interrupted)',
+        ('showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,true,localNow,interrupted)',
          'Quiet reset left Rookie highlighted'),
-        ('or offCenter and "AIM AT CENTER"', '', 'Off-axis opponent still looked attackable'),
-        ('and not voiceStatus and not offCenter', 'and not voiceStatus', 'Off-axis opponent still looked attackable'),
+        ('or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"', 'or "ARENA OPPONENT"', 'Off-axis opponent still looked attackable'),
+        ('and not covered and not voiceStatus and not offCenter', 'and not covered and not voiceStatus', 'Off-axis opponent still looked attackable'),
+        ('or movement or voiceStatus or offCenter and "AIM AT CENTER"', 'or movement or voiceStatus', 'Trainer outside the beam still looked attackable'),
+        ('and not movement and not voiceStatus and not offCenter', 'and not movement and not voiceStatus', 'Trainer outside the beam still looked attackable'),
         ('or voiceCooling and (interrupted and "BEAM INTERRUPTED" or "BEAM COOLDOWN")','', 'PvP cooldown left an opponent highlighted'),
         ('interrupted and "BEAM INTERRUPTED" or "BEAM COOLDOWN"', '"BEAM COOLDOWN"',
          'Timed-out beam looked like an ordinary cooldown on the PvP card'),
-        ('local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
-         'local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
+        ('local voiceStatus=showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'local voiceStatus=showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
          'Timed-out beam looked like an ordinary cooldown on the training card'),
         ('voiceControl.gate.needsQuiet or ', '', 'PvP quiet reset left an opponent highlighted'),
         ('or localNow<(voiceControl.unconfirmedUntil or 0)', '', 'PvP failed acknowledgement left an opponent highlighted'),

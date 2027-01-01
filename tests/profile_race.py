@@ -16,7 +16,7 @@ function store:UpdateAsync(key,transform)
  if failures>0 then failures-=1;error("Injected store failure") end
  local result=transform(records[key]);if result~=nil then records[key]=result end;return result
 end
-local config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),Progression={Challenges={},Normalize=function(l,x)return l or 1,x or 0 end},Quests={},Auras={Gold=true},GetSound=function()return {id="TinyAah",level=1} end}
+local config={StyleKit=require("../src/ReplicatedStorage/Shared/StyleKit"),Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),Progression={Challenges={},Normalize=function(l,x)return l or 1,x or 0 end},Quests={},Auras={Gold=true},GetSound=function()return {id="TinyAah",level=1} end}
 local studio=true
 local requestedStore,serviceCalls=nil,0
 local services={DataStoreService={GetDataStore=function(_,name)requestedStore=name;return store end},ReplicatedStorage={Shared={Config="Config",ProfileLease="Lease"}},RunService={IsStudio=function()return studio end},HttpService={GenerateGUID=function()return "test-owner" end}}
@@ -62,9 +62,12 @@ step(first);step(second)
 check(a[2]==true and b[2]==false,"Two writable profiles opened")
 local loaded,saveOK
 a[1].coins=42;pauseNext=true
+a[1].styleKit.style=2
+a[1].styleKit.slots["4"]={style=1,customColor="00bb55",useCustomColor=true}
 local leaving=coroutine.create(function()saveOK=Profiles.Save(42,a[1],true)end)
 local rejoin=coroutine.create(function()loaded={Profiles.Load(42)}end)
 check(step(leaving)=="update","Leave save did not yield")
+a[1].styleKit.slots["4"].style=2
 local staleOK
 local queued=coroutine.create(function()staleOK=Profiles.Save(42,a[1])end)
 check(step(queued)=="wait","Queued autosave did not wait")
@@ -72,6 +75,8 @@ check(step(rejoin)=="wait","Rejoin bypassed finishing save")
 local other={Profiles.Load(43)};check(other[2]==true,"Unrelated user blocked")
 step(leaving);step(rejoin)
 check(saveOK and loaded[2] and loaded[1].coins==42,"Rejoin missed final save")
+local preset=loaded[1].styleKit.slots["4"]
+check(loaded[1].styleKit.style==2 and preset.style==1 and preset.customColor=="00BB55" and preset.useCustomColor,"Style snapshot changed in flight or lost on rejoin")
 loaded[1].coins=99;check(Profiles.Save(42,loaded[1]),"New session could not save")
 step(queued)
 check(not staleOK and records.Player_42.coins==99,"Old queued save overwrote new session")

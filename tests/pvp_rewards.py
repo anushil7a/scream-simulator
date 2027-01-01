@@ -19,6 +19,8 @@ local Players={GetPlayerByUserId=function(_,id)return players[id]end}
 local localFixture=false
 local sessions={}
 for _,p in pairs(players) do sessions[p]={rewardIdentity={},data={level=20,xp=0,coins=0,combatChallenges={}},credit={}} end
+local Records=require('../src/ServerScriptService/PlayerRecords')
+for _,s in sessions do s.records=Records.new(s) end
 local notices={};local urgent={};local updates={};local quests={};local ejections=0;local knockoutSource
 local effect={FireClient=function(_,player,kind)assert(player==victim and kind=="SustainedDamageTaken")end}
 local function state(p,message,_,priority)notices[p]=message;urgent[p]=priority;updates[p]=(updates[p] or 0)+1 end
@@ -46,11 +48,14 @@ check(sessions[one].data.xp==0 and sessions[victim].nextHeal==112,'Per-hit XP or
 check(hitPlayer(two,target,50,101)==30 and h.Health==100 and ejections==1,'Overkill credit or ejection wrong')
 check(knockoutSource==two.DisplayName,'PvP knockout omitted the player who landed the final hit')
 check(sessions[one].data.xp==70 and sessions[two].data.xp==30,'Assist pool not damage-proportional')
+check(sessions[one].data.records.assists==1 and not sessions[one].data.records.pvpWins,'Assistant got a finish')
+check(sessions[two].records:Snapshot().visit.pvpWins==1 and not sessions[two].data.records.assists,'Finisher lost visit credit')
 check(sessions[one].data.coins==14 and sessions[two].data.coins==6 and quests.Underdog==1 and quests.ArenaAssist==1,'Coins/underdog/assist events wrong')
 check(notices[one]=='Assist · +70 XP · +14 coins' and notices[two]=='KO · +30 XP · +6 coins','Assist/KO feedback missing')
 check(not urgent[one] and not urgent[two],'City reward notice became urgent')
 hitPlayer(two,target,100,102)
 check(ejections==2 and sessions[two].data.xp==30,'Repeat victim paid')
+check(sessions[two].data.records.pvpWins==1,'Repeated unpaid finish inflated career')
 hitPlayer(two,target,100,161)
 check(sessions[two].data.xp==80,'Second eligible victim must pay half')
 sessions[one].data.level=100;hitPlayer(one,target,100,162)
@@ -62,6 +67,7 @@ local ledger={};local tier=TrainingRules.Tiers[3]
 sessions[one].data.level=100;local before=sessions[one].data.xp
 recordCredit(ledger,one,378,420,900);recordCredit(ledger,two,42,420,900)
 awardCombatKO(ledger,two,60,420,420,900,nil,tier)
+check(sessions[two].data.records.trainerWins==1 and sessions[one].data.records.assists==2,'Trainer credit crossed categories')
 check(sessions[one].data.xp==before+378 and sessions[one].data.combatChallenges.fighters==1 and sessions[one].data.combatChallenges.elite==nil,'Elite assist advanced duplicate retired challenge')
 check(notices[one]=='Elite assist · +378 XP · +4 coins','Training assist misreported credit')
 sessions[one].data.level=60;sessions[one].data.combatChallenges={fighters=2,elite=1}

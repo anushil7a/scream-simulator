@@ -25,6 +25,10 @@ def fragments(client):
 SETUP = r'''
 local checks=0;local function check(v,m)assert(v,m);checks+=1 end
 local BeamVisuals=Visuals
+local disconnectQuality
+local function ownClient(cleanup) disconnectQuality=cleanup end
+__QUALITY__
+check(quality.reads==1 and quality.listener and not lowQuality,'Missing automatic quality subscription')
 local Hits=require('../src/StarterPlayer/StarterPlayerScripts/HitFeedback')
 local Controls=require('../src/StarterPlayer/StarterPlayerScripts/SustainedControls')
 local Beams=require('../src/StarterPlayer/StarterPlayerScripts/SustainedBeams')
@@ -36,6 +40,7 @@ p.CharacterRemoving={}
 local function setSprint()end
 local function cancelCapture()end
 local academy={beamViewerPosition=function()return root.Position end}
+local Config={VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')}
 local sustainedBeams=__MANAGER_INIT__
 workspace.GetServerTimeNow=function()return clock end
 workspace.CurrentCamera={CFrame={Position=Vector3.zero}}
@@ -49,11 +54,12 @@ local gate={Cancel=function(self)self.next=nil end,Step=function(self)local n=se
 local sent={};local sustainedControl=Controls.new(gate,function(verb,arg)table.insert(sent,{verb,arg})end,function()return {}end)
 local callbacks={};local function connectClient(signal,callback)callbacks[signal]=callback end
 local remotes={Effect={OnClientEvent={}}};local gold=color
-local Players={GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9 or id>=100 and id<125) and {} or nil end}
+local Players={PlayerRemoving={},GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9 or id>=100 and id<125) and {} or nil end}
 academy.testToolsAllowed=function()return true end;academy.incomingHit={}
 local legacy=Color3.fromRGB(146,226,181)
 local base=Color3.fromRGB(255,203,99)
-local Config={Auras={Gold=base,Mint=legacy},GetSound=function()return nil end}
+Config.Auras={Gold=base,Mint=legacy}
+Config.GetSound=function()return nil end
 local engineTypeof=typeof
 local function typeof(v)
  if type(v)=='table' and type(v.R)=='number' and type(v.G)=='number' and type(v.B)=='number' then return 'Color3' end
@@ -62,7 +68,11 @@ end
 local attackAudioSettings={Range=100};local stops,pulses,cues,screenHits,screenClears=0,0,0,0,0
 local attackAudio={Stop=function()stops+=1 end,Remove=function()end,Pulse=function()pulses+=1 end}
 local beamScreenFeedback={Hit=function()screenHits+=1 end,Begin=function()end,Clear=function()screenClears+=1 end}
-local function playGameplayCue(kind)check(kind=='Hit','Hit changed sound cue');cues+=1 end
+local defenderSounds={Hurt=0,EvadeConfirm=0}
+local function playGameplayCue(kind)
+ if defenderSounds[kind] then defenderSounds[kind]+=1;return end
+ check(kind=='Hit','Hit changed sound cue');cues+=1
+end
 local beamFrame=0;local gameplayVisible=true
 local protectionRemaining=0;local alive=true
 local badgeWrites=0
@@ -109,6 +119,14 @@ check(appearance('SustainedBeam','Mint',7)==legacy,'Saved legacy color was dropp
 check(appearance('SustainedBeam','Gold',7)==base,'Base Gold was replaced by a different hue')
 check(appearance('SustainedBeam','Unknown',7)==base,'Unknown palette name did not fall back to base Gold')
 check(appearance('TestBeam',legacy,'test:7')==legacy,'Test Beam dropped its selected color')
+academy.check={look=10}
+beam(7)
+check(sustainedBeams.entries[7].visual.level==10 and sustainedBeams.entries[7].visual.width==7,'Trial look changed striking core or lost the selected motif')
+beam(8)
+check(sustainedBeams.entries[8].visual.level==100,'Trial look concealed another player’s tier')
+send('SustainedBeam',Vector3.zero,7,'Gold',Vector3.zAxis,40,.52,nil,1)
+check(sustainedBeams.entries[7].visual.level==1,'Trial preference exposed locked motifs after a level reset')
+academy.check=nil
 local anchor=vec(2,1,24)
 local function make(ack)
  sustainedBeams:Clear();BeamVisuals.Clear();hitFeedback=Hits.new();sustainedControl:Cancel();sustainedControl:SetArmed(true)
@@ -126,7 +144,7 @@ local function make(ack)
 end
 local function hit(id,total,pos)send('SustainedHit',pos,id,total);hud()end
 local function retained(total)
- check(cues==1 and screenHits==1 and hitFeedback:Read(clock)==total and hitText.Visible and hitText.Text==total..' DAMAGE','Accepted hit lost retained sound/HUD')
+ check(cues==1 and screenHits==1 and hitFeedback:Read(clock)==total and hitText.Visible and hitText.Text=='✓ HIT','Accepted hit lost retained sound/HUD')
 end
 local _,coverId=make()
 send('SustainedCover',nil,coverId+1);hud()
@@ -169,20 +187,20 @@ attrs.SustainedActive=false;hud()
 check(not hitText.Visible,'Inactive cast showed cover')
 attrs.SustainedActive=true
 hit(coverId,3,anchor)
-check(hitText.Visible and hitText.Text=='3 DAMAGE','Cover hid confirmed damage')
+check(hitText.Visible and hitText.Text=='✓ HIT','Cover hid confirmed damage')
 clock+=.75;send('SustainedCover',nil,coverId);hud()
 check(not hitText.Visible,'Old cover resurfaced after damage')
 local _,freshCoverId=make()
 hit(freshCoverId,6,anchor)
 clock+=.4;send('SustainedCover',nil,freshCoverId,6);hud()
-check(hitText.Visible and hitText.Text=='6 DAMAGE · COVER','Fresh cover did not appear alongside confirmed damage')
+check(hitText.Visible and hitText.Text=='BEAM HIT COVER','Fresh cover did not replace the hit tick')
 local coverWrites=badgeWrites
 for _=1,60 do hud()end
 check(badgeWrites==coverWrites,'Steady mixed cover feedback repeated writes')
 clock+=.35;hud()
 check(hitText.Visible and hitText.Text=='BEAM HIT COVER','Fresh cover after damage was discarded')
 hit(freshCoverId,9,anchor);hud()
-check(hitText.Text=='9 DAMAGE','Restored contact kept the previous cover cue')
+check(hitText.Text=='✓ HIT','Restored contact kept the previous cover cue')
 clock+=.75;hud()
 check(not hitText.Visible,'Old cover resurfaced after damage')
 send('SustainedCover',nil,freshCoverId,6);hud()
@@ -190,7 +208,7 @@ check(not hitText.Visible,'Cover tagged with older damage showed after a new hit
 local _,midcastDodgeId=make()
 hit(midcastDodgeId,6,anchor)
 clock+=.4;send('SustainedEvaded',nil,midcastDodgeId,6);hud()
-check(hitText.Visible and hitText.Text=='6 DAMAGE · DODGED','Dodge did not appear alongside confirmed damage')
+check(hitText.Visible and hitText.Text=='OPPONENT DODGED','Dodge did not replace the hit tick')
 clock+=.35;hud()
 check(hitText.Visible and hitText.Text=='OPPONENT DODGED','Fresh dodge after damage was discarded')
 hit(midcastDodgeId,8,anchor);clock+=.75;hud()
@@ -203,7 +221,7 @@ local before=badgeWrites
 for _=1,60 do hud()end
 check(badgeWrites==before,'Steady damage badge repeated writes')
 send('SustainedEvaded',nil,stableId,6);hud()
-check(hitText.Text=='6 DAMAGE · DODGED' and badgeWrites==before+1,'Dodge transition did not make exactly one badge write')
+check(hitText.Text=='OPPONENT DODGED' and badgeWrites==before+1,'Dodge transition did not make exactly one badge write')
 before=badgeWrites
 for _=1,60 do hud()end
 check(badgeWrites==before,'Steady mixed feedback repeated writes')
@@ -217,15 +235,15 @@ hit(boundedId,32768,anchor)
 send('SustainedEvaded',nil,boundedId,32768)
 touch=true;viewport={X=391,Y=315}
 topbar={Min={X=164,Y=-48},Max={X=312,Y=0},Width=148,Height=48};hud()
-check(hitText.Text=='32768 DMG · DODGED' and hitText.TextSize==12,'Tight topbar badge overflowed with mixed feedback')
+check(hitText.Text=='DODGED' and hitText.TextSize==12,'Tight topbar badge overflowed with mixed feedback')
 topbar={Min={X=164,Y=-48},Max={X=332,Y=0},Width=168,Height=48};hud()
-check(hitText.Text=='32768 DMG · DODGED','Topbar dropped the abbreviation before wide digits fit')
+check(hitText.Text=='DODGED','Topbar dropped the abbreviation before wide digits fit')
 topbar={Min={X=164,Y=-48},Max={X=352,Y=0},Width=188,Height=48};hud()
-check(hitText.Text=='32768 DAMAGE · DODGED' and hitText.TextSize==14,'Wider topbar did not restore full damage text at a safe size')
+check(hitText.Text=='OPPONENT DODGED' and hitText.TextSize==14,'Wider topbar did not restore full interruption text at a safe size')
 topbar={Min={X=164,Y=-48},Max={X=374,Y=0},Width=210,Height=48};hud()
 check(hitText.TextSize==14,'Topbar enlarged the badge before wide digits fit')
 touch=false;hud()
-check(hitText.Text=='32768 DAMAGE · DODGED' and hitText.TextSize==16,'Normal badge did not restore its text size')
+check(hitText.Text=='OPPONENT DODGED' and hitText.TextSize==16,'Normal badge did not restore its text size')
 local _,openId=make()
 send('SustainedNoHit',nil,openId+1);hud()
 check(not hitText.Visible,'Stale open cue appeared')
@@ -241,7 +259,7 @@ send('SustainedNoHit',nil,evadeId);hud()
 send('SustainedEvaded',nil,evadeId);hud()
 check(hitText.Visible and hitText.Text=='OPPONENT DODGED' and cues==0 and screenHits==0,'Opponent dodge cue missing or played a hit effect')
 hit(evadeId,4,anchor)
-check(hitText.Visible and hitText.Text=='4 DAMAGE','Opponent dodge cue hid confirmed damage')
+check(hitText.Visible and hitText.Text=='✓ HIT','Opponent dodge cue hid confirmed damage')
 clock+=.75;send('SustainedEvaded',nil,evadeId);send('SustainedNoHit',nil,evadeId);hud()
 check(not hitText.Visible,'Old dodge resurfaced after damage')
 make()
@@ -252,9 +270,11 @@ do
  camera.LookVector=vec(0,0,-1)
  send('SustainedDamageTaken',{},bearing);hud()
  check(not academy.incomingHit.Visible,'Foreign humanoid injected a threat bearing')
+ check(defenderSounds.Hurt==0,'Foreign humanoid triggered damage audio')
  beam(8);hud()
  check(not academy.incomingHit.Visible,'Visual beam packet inferred confirmed threat')
  send('SustainedDamageTaken',h,bearing);hud()
+ check(defenderSounds.Hurt==1,'Confirmed damage missing its own distinct sound')
  check(academy.incomingHit.Text=='HIT: REAR','Confirmed rear hit lost its bearing')
  camera.LookVector=vec(1,0,0);hud()
  check(academy.incomingHit.Text=='HIT: RIGHT','Camera turn did not resolve right bearing')
@@ -271,6 +291,7 @@ do
  windowFocused=false;hud();check(not academy.incomingHit.Visible,'Inactive window exposed a threat bearing')
  windowFocused=true
  send('BeamDodged',h);hud();check(academy.incomingHit.Text=='HIT + DODGE','Bearing replaced the mixed cue')
+ check(defenderSounds.EvadeConfirm==0,'Dodge masked incoming damage')
  clock+=1.41;hud();check(not academy.incomingHit.Visible,'Threat bearing extended hit lifetime')
  for _,invalid in ipairs({vec(0,0,0),vec(0,1,1),vec(0,0,2),vec(0,0,0/0),'not a vector'}) do
   send('SustainedDamageTaken',h,bearing);send('SustainedDamageTaken',h,invalid);hud()
@@ -403,11 +424,11 @@ hit(id,10,anchor);send('SustainedDamageTaken',h);hud();retained(10);frame(1/30)
 check(academy.incomingHit.Visible and hitText.Visible,'Outgoing damage replaced defender cue')
 check(rig.contactPosition==anchor and rig.contactSequence==id and #rig.contact.parts==16,'Current accepted hit missing contact')
 local born=rig.contactBorn;clock+=.1;hit(id,11,vec(3,2,25));frame(1/30)
-check(cues==2 and hitText.Text=='11 DAMAGE' and rig.contactBorn==born and rig.contactPosition==anchor,'Increasing total extended contact cooldown')
+check(cues==2 and hitText.Text=='✓ HIT' and rig.contactBorn==born and rig.contactPosition==anchor,'Increasing total extended contact cooldown')
 clock=born+.4;beam();frame(1/30);check(#rig.contact.parts==0,'Expired pulse remained')
 for _,total in ipairs({11,10,1})do hit(id,total,anchor);frame(1/30);check(cues==2 and #rig.contact.parts==0,'Duplicate/backward total replayed contact')end
 hit(id-1,20,anchor);check(cues==2 and not rig.contactPosition,'Stale accepted history replayed contact')
-hit(id,12,anchor);frame(1/30);check(cues==3 and #rig.contact.parts==16 and hitText.Text=='12 DAMAGE','Increasing confirmed total after cooldown rejected')
+hit(id,12,anchor);frame(1/30);check(cues==3 and #rig.contact.parts==16 and hitText.Text=='✓ HIT','Increasing confirmed total after cooldown rejected')
 -- A monotonic HitFeedback result alone cannot decorate a newer current rig.
 for _,case in ipairs({
  {'stale sequence',function(n)return n-1 end},
@@ -553,6 +574,12 @@ check(#sustainedBeams.entries['test:7'].visual.parts>5,'Crowded mode removed loc
 check(sustainedBeams.entries['test:7'].visual.parts[1].Material==Enum.Material.Neon and sustainedBeams.entries['test:7'].visual.parts[1].Size.Y<.26,'Own Test Beam lost its tier contour')
 send('TestBeamEnd',nil,7);send('SustainedBeamEnd',nil,9);frame(1/30)
 check(#sustainedBeams.entries[8].visual.parts>5,'Secondary geometry did not restore after overlap')
+quality.SavedQualityLevel={Name='QualityLevel3',Value=3};quality.listener()
+frame(1/30)
+check(not academy.crowded and #sustainedBeams.entries[8].visual.parts==5 and #rig.parts>5,'Low quality did not preserve only local detail')
+quality.SavedQualityLevel={Name='Automatic',Value=0};quality.listener()
+frame(1/30)
+check(#sustainedBeams.entries[8].visual.parts>5 and quality.reads==1,'Automatic quality did not restore detail or settings polled')
 clock+=.29;beam();frame(1/30)
 check(rig.parts[4].Transparency==.58 and #rig.contact.parts==0,'Endpoint lens did not restore after hit expiry')
 rig,id=make()
@@ -644,15 +671,86 @@ frame(1/30)
 local danger=sustainedBeams.entries[124]
 check(danger and #danger.visual.parts==4 and not sustainedBeams.entries[101],
  'Incoming packet at capacity did not show the beam crossing the defender')
+send('SustainedBeam',vec(r.X,r.Y+1.5,r.Z-15),8,'Gold',Vector3.zAxis,30,.52,nil,1)
+frame(1/30)
+check(sustainedBeams.entries[8] and #sustainedBeams.entries[8].visual.parts==4 and sustainedBeams.entries[124]==danger
+ and not sustainedBeams.entries[102] and sustainedBeams.count==Beams.Limit,'Head-height packet lost in a crowd')
 check(sustainedBeams.entries[p.UserId]==crowdedOwn and #crowdedOwn.visual.contact.parts==16,
  'Incoming admission hid the local beam or confirmed hit')
+do
+ sustainedBeams:Clear()
+ local head={Position=Vector3.zero,Size=vec(2,1,1),CFrame={LookVector=Vector3.zAxis,UpVector=Vector3.yAxis},IsA=function(_,t)return t=="BasePart"end}
+ local function spawn()return {Parent=workspace,FindFirstChild=function(_,n)if n=='Head' then return head end end}end
+ local old={UserId=8,Character=spawn()}
+ local current=old
+ Players.GetPlayerByUserId=function(_,id)return id==7 and p or id==8 and current or nil end
+ local function packet(kind,owner,sequence,range)
+  send(kind,Vector3.zero,owner.UserId,'Gold',Vector3.zAxis,range or 40,7,nil,100,sequence,owner,true,owner.Character)
+ end
+ for _,kind in {'SustainedBeam','TestBeam'} do
+  local key=kind=='TestBeam' and 'test:8' or 8
+  packet(kind,current,4)
+  local first=sustainedBeams.entries[key]
+  packet(kind,current,5)
+  local recent=sustainedBeams.entries[key]
+  check(first and recent and first~=recent,'New cast inherited earlier contacts')
+  local plays,ends=pulses,stops
+  packet(kind,current,4,0)
+  send(kind..'End',nil,8,4,current,true)
+  check(sustainedBeams.entries[key]==recent and pulses==plays and stops==ends,'Stale clip or stop affected a fresh cast')
+  send(kind..'End',nil,8,5,current,true)
+  packet(kind,current,5)
+  check(not sustainedBeams.entries[key] and pulses==plays,'Ended sequence replayed')
+  callbacks[Players.PlayerRemoving](current)
+  check(not sustainedBeams.casts[key],'Player history retained after departure')
+  old=current;current=nil
+  packet(kind,old,11)
+  check(not sustainedBeams.casts[key],'Departure recreated cast history')
+  current={UserId=8,Character=spawn()}
+  packet(kind,current,1)
+  local joined=sustainedBeams.entries[key]
+  packet(kind,old,12)
+  send(kind..'End',nil,8,12,old,true)
+  send(kind..'End',nil,8,12,nil,true)
+  check(joined and sustainedBeams.entries[key]==joined and sustainedBeams.casts[key].sequence==1,'Rejoined player inherited old packets')
+  local rig=joined.visual
+  local deadline=joined.expires
+  for _,dt in {1/30,1/120,1/60,1/30} do
+   head.Position+=vec(1,.25,0)
+   frame(dt)
+   check((rig.origin-head.Position-vec(0,-.15,.48)).Magnitude<.0001,'Moving beam detached from current mouth')
+   check((rig.origin+rig.direction*rig.length-vec(0,0,40)).Magnitude<.0001 and rig.width==7 and joined.expires==deadline,'Following mouth moved accepted endpoint, changed width or kept cast alive')
+  end
+  local previous=current.Character
+  current.Character=spawn();frame(1/120)
+  check(not sustainedBeams.entries[key],'Replaced avatar inherited old beam')
+  send(kind,Vector3.zero,8,'Gold',Vector3.zAxis,40,7,nil,100,2,current,true,previous)
+  check(not sustainedBeams.entries[key],'Late update reattached to a replacement avatar')
+  head.Position=Vector3.zero
+  packet(kind,current,2,.3);frame(1/30)
+  check(not sustainedBeams.entries[key],'Mouth behind wall rendered a backward ray')
+  packet(kind,current,3);head.Position=vec(64,0,0);frame(1/30)
+  check(not sustainedBeams.entries[key],'Teleport left an energy tether')
+  head.Position=Vector3.zero
+ end
+ local clears=screenClears
+ local prev=sustainedControl.attack
+ sustainedControl.attack={sequence=9}
+ send('SustainedBeamEnd',nil,7,8,p,true)
+ check(screenClears==clears,'Old end muted current screen feedback before first pulse')
+ sustainedControl.attack=prev
+end
 sustainedBeams:Destroy();sustainedControl:Destroy();BeamVisuals.Clear();check(BeamVisuals.Budget()==0 and made==dead,'Integrated cleanup leaked')
+disconnectQuality()
+check(not quality.listener and quality.reads==1,'Quality listener leaked or settings service polled')
 print('PASS',checks,'actual Client contact integration checks; real acknowledgement/hit/manager/renderer, mocked transport/HUD/audio')
 '''
 
 
 def build(client, visual):
     helpers, event, render, hud = fragments(client)
+    departure = next(line for line in client.splitlines() if 'connectClient(Players.PlayerRemoving,function(leaving) sustainedBeams:' in line)
+    event = departure+'\n'+event
     start = client.index('local hitText=label(aimGui,')
     creation = client[start:client.index('\nlocal ', start + len('local hitText'))]
     hud_creation = 'local hitText, aimGui, UDim2, touch, viewport, topbar\ndo\n' + HUD_SETUP + creation.removeprefix('local ') + '\n' + HUD_CHECKS + '\nend\n'
@@ -662,7 +760,27 @@ def build(client, visual):
     teardown = next(line for line in client.splitlines() if line.startswith('connectClient(p.CharacterRemoving,function() academy.defenderHitUntil='))
     setup = SETUP.replace('__MANAGER_INIT__', init.replace('sustainedBeams.new', 'Beams.new')
                           .replace('createOwnedBeam', 'BeamVisuals.Create'))
-    return support.fixture(visual, setup + hud_creation + shared_inset + helpers + teardown + '\n' + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
+    quality = client[client.index('local lowQuality=false'):client.index('local beamFrame=0')]
+    setup = setup.replace('__QUALITY__', quality)
+    body = support.fixture(visual, setup + hud_creation + shared_inset + helpers + teardown + '\n' + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
+    style = (ROOT/'src/ReplicatedStorage/Shared/BeamStyle.luau').read_text(encoding='utf-8-sig')
+    settings = """local quality={SavedQualityLevel=0,reads=0}
+local function UserSettings()
+ quality.reads+=1
+ return {GetService=function(_,name) assert(name=="UserGameSettings");return quality end}
+end
+function quality:GetPropertyChangedSignal(name)
+ assert(name=="SavedQualityLevel")
+ return {Connect=function(_,fn)
+  assert(not quality.listener);quality.listener=fn
+  return {Disconnect=function() quality.listener=nil end}
+ end}
+end
+local StyleSource=(function()
+__STYLE__
+end)()
+"""
+    return body.replace("local StyleSource=require('../src/ReplicatedStorage/Shared/BeamStyle')", settings.replace('__STYLE__',style))
 
 
 def run(client, visual, expected=None):
@@ -687,19 +805,32 @@ def main():
     parser.add_argument('--negative-controls', action='store_true')
     args = parser.parse_args()
     client = CLIENT.read_text(encoding='utf-8-sig')
+    server = (ROOT/'src/ServerScriptService/Bootstrap.server.luau').read_text(encoding='utf-8-sig')
+    for mode in ('TestBeam', 'SustainedBeam'):
+        for event_name, verb in [(mode,'FireClient(viewer,'),(mode+'End','FireAllClients(')]:
+            matches = [line.strip() for line in server.splitlines() if ('effect:'+verb+'"'+event_name+'",') in line]
+            suffix=',p,true)' if event_name.endswith('End') else ',p,true,p.Character)'
+            if event_name=='SustainedBeam':
+                suffix=',p,true,p.Character,math.round(beam.power*3))'
+            assert len(matches)==1 and matches[0].endswith(suffix), (event_name, matches)
     visual = support.VISUAL.read_text(encoding='utf-8-sig')
     run(client, visual)
     if args.negative_controls:
         helpers, event, render, hud = fragments(client)
+        departure = next(line for line in client.splitlines() if 'connectClient(Players.PlayerRemoving,function(leaving) sustainedBeams:' in line)
         damage_layout = client[client.index('function academy.layoutDamageBadge('):client.index('function academy.setDesktopBossAimInset(')]
         teardown = next(line for line in client.splitlines() if line.startswith('connectClient(p.CharacterRemoving,function() academy.defenderHitUntil='))
         cases = [
+            (event, 'sender~=Players:GetPlayerByUserId(id)', 'not Players:GetPlayerByUserId(id)', 'Rejoined player inherited old packets'),
+            (event, 'or endedSequence>=sustainedControl.attack.sequence', 'or true', 'Old end muted current screen feedback before first pulse'),
+            (departure, 'sustainedBeams:Forget(leaving.UserId)', 'sustainedBeams:Remove(leaving.UserId)', 'Player history retained after departure'),
+            (event, 'if not sustainedBeams:Admit(', 'if false and not sustainedBeams:Admit(', 'New cast inherited earlier contacts'),
             (damage_layout, '(topbar.Min.X+topbar.Max.X)*.5-origin.X', '(topbar.Min.X+topbar.Max.X)*.5', 'Phone beam cue ignored the clear topbar inset or its coordinate origin'),
             (damage_layout, 'topbar.Width>=218 and 16 or topbar.Width>=188 and 14 or 12', '16', 'Narrow topbar cue did not fit its reduced lane'),
             (damage_layout, 'useTopbar and topbar.Width<174 and "DMG" or "DAMAGE"', '"DAMAGE"', 'Tight topbar badge overflowed with mixed feedback'),
             (damage_layout, 'topbar.Width<174','topbar.Width<168','Topbar dropped the abbreviation before wide digits fit'),
             (damage_layout, 'topbar.Width>=218','topbar.Width>=210','Topbar enlarged the badge before wide digits fit'),
-            (hud, ' or unit~=academy.badgeUnit', '', 'Wider topbar did not restore full damage text at a safe size'),
+            (hud, ' or unit~=academy.badgeUnit', '', 'Wider topbar did not restore full interruption text at a safe size'),
             (damage_layout, 'topbar.Width>=148', 'true', 'Cue adopted a topbar lane too narrow for its label'),
             (event, 'if hitFeedback:Accept(id,aura,os.clock()) then', 'if (function()hitFeedback:Accept(id,aura,os.clock());return true end)() then', 'Duplicate/backward total replayed'),
             (event, 'attack and attack.acknowledged and attack.sequence==id', 'attack and attack.sequence==id', 'Ineligible hit decorated new rig: no acknowledgement'),
@@ -711,10 +842,10 @@ def main():
             (event, 'and windowFocused and not beamBlocked()', '', 'Blocked hit created contact'),
             (event, 'playGameplayCue("Hit");', '', 'Accepted hit lost retained sound/HUD'),
             (event, ' and id==p:GetAttribute("SustainedSequence")', '', 'Stale sequence showed cover'),
-            (event, 'aura==hitFeedback.total', 'false', 'Fresh cover did not appear alongside confirmed damage'),
-            (event, '(kind=="SustainedCover" or kind=="SustainedEvaded") and aura', 'kind=="SustainedCover" and aura', 'Dodge did not appear alongside confirmed damage'),
-            (hud, 'academy.attackCueKind=="SustainedEvaded" and " · DODGED"', 'false', 'Dodge did not appear alongside confirmed damage'),
-            (hud, 'or academy.attackCueKind=="SustainedCover" and " · COVER"', '', 'Fresh cover did not appear alongside confirmed damage'),
+            (event, 'aura==hitFeedback.total', 'false', 'Fresh cover did not replace the hit tick'),
+            (event, '(kind=="SustainedCover" or kind=="SustainedEvaded") and aura', 'kind=="SustainedCover" and aura', 'Dodge did not replace the hit tick'),
+            (hud, 'suffix=="SustainedEvaded"', 'false', 'Dodge did not replace the hit tick'),
+            (hud, 'suffix=="SustainedCover"', 'false', 'Fresh cover did not replace the hit tick'),
             (event, '   if id==academy.attackCueSequence then academy.attackCueUntil=nil end', '', 'Cover hid confirmed damage'),
             (event, '"OPPONENT DODGED" or "BEAM HIT COVER"', '"BEAM HIT COVER" or "BEAM HIT COVER"', 'Fresh dodge after damage was discarded'),
             (event, '"NO HIT YET" or kind', '"BEAM HIT COVER" or kind', 'Open advisory missing or played a hit effect'),
@@ -746,7 +877,11 @@ def main():
             (hud, 'or covered and "BODY BLOCK" or "LOW HP"', 'or covered and not academy.lowHealth and "BODY BLOCK" or "LOW HP"', 'Critical cue masked cover'),
             (hud, 'local hit=now<(academy.defenderHitUntil or 0)', 'local hit=academy.defenderHitUntil~=nil', 'Threat bearing extended hit lifetime'),
             (event, 'character:FindFirstChildOfClass("Humanoid")==pos', 'true', 'Foreign humanoid injected a threat bearing'),
-            (event, 'beamWidth,color,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'beamWidth,Config.Auras.Gold,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'Explicit Color3 lost its override'),
+            (event, 'beamWidth,color,appearance,data.settings.reducedShake)\n  if identified==true then sustainedBeams:Track(id,', 'beamWidth,Config.Auras.Gold,appearance,data.settings.reducedShake)\n  if identified==true then sustainedBeams:Track(id,', 'Explicit Color3 lost its override'),
+            (event, 'local look=id==p.UserId and academy.check', 'local look=academy.check', 'Trial look concealed another player’s tier'),
+            (event, 'sustainedBeams:Track(id,sender,castCharacter)', '', 'Moving beam detached from current mouth'),
+            (event, 'sustainedBeams:Track(key,sender,castCharacter)', '', 'Moving beam detached from current mouth'),
+            (event, 'not ended and (not castCharacter or castCharacter~=sender.Character)', 'not ended and not castCharacter', 'Late update reattached to a replacement avatar'),
             (hud, 'if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil;academy.defenderHitBearing=nil end', '', 'Spawn protection retained a threat bearing'),
             (event, 'and id.Y==0', '', 'Invalid threat bearing was displayed or carried over'),
             (event, 'kind=="SustainedDamageTaken" and typeof(id)=="Vector3"', 'false and typeof(id)=="Vector3"', 'Confirmed rear hit lost its bearing'),
@@ -771,6 +906,7 @@ def main():
             (render, 'local incoming=type(id)=="number" and id~=p.UserId', 'local incoming=type(id)=="number"', 'Current accepted hit missing contact'),
             (render, 'local incoming=type(id)=="number" and id~=p.UserId', 'local incoming=id~=p.UserId or id=="test:"..p.UserId', 'Camera guard reduced the test beam'),
             (render, 'platformReducedMotion,crowded', 'false,crowded', 'OS quiet contact or beam missed quiet mode'),
+            (render, 'academy.crowded or lowQuality or', 'academy.crowded or', 'Low quality did not preserve only local detail'),
             (render, 'crowded and id~=p.UserId and id~=ownTestKey', 'crowded', 'Crowded mode removed local detail or hit confirmation'),
             (render, 'crowded and id~=p.UserId and id~=ownTestKey', 'false', 'Crowded mode kept remote secondary geometry'),
         ]
@@ -779,10 +915,10 @@ def main():
             assert client.count(fragment) == 1
             run(client.replace(fragment, fragment.replace(old, new)), visual, expected)
         for old, new, expected in [
-            ('sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId,academy.beamViewerPosition)',
+            ('sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId,academy.beamViewerPosition,Config.VoiceCombat.InBeam)',
              'sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy)',
              'Client did not prioritize its own beam at capacity'),
-            (',p.UserId,academy.beamViewerPosition)', ',p.UserId)',
+            (',p.UserId,academy.beamViewerPosition,Config.VoiceCombat.InBeam)', ',p.UserId)',
              'Incoming packet at capacity did not show the beam crossing the defender'),
             ('hitText.BackgroundTransparency=.08', 'hitText.BackgroundTransparency=1', 'Combat cue lost its contrast backing'),
             ('hitText.AutomaticSize=Enum.AutomaticSize.X', 'hitText.AutomaticSize=nil', 'Combat cue must fit its text'),

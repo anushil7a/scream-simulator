@@ -17,10 +17,10 @@ do
    local s=sessions[p];local c,r,h=parts(p)
    saved[p]={frame=c:GetPivot(),anchor=r.Anchored,health=h.Health,max=h.MaxHealth,data=s.data,
     mic=s.micReady,protection=s.protectedUntil,dodge=s.dodgingUntil,knock=s.knockedUntil,heal=s.nextHeal,
-    credit=s.credit,movement=s.premiumRoll,beamCue=s.nextBeamCueAt}
+    credit=s.credit,beamCue=s.nextBeamCueAt}
    cancelSustained(p,s,os.clock())
    s.data=Profiles.Default();s.micReady=true;s.protectedUntil=0;s.dodgingUntil=0;s.knockedUntil=0;s.credit={}
-   s.nextHeal=os.clock()+60;s.premiumRoll=false;s.nextBeamCueAt=nil;r.Anchored=true;h.MaxHealth=100;h.Health=100
+   s.nextHeal=os.clock()+60;s.nextBeamCueAt=nil;r.Anchored=true;h.MaxHealth=100;h.Health=100
   end
   local function V(x,y,z)return Vector3.new(x,y,z)end
   local cases={
@@ -103,7 +103,7 @@ do
    local s=sessions[p];local c,r,h=parts(p);local v=saved[p]
    cancelSustained(p,s,os.clock());clearDamageSummary(p,s)
    s.sustained=sustained.New();s.data=v.data;s.micReady=v.mic;s.protectedUntil=v.protection;s.dodgingUntil=v.dodge;s.knockedUntil=v.knock
-   s.nextHeal=v.heal;s.credit=v.credit;s.premiumRoll=v.movement;s.nextBeamCueAt=v.beamCue
+   s.nextHeal=v.heal;s.credit=v.credit;s.nextBeamCueAt=v.beamCue
    c:PivotTo(v.frame);r.Anchored=v.anchor;h.MaxHealth=v.max;h.Health=v.health
   end
   running=false

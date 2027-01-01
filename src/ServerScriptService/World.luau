@@ -1,6 +1,7 @@
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local TrainingRules=require(game:GetService("ReplicatedStorage").Shared.TrainingRules)
 local InteractionRules=require(game:GetService("ReplicatedStorage").Shared.InteractionRules)
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local PathfindingService = game:GetService("PathfindingService")
 local Collection=game:GetService("CollectionService")
@@ -95,7 +96,7 @@ end
 local function trainingBillboard(parent, tier)
     local sign = part(parent,"TrainingSign_"..tier.id,Vector3.new(1,1,1),Vector3.new(tier.x+14,(tier.y or 0)+6,tier.z+28),C.gold,nil,false)
     sign.Transparency = 1
-    local words = billboard(sign,tier.name.." · recommended Lv "..tier.level.."\n"..tier.health.." HP · "..tier.xp.." base XP\nHit with a beam to start sparring\nMove out of red rings",Vector3.zero,280)
+    local words = billboard(sign,table.concat(TrainingRules.Board(tier),"\n"),Vector3.zero,280)
     words.Parent.Size = UDim2.fromOffset(280,76)
     words.Parent.MaxDistance = 100
 end
@@ -117,11 +118,11 @@ local function trainingCourtSign(parent, tier)
         trim("Training board post",Vector3.new(.46,postHeight,.52),Vector3.new(side*3.6,postHeight/2,0),timber,Enum.Material.Wood,true)
     end
     local board = trim("TrainingSign_"..tier.id,Vector3.new(10.1,4.46,.45),Vector3.new(0,postHeight+1.6,0),copper,Enum.Material.Metal,true)
+    local copy=TrainingRules.Board(tier)
     local rows = {
-        {tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,.065,.27,accent},
-        {tier.health.." HP  ·  "..tier.xp.." base XP",.34,.19,ivory},
-        {"Hit with a beam to start sparring",.56,.17,ivory},
-        {"Move out of red rings",.76,.17,Color3.fromRGB(234,185,151)},
+        {copy[1],.075,.28,accent},
+        {copy[2],.38,.21,ivory},
+        {copy[3],.68,.22,Color3.fromRGB(234,185,151)},
     }
     for _,face in {Enum.NormalId.Front,Enum.NormalId.Back} do
         local screen = Instance.new("SurfaceGui")
@@ -415,10 +416,15 @@ local function stopWalking(bot)
     bot.model:SetAttribute("Applauding",false)
     releaseSeat(bot)
     bot.pathVersion=(bot.pathVersion or 0)+1
-    if bot.training then bot.trainingDestination=nil;bot.trainingNextMove=nil;bot.trainingStepAt=nil;bot.trainingMoveUntil=nil end
+    if bot.training then
+        bot.trainingDestination=nil;bot.trainingNextMove=nil;bot.trainingStepAt=nil;bot.trainingMoveUntil=nil
+        bot.trackingPoint=nil
+    end
     bot.humanoid:MoveTo(bot.root.Position)
     bot.working=false
-    bot.model:SetAttribute("Working",false)
+    if bot.workingAttr~=false then
+        bot.workingAttr=false;bot.model:SetAttribute("Working",false)
+    end
     if bot.water then bot.water.Enabled=false end
 end
 function World.Talk(bot, player, contextLine)
@@ -616,7 +622,7 @@ end
 local function noticePlayers(bot)
     if not bot.alive or bot.working or bot.restSeat or bot.watchingPerformer or (bot.socialUntil or 0)>os.clock() or (bot.reactionUntil or 0)>os.clock() then return end
     if (bot.lastGreeting or 0) + 14 > os.clock() then return end
-    for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+    for _, player in ipairs(Players:GetPlayers()) do
         local character = player.Character
         local root = character and character:FindFirstChild("HumanoidRootPart")
         if root and (root.Position - bot.root.Position).Magnitude < 16 and InteractionRules.CanReachNpc(character,bot.model,16) then
@@ -726,25 +732,27 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
             Color3.fromRGB(52, 67, 70), Enum.Material.Fabric)
     end
     if avatarRng:NextNumber() < 0.42 then
-        for _, dx in ipairs({-0.47, 0.47}) do
-            accessory(model, head, "GlassesLens", Vector3.new(0.68, 0.32, 0.1),
-                CFrame.new(dx, 0.08, -0.58), Color3.fromRGB(58, 87, 93), Enum.Material.Glass)
+        -- Fit the visible head mesh and face rather than the full head part.
+        for _, dx in ipairs({-0.27, 0.27}) do
+            accessory(model, head, "GlassesLens", Vector3.new(0.46, 0.29, 0.1),
+                CFrame.new(dx, 0.15, -0.58), Color3.fromRGB(58, 87, 93), Enum.Material.Glass)
         end
-        accessory(model, head, "GlassesBridge", Vector3.new(0.28, 0.08, 0.14),
-            CFrame.new(0, 0.09, -0.62), C.dark, Enum.Material.Metal)
+        accessory(model, head, "GlassesBridge", Vector3.new(0.12, 0.08, 0.14),
+            CFrame.new(0, 0.16, -0.62), C.dark, Enum.Material.Metal)
     end
-    local jobTool,water;local carryParts={};local cleaningParts={};local repairParts={}
+    local jobTool,water,cleaningParts,repairParts;local carryParts={}
     if role=="Soccer" and job then
         for _,leg in ipairs({ll,rl}) do accessory(model,leg,"FootballSock",Vector3.new(1.03,.9,1.03),CFrame.new(0,-.25,0),Color3.fromRGB(240,231,212),Enum.Material.Fabric) end
         local badge=accessory(model,torso,"NumberZero",Vector3.new(.62,.74,.12),CFrame.new(0,.15,-.58),Color3.fromRGB(240,231,212),Enum.Material.Fabric)
-        local face=Instance.new("SurfaceGui");face.Face=Enum.NormalId.Front;face.CanvasSize=Vector2.new(80,100);face.Parent=badge
-        local number=Instance.new("TextLabel");number.Size=UDim2.fromScale(1,1);number.BackgroundTransparency=1;number.Text="0";number.Font=Enum.Font.GothamBold;number.TextSize=76;number.TextColor3=Color3.fromRGB(32,47,70);number.Parent=face
+        local badgeFace=Instance.new("SurfaceGui");badgeFace.Face=Enum.NormalId.Front;badgeFace.CanvasSize=Vector2.new(80,100);badgeFace.Parent=badge
+        local number=Instance.new("TextLabel");number.Size=UDim2.fromScale(1,1);number.BackgroundTransparency=1;number.Text="0";number.Font=Enum.Font.GothamBold;number.TextSize=76;number.TextColor3=Color3.fromRGB(32,47,70);number.Parent=badgeFace
     elseif role=="CafeWorker" then
         local trayGrip=CFrame.new(0,-1,-.6)*CFrame.Angles(-.8,0,0)
         table.insert(carryParts,accessory(model,la,"ServingTray",Vector3.new(1.5,.12,1),trayGrip,Color3.fromRGB(104,139,124),Enum.Material.Metal))
         for _,dx in ipairs({-.35,.35}) do table.insert(carryParts,accessory(model,la,"CoffeeCup",Vector3.new(.3,.4,.3),trayGrip*CFrame.new(dx,.26,0),Color3.fromRGB(243,225,191),Enum.Material.CeramicTiles)) end
         accessory(model,torso,"CafeApron",Vector3.new(1.7,1.5,.1),CFrame.new(0,-.2,-.57),Color3.fromRGB(71,139,125),Enum.Material.Fabric)
     elseif role=="Sanitation" then
+        cleaningParts,repairParts={},{}
         table.insert(cleaningParts,accessory(model,ra,"BroomHandle",Vector3.new(.14,2.7,.14),CFrame.new(0,-1.25,-.45),Color3.fromRGB(155,113,77),Enum.Material.Wood))
         table.insert(cleaningParts,accessory(model,ra,"BroomHead",Vector3.new(1.6,.35,.65),CFrame.new(0,-2.6,-.45),Color3.fromRGB(196,163,97),Enum.Material.Fabric))
         table.insert(repairParts,accessory(model,ra,"RepairHandle",Vector3.new(.18,1.1,.18),CFrame.new(0,-1.3,-.35),Color3.fromRGB(155,113,77),Enum.Material.Wood))
@@ -757,7 +765,8 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
     elseif role=="Busker" and job then
         accessory(model,torso,"GuitarBody",Vector3.new(1.5,1.7,.5),CFrame.new(.2,-.35,-.9),Color3.fromRGB(183,121,65),Enum.Material.Wood,Enum.PartType.Ball)
         accessory(model,torso,"GuitarSoundhole",Vector3.new(.45,.45,.04),CFrame.new(.2,-.1,-1.17),Color3.fromRGB(55,41,32),nil,Enum.PartType.Ball)
-        accessory(model,torso,"GuitarNeck",Vector3.new(.35,2.3,.17),CFrame.new(-.3,.9,-.92)*CFrame.Angles(0,0,-.35),Color3.fromRGB(112,74,47),Enum.Material.Wood)
+        -- Neck and saddle centers differ by (-.5, 1.65) in the torso plane.
+        accessory(model,torso,"GuitarNeck",Vector3.new(.35,2.3,.17),CFrame.new(-.3,.9,-.92)*CFrame.Angles(0,0,math.atan2(.5,1.65)),Color3.fromRGB(112,74,47),Enum.Material.Wood)
     elseif role=="Gardener" then
         local apron=Color3.fromRGB(153,127,88)
         accessory(model,torso,"GardenApron",Vector3.new(1.58,1.49,.14),CFrame.new(0,-.18,-.55),apron,Enum.Material.SmoothPlastic)
@@ -857,11 +866,9 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
             task.wait(index * 0.08)
             while model.Parent do
                 if bot.alive then
-                    if bot.restSeat then
-                        task.wait(.2)
-                    elseif (bot.reactionUntil or 0) > os.clock() then
+                    if not bot.restSeat and (bot.reactionUntil or 0) > os.clock() then
                         task.wait(0.5)
-                    elseif (bot.socialUntil or 0)>os.clock() then
+                    elseif bot.restSeat or (bot.socialUntil or 0)>os.clock() then
                         task.wait(.2)
                     elseif job then
                         bot.jobStep=bot.jobStep%#job.stations+1
@@ -953,23 +960,42 @@ local function atmosphere()
     haze.Haze = 0.3
     haze.Color = Color3.fromRGB(235, 210, 181)
     if Config.CityLayout and Config.CityLayout.MapId == "Map10" then
-        -- Directional late afternoon, cool open shade, no bloom or screen flashes.
+        -- Late coastal sun. Preserve texture in the pale paths and keep shade cool
+        -- enough for gold wayfinding and yellow beams to stand apart.
         lighting.ClockTime = 15.25
+        local sky = lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+        sky.Name = "CoastalSky"
+        sky.SunAngularSize = 9
+        sky.MoonAngularSize = 6
+        sky.StarCount = 0
+        sky.Parent = lighting
+        local terrain = workspace:FindFirstChildOfClass("Terrain")
+        if terrain then
+            local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+            clouds.Name = "CoastalClouds"
+            clouds.Cover = 0.25
+            clouds.Density = 0.32
+            clouds.Color = Color3.fromRGB(255, 248, 234)
+            clouds.Parent = terrain
+        end
         lighting.GeographicLatitude = 22
-        lighting.Brightness = 2.45
-        lighting.Ambient = Color3.fromRGB(87, 98, 118)
-        lighting.OutdoorAmbient = Color3.fromRGB(124, 137, 153)
-        lighting.EnvironmentDiffuseScale = 0.58
-        lighting.EnvironmentSpecularScale = 0.42
-        lighting.ShadowSoftness = 0.42
-        grade.Contrast = 0.10
-        grade.Saturation = 0.04
-        grade.TintColor = Color3.fromRGB(255, 250, 240)
+        lighting.Brightness = 2.16
+        lighting.ExposureCompensation = -0.18
+        lighting.Ambient = Color3.fromRGB(86, 98, 129)
+        lighting.OutdoorAmbient = Color3.fromRGB(114, 132, 158)
+        lighting.ColorShift_Top = Color3.fromRGB(32, 17, 3)
+        lighting.ColorShift_Bottom = Color3.fromRGB(7, 14, 22)
+        lighting.EnvironmentDiffuseScale = 0.52
+        lighting.EnvironmentSpecularScale = 0.34
+        lighting.ShadowSoftness = 0.32
+        grade.Contrast = 0.052
+        grade.Saturation = 0.06
+        grade.TintColor = Color3.fromRGB(255, 251, 246)
         haze.Density = 0.17
         haze.Haze = 0.34
-        haze.Glare = 0.12
-        haze.Color = Color3.fromRGB(214, 229, 236)
-        haze.Decay = Color3.fromRGB(132, 149, 174)
+        haze.Glare = 0.08
+        haze.Color = Color3.fromRGB(199, 227, 244)
+        haze.Decay = Color3.fromRGB(135, 151, 187)
     end
 end
 
@@ -1044,6 +1070,18 @@ function World.StepTrainingRoam(bot,now)
     local angle=bot.trainingRoamStep*2.399963229728653
     local radius=TrainingRules.RoamRadius*(.65+.175*(bot.trainingRoamStep%3))
     local destination=bot.start+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+    -- After the ring resolves, give the learner one short lateral tracking
+    -- pass. Use the position at release, never steer toward a moving player.
+    if bot.trackingPoint and bot.trainingTarget and bot.training.id=="rookie" then
+        local aim=bot.trackingPoint-position
+        local heading=math.atan2(aim.X,aim.Z)
+        local across=Vector3.new(math.cos(heading),0,-math.sin(heading))
+        local side=delta.X*across.X+delta.Z*across.Z
+        local offset=delta+across*(side>0 and -9 or 9)
+        offset=Vector3.new(offset.X,0,offset.Z)
+        destination=bot.start+offset*(TrainingRules.RoamRadius/math.max(TrainingRules.RoamRadius,offset.Magnitude))
+    end
+    bot.trackingPoint=nil
     bot.trainingDestination=destination;bot.trainingMoveUntil=now+5
     bot.humanoid.WalkSpeed=TrainingRules.RoamSpeed
     bot.humanoid:MoveTo(destination)
@@ -1125,19 +1163,29 @@ function World.Build()
                     groundParams=RaycastParams.new();groundParams.FilterType=Enum.RaycastFilterType.Exclude
                     local exclude={}
                     for _,bot in ipairs(World.Bots) do table.insert(exclude,bot.model) end
-                    for _,player in ipairs(game.Players:GetPlayers()) do if player.Character then table.insert(exclude,player.Character) end end
+                    for _,player in ipairs(Players:GetPlayers()) do if player.Character then table.insert(exclude,player.Character) end end
                     groundParams.FilterDescendantsInstances=exclude;groundParams.RespectCanCollide=true
                 end
                 for _,bot in ipairs(World.Bots) do
                     if bot.water then bot.water.Enabled=bot.alive and bot.working==true end
-                    local repairing=bot.alive and bot.working and bot.model:GetAttribute("Repairing")==true
-                    for _,item in ipairs(bot.cleaningParts or {}) do item.Transparency=repairing and 1 or 0 end
-                    for _,item in ipairs(bot.repairParts or {}) do item.Transparency=repairing and 0 or 1 end
+                    if bot.cleaningParts or bot.repairParts then
+                        local repairing=bot.alive and bot.working==true and bot.model:GetAttribute("Repairing")==true
+                        if bot.repairingShown~=repairing then
+                            bot.repairingShown=repairing
+                            if bot.cleaningParts then
+                                for _,item in ipairs(bot.cleaningParts) do item.Transparency=repairing and 1 or 0 end
+                            end
+                            if bot.repairParts then
+                                for _,item in ipairs(bot.repairParts) do item.Transparency=repairing and 0 or 1 end
+                            end
+                        end
+                    end
                     if not bot.alive or not bot.root.Parent then continue end
                     World.StepTrainingRoam(bot,now)
                     local gesture=(bot.gestureUntil or 0)>now
-                    if bot.model:GetAttribute("Gesturing")~=gesture then bot.model:SetAttribute("Gesturing",gesture) end
-                    if bot.model:GetAttribute("Working")~=(bot.working==true) then bot.model:SetAttribute("Working",bot.working==true) end
+                    local working=bot.working==true
+                    if bot.gesturingAttr~=gesture then bot.gesturingAttr=gesture;bot.model:SetAttribute("Gesturing",gesture) end
+                    if bot.workingAttr~=working then bot.workingAttr=working;bot.model:SetAttribute("Working",working) end
                     if grounding>=.25 and not bot.humanoid.SeatPart then
                         local hit=workspace:Raycast(bot.root.Position+Vector3.new(0,2,0),Vector3.new(0,-20,0),groundParams)
                         local gap=hit and bot.root.Position.Y-hit.Position.Y or 99
@@ -1165,7 +1213,8 @@ function World.UpdateBot(bot)
     bot.model:SetAttribute("ResidentActive",bot.alive==true)
     -- A normal hit already started its flee reaction. Do not cancel that MoveTo here.
     if not bot.alive or bot.health==(bot.maxHealth or Config.BotMaxHealth) then
-        stopWalking(bot);bot.model:SetAttribute("Working",false)
+        stopWalking(bot)
+        if bot.gesturingAttr~=false then bot.gesturingAttr=false;bot.model:SetAttribute("Gesturing",false) end
         bot.socialUntil=0;bot.talkingTo=nil;bot.reactionUntil=0;bot.gestureUntil=0
         bot.speechToken=(bot.speechToken or 0)+1;bot.speech.Visible=false
     end

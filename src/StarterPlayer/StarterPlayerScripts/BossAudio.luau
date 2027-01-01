@@ -1,32 +1,53 @@
 local SoundService=game:GetService("SoundService")
 local Content=game:GetService("ContentProvider")
 local Settings=require(game:GetService("ReplicatedStorage").Shared.BossAudioConfig)
+local hasBank,bank=pcall(function()return require(game:GetService("ReplicatedStorage").Shared.SoundBank)end)
 local Mix=require(script.Parent:WaitForChild("CueAudioMix"))
 local audioPosition=require(script.Parent:WaitForChild("CombatAudioPosition"))
 local Audio={}
 local function finite(n)return type(n)=="number" and n==n and math.abs(n)<math.huge end
 function Audio.new(player)
  local destroyed=false;local emitters={}
+ local bankAssets={}
  local group=Instance.new("SoundGroup");group.Name="QuietBossAttacks";group.Volume=Settings.GroupVolume;group.Parent=SoundService
  local eq=Instance.new("EqualizerSoundEffect");eq.LowGain=-3;eq.MidGain=-2;eq.HighGain=-3;eq.Parent=group
  local function available(kind)
   local emitter=emitters[Settings.Asset(kind)]
+  local preferred=emitters[bankAssets[kind]]
+  -- Preload both independently. A late load may only affect the next
+  -- attack, and neither source may overlap a lease on its counterpart.
+  if preferred then
+   if preferred.leased or (emitter and emitter.leased) then return end
+   if not preferred.busy and preferred.sound.IsLoaded and preferred.sound.TimeLength>0 then return preferred,true end
+  end
   if emitter and not emitter.busy and emitter.sound.IsLoaded then return emitter end
  end
+ local pulse,ordinal
  local function create(kind,position)
-  local emitter=available(kind)
+  local emitter,authored=available(kind)
   if not emitter then return nil end
-  emitter.busy=true
+  emitter.busy=true;emitter.leased=true
   local sound=emitter.sound
-  sound.Name="Boss"..kind;sound.PlaybackSpeed=Settings.Speed(kind)
-  sound.TimePosition=0
-  return {emitter=emitter,anchor=emitter.anchor,position=position,sound=sound,kind=kind,interval=Settings.BeatInterval(kind),beat=-1}
+  sound.Name="Boss"..kind
+  sound.PlaybackSpeed=if authored then (if kind:sub(-1)=="2" then 1.04 else 1) else Settings.Speed(kind)
+  if pulse then sound.PlaybackSpeed*=pulse.rate or 1 end
+  local trim=if authored then Settings.BankTrim else Settings.Trim(kind)
+  local filter=emitter.filter
+  if trim then
+   filter.LowGain=trim.eq[1];filter.MidGain=trim.eq[2];filter.HighGain=trim.eq[3]
+   filter.Enabled=true
+  end
+  sound.TimePosition=if trim and trim.skip and sound.TimeLength>trim.skip+.14 then trim.skip else 0
+  local strength=pulse and pulse.accents and pulse.accents[ordinal] or 1
+  return {emitter=emitter,anchor=emitter.anchor,position=position,sound=sound,kind=kind,interval=not authored and not pulse and Settings.BeatInterval(kind),beat=-1,
+   trim=trim,strength=strength,impact=kind:find("_impact_",1,true)~=nil,baseSpeed=sound.PlaybackSpeed}
  end
  local function release(handle)
   local sound=handle.sound
   sound.Volume=0;sound:Stop();sound.TimePosition=0
   sound.Name="BossCuePreload"
-  handle.emitter.busy=false
+  handle.emitter.filter.Enabled=false
+  handle.emitter.busy=false;handle.emitter.leased=false
  end
  local function dispose(emitter)
   emitter.sound:Destroy()
@@ -51,8 +72,31 @@ function Audio.new(player)
    handle.started=true;sound:Play()
   end
  end
- local mix=Mix.new(Settings,create,function(handle,volume)handle.sound.Volume=volume end,
-  release)
+ local mix=Mix.new(Settings,create,function(handle,volume,age)
+  -- A tail must never swell when speech ends or another voice expires.
+  if handle.impact then
+   handle.ceiling=math.min(handle.ceiling or volume,volume)
+   volume=handle.ceiling
+  end
+  local trim=handle.trim
+  if trim then
+   volume*=trim.gain*handle.strength
+   -- Preserve the attack, then pitch the body down into a shorter tail.
+   -- No extra voices or inferred hits. Reused emitters reset in create().
+   if trim.drop and age>.06 then
+    local t=math.clamp((age-.06)/.18,0,1)
+    local fall=t*(2-t)
+    if handle.fall~=fall then
+     handle.fall=fall
+     handle.sound.PlaybackSpeed=handle.baseSpeed*(1-trim.drop*fall)
+     handle.emitter.filter.HighGain=trim.eq[3]-trim.damp*fall
+    end
+    volume*=1-.24*t
+   end
+   if trim.fade then volume*=math.clamp((trim.hold-age)/trim.fade,0,1) end
+  end
+  handle.sound.Volume=volume
+ end,release)
  local baseStep=mix.Step
  function mix:Step(now,dt)
   baseStep(self,now,dt)
@@ -70,7 +114,7 @@ function Audio.new(player)
   end
  end
  local basePlay=mix.Play
- function mix:Play(kind,now,position)
+ function mix:Play(kind,now,position,rhythm,index)
   local cue=Settings.Cues[kind]
   if not self.destroyed and self.enabled and not self.suppressed and cue and position and available(kind)
    and finite(now)
@@ -81,7 +125,18 @@ function Audio.new(player)
     if entry.handle.kind:find("_impact_",1,true) then self.destroy(entry.handle);table.remove(self.entries,i);break end
    end
   end
-  return basePlay(self,kind,now,position)
+  -- Mix creates and starts one handle synchronously. A deadline-driven tap
+  -- takes a short lease with the normal fade and cannot start a second clock.
+  pulse,ordinal=rhythm,index
+  local accepted=basePlay(self,kind,now,position)
+  pulse,ordinal=nil,nil
+  if accepted then
+   local entry=self.entries[#self.entries]
+   local trim=entry.handle.trim
+   if rhythm then entry.expires=now+(rhythm.hold or .16)
+   elseif trim and trim.hold then entry.expires=now+trim.hold end
+  end
+  return accepted
  end
  function mix:CancelTell(id,all)
   for i=#self.entries,1,-1 do
@@ -104,6 +159,8 @@ function Audio.new(player)
  for kind,cue in pairs(Settings.Cues)do
   local asset=Settings.Asset(kind)
   if asset then assets[asset]=cue end
+  local preferred=hasBank and Settings.BankImpact(kind,bank)
+  if preferred then bankAssets[kind]=preferred;assets[preferred]=cue end
  end
  for asset,cue in pairs(assets)do task.spawn(function()
   if destroyed then return end
@@ -119,13 +176,19 @@ function Audio.new(player)
   sound.RollOffMode=Enum.RollOffMode.InverseTapered
   sound.RollOffMinDistance=Settings.NearDistance;sound.RollOffMaxDistance=Settings.Range
   sound.SoundGroup=group;sound.Parent=parent
-  local emitter={sound=sound,anchor=anchor,busy=true}
+  local filter=Instance.new("EqualizerSoundEffect")
+  filter.Enabled=false;filter.Parent=sound
+  local emitter={sound=sound,anchor=anchor,busy=true,filter=filter}
   emitters[asset]=emitter
+  if sound.IsLoaded and sound.TimeLength>0 then emitter.busy=false;return end
   for attempt=1,3 do
    if destroyed then return end
-   if not sound.IsLoaded then pcall(function() Content:PreloadAsync({sound}) end) end
+   local success=false
+   local ok=pcall(function()
+    Content:PreloadAsync({sound},function(_,status) success=status==Enum.AssetFetchStatus.Success end)
+   end)
    if destroyed then return end
-   if sound.IsLoaded then emitter.busy=false;return end
+   if ok and success and sound.IsLoaded and sound.TimeLength>0 then emitter.busy=false;return end
    if attempt<3 then task.wait(attempt)end
   end
   emitters[asset]=nil;dispose(emitter)

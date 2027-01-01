@@ -1,4 +1,4 @@
-"""Actual roll cleanup with mocked lifecycle state; no Roblox physics evidence."""
+"""Actual dodge cleanup with mocked lifecycle state; no Roblox physics evidence."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -19,18 +19,29 @@ local function fixture()
 end
 local p,s,c,r,h=fixture()
 finishDodge(p,s,c,r,h,10,11)
-check(h.AutoRotate and r.auto,'Completed roll did not restore controls')
-for _,kind in ipairs({'knockdown','ragdoll','new roll','new character','new session','dead','removed'})do
+check(h.AutoRotate and not r.auto and h.WalkSpeed==16,'Completed dodge disturbed ownership or failed to restore controls')
+for _,test in ipairs({{true,3,0,35},{false,3,0,16},{true,0,0,16},{true,3,12,16}}) do
+ p,s,c,r,h=fixture()
+ s.sprintRequested,s.sprintCharge,s.sprintLockedUntil=test[1],test[2],test[3]
+ finishDodge(p,s,c,r,h,10,11)
+ check(h.WalkSpeed==test[4],"Dodge exit ignored sprint intent or stamina")
+end
+p,s,c,r,h=fixture();p.double=true
+finishDodge(p,s,c,r,h,10,11)
+check(h.WalkSpeed==32,"Dodge exit ignored speed pass")
+s.doubleSpeedOff=true;finishDodge(p,s,c,r,h,10,11)
+check(h.WalkSpeed==16,"Dodge exit ignored precision mode")
+for _,kind in ipairs({'knockdown','ragdoll','new dodge','new character','new session','dead','removed'})do
  p,s,c,r,h=fixture()
  if kind=='knockdown' then s.knockedUntil=12
  elseif kind=='ragdoll' then h.PlatformStand=true
- elseif kind=='new roll' then s.lastDodge=11
+ elseif kind=='new dodge' then s.lastDodge=11
  elseif kind=='new character' then p.Character={}
  elseif kind=='new session' then sessions[p]={}
  elseif kind=='dead' then h.Health=0
  elseif kind=='removed' then h.Parent=nil end
  finishDodge(p,s,c,r,h,10,11)
- check(not h.AutoRotate and not r.auto,'Old roll reclaimed controls during '..kind)
+ check(not h.AutoRotate and not r.auto,'Old dodge reclaimed controls during '..kind)
 end
 p,s,c,r,h=fixture();r.Anchored=true
 finishDodge(p,s,c,r,h,10,11)
@@ -38,11 +49,11 @@ check(h.AutoRotate and not r.auto,'Anchored root attempted ownership mutation')
 p,s,c,r,h=fixture();r.Parent=nil
 finishDodge(p,s,c,r,h,10,11)
 check(not r.auto,'Removed root attempted ownership mutation')
-print('PASS '..count..' actual roll cleanup checks with mocked lifecycle state')
+print('PASS '..count..' actual dodge cleanup checks with mocked lifecycle state')
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.dodge_',dir=root/'tests',delete=False) as f:
     path=Path(f.name)
-    f.write('local sessions={}\n'+source[start:end]+checks)
+    f.write('local sessions={}\nlocal Config={WalkSpeed=16,SprintSpeed=35}\nlocal Entitlements={HasDoubleSpeed=function(p)return p.double end}\n'+source[start:end]+checks)
 try:
     subprocess.run(['luau',str(path)],cwd=root,check=True)
 finally:

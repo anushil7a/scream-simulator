@@ -137,6 +137,11 @@ for x=-320,320,5 do for z=-180,190,5 do
 end end
 local zoneValues={Text='',TextBounds={X=112},Size=UDim2.fromOffset(240,24)};local zoneWrites=0
 local zoneShade={Enabled=true}
+local trainingCues,gameplayAudio=0,{}
+local function playGameplayCue(kind)
+ check(kind=="TrainingWarning","Unexpected warning sound")
+ trainingCues+=1
+end
 local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold,dark='white','gold','dark';local academy={TrainingRules=TrainingRules,strikeClockRight={Visible=false},strikeClock={Size=UDim2.fromOffset(0,0),Visible=false}};local root={Position=Vector3.new(0,20,0)}
 function zoneValues:FindFirstChild(name)if name=='AcademyDepth' then return zoneShade end end
 local function normalZoneStyle()
@@ -147,6 +152,7 @@ local bossHint,arenaBossHint,protectionEnds
 local attributes={};local humanoid={Health=100}
 local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return humanoid end,GetAttribute=function(_,key)return attributes[key]end}
 local p={Character=character,GetAttribute=function(_,name)
+ if name=='PartySize' or name=='PartyExitLock' then return attributes[name] end
  if name=='ProtectionEnds' then return protectionEnds end
  if name=='ArenaBossCombatHint' then return arenaBossHint end
  if name=='BossCombatHintSource' then return nil end
@@ -157,7 +163,9 @@ local workspace={GetServerTimeNow=function()return now end}
 local function typeof(value)return type(value)=='table' and 'Vector3' or type(value)end
 local data,gui={},{}
 local ahead,classified,allowsRouteLights
-academy.NavigationGuide={new=function(_,classifier,allowsLights)
+academy.NavigationCatalog={AvoidWater=true}
+academy.NavigationGuide={new=function(_,classifier,allowsLights,avoidWater)
+ check(avoidWater==true,'Paired guide lost its lethal water policy')
  classified=classifier;allowsRouteLights=allowsLights
  return {HasPvPAhead=function()return ahead==true end}
 end}
@@ -228,6 +236,19 @@ root.Position=Vector3.new(4.1,20,110);academy.refreshZone();check(zone.Text=='SA
 check(academy.trainingWarning==false,'Training arrival retained the strike outside its radius')
 root.Position=Vector3.new(0,23.01,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Ground warning retained above the damage band')
 root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Crossing back into the circle missed the warning')
+check(trainingCues==1,"Missing warning or repeated sound on re-entry")
+attributes.TrainingStrikeTier='brawler';attributes.TrainingStrikeHome=root.Position
+attributes.TrainingStrikeOrigin=Vector3.new(0,20,96)
+academy.refreshZone();check(zone.Text=='SIDESTEP' and academy.trainingDrill=='SIDESTEP','Lane warning lost its instruction')
+root.Position=Vector3.new(3,20,110);academy.refreshZone()
+check(not academy.trainingWarning and not academy.trainingDrill,'Old round warning leaked into a sidestep lane')
+attributes.TrainingStrikeTier='elite'
+root.Position=Vector3.new(9,20,110);academy.refreshZone()
+check(zone.Text=='FIND THE GAP' and academy.trainingWarning,'Outer fan ray did not warn')
+root.Position=Vector3.new(4,20,110);academy.refreshZone()
+check(not academy.trainingWarning and not academy.trainingDrill,'Gap between rays still shows a dodge warning')
+attributes.TrainingStrikeTier=nil;attributes.TrainingStrikeHome=nil;attributes.TrainingStrikeOrigin=nil
+root.Position=Vector3.new(0,20,110)
 humanoid.Health=0;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Dead character retained the training cue')
 humanoid.Health=100
 bossHint='Step off the circles';academy.refreshZone();check(zone.Text==bossHint,'Training cue displaced the boss cue')
@@ -285,6 +306,13 @@ academy.refreshZone();check(zone.Text=='ARENA • PvP ON','A non-stadium boss ch
 arenaBossHint='Step between lanes'
 academy.refreshZone();check(zone.Text=='PvP ON • Step between lanes','Stadium boss warning disappeared under the PvP label')
 checkEscape()
+academy.partyWorld=true;attributes.PartySize=4
+academy.refreshZone();check(zone.Text=='PvE • Step between lanes','Party hid Aurelia warning');checkEscape()
+arenaBossHint=nil;academy.refreshZone()
+check(zone.Text=='PARTY • PvE ONLY' and zone.TextColor3==gold,'Grouped stadium promised PvP')
+attributes.PartySize=1;attributes.PartyExitLock=true;academy.refreshZone()
+check(zone.Text=='Exit zone to enable PvP' and academy.zoneWarning,'Exit lock promised immediate PvP')
+attributes.PartyExitLock=nil;academy.partyWorld=false
 arenaBossHint='Stay in the clear';academy.refreshZone()
 check(zone.Text=='PvP ON • Stay in the clear' and normalZoneStyle() and zone.TextColor3[2]==140,
  'Stadium clear cue retained danger style or lost PvP')

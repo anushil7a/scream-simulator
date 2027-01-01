@@ -1,6 +1,9 @@
 -- Bounded UI notices. Time advances only on visible rendered frames.
 local Queue={};Queue.__index=Queue
 Queue.Limit=8
+-- Optional guidance waits for a clear HUD. A pending warning or receipt
+-- must still be deliverable while the player is in a menu or in combat.
+local discoveries={voiceMastery=true,hallUnlock=true,trainingTier=true,gearReady=true}
 function Queue.new() return setmetatable({pending={}},Queue) end
 local function duration(text) return math.clamp(utf8.len(text) or #text,88,264)/22 end
 function Queue:Remove(key)
@@ -12,6 +15,8 @@ end
 function Queue:Push(text,urgent,key)
  if type(text)~="string" or text=="" then return end
  urgent=urgent==true
+ -- A milestone supersedes any older numeric readout, even during menu pauses.
+ if key=="beamUnlock" then self:Remove("levelStats") end
  local receipt=key=="questReceipt" or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt"
  -- Each confirmed transaction or reward is a separate event, even if the amounts match.
  if not receipt then
@@ -21,13 +26,15 @@ function Queue:Push(text,urgent,key)
  end
  local priority=key=="save" and 2 or urgent and 1 or key=="travel" and .75 or receipt and .5 or 0
  if key=="beamUnlock" then priority=.6 end
- local entry={text=text,urgent=urgent,key=key,priority=priority,remaining=duration(text)}
+ local discovery=not urgent and discoveries[key]==true
+ if discovery then priority=key=="voiceMastery" and -.1 or -.2 end
+ local entry={text=text,urgent=urgent,key=key,priority=priority,remaining=duration(text),discovery=discovery}
  if self.active and priority>self.active.priority then
   self.active.remaining=duration(self.active.text);self.active.presented=false
   table.insert(self.pending,1,self.active);self.active=nil
  end
  if not self.active then self.active=entry
- elseif priority>0 then
+ elseif priority>0 or self.pending[#self.pending] and self.pending[#self.pending].priority<priority then
   local index=1
   while self.pending[index] and self.pending[index].priority>=priority do index+=1 end
   table.insert(self.pending,index,entry)
