@@ -11,6 +11,8 @@ end=source.index('local xpText=',start)
 setup='''
 local p={};local data={health=100,maxHealth=100};local health={};local hf={};local loss={Visible=false};local academy={healthLoss=loss}
 local clock=0;local os={clock=function()return clock end}
+local Tween,Enum,TweenInfo,platformReducedMotion,cleanup={}
+local function ownClient(fn)cleanup=fn end
 local Color3={fromRGB=function(r,g,b)return {r,g,b}end};local white={}
 local UDim2={fromScale=function(x,y)return {x=x,y=y}end}
 '''
@@ -42,6 +44,41 @@ h.Health=100;refreshHealth();check(hf.BackgroundColor3[2]==186,'Half health miss
 h.Health=100.1;refreshHealth();check(hf.BackgroundColor3[2]==224,'Healthy state did not recover')
 h.Health=200;refreshHealth();check(hf.Size.x==1,'Health fill exceeded its track')
 h.MaxHealth=0;h.Health=0;refreshHealth();check(hf.Size.x==0,'Zero max health divided by zero')
+-- Replace the no-Create service with controllable, unfinished native-style tweens.
+local created={}
+Enum={EasingStyle={Quad='Quad'},EasingDirection={Out='Out'}}
+TweenInfo={new=function(seconds,style,direction)
+ check(seconds==.15 and style=='Quad' and direction=='Out','Unexpected fill easing')
+ return {}
+end}
+function Tween:Create(target,_,goal)
+ local motion={target=target,goal=goal.Size}
+ function motion:Cancel() self.cancelled=true end
+ function motion:Play() self.playing=true end
+ table.insert(created,motion)
+ return motion
+end
+data.settings={reducedShake=false}
+h.MaxHealth=100;h.Health=86
+refreshHealth()
+local first=created[1]
+check(first and first.target==hf and first.playing and first.goal.x==.86,'Health did not tween')
+h.Health=62;refreshHealth()
+check(first.cancelled and #created==2 and created[2].goal.x==.62,'Stale health tween survived damage')
+local xpFill={}
+academy.fillBar(xpFill,.4);academy.fillBar(xpFill,.4)
+check(#created==3 and created[3].target==xpFill and not created[2].cancelled,'Equal snapshots restarted XP or cancelled health')
+academy.fillBar(xpFill,.6)
+check(created[3].cancelled and created[4].goal.x==.6,'Prior XP tween survived')
+platformReducedMotion=true;refreshHealth()
+check(created[2].cancelled and created[4].cancelled and hf.Size.x==.62 and xpFill.Size.x==.6,'Platform reduction did not settle both bars')
+h.Health=50;refreshHealth();academy.fillBar(xpFill,.2)
+check(#created==4 and hf.Size.x==.5 and xpFill.Size.x==.2,'Platform reduction animated an update')
+platformReducedMotion=false;data.settings.reducedShake=true;h.Health=45;refreshHealth();academy.fillBar(xpFill,.25)
+check(#created==4 and hf.Size.x==.45 and xpFill.Size.x==.25,'Game reduction animated an update')
+data.settings.reducedShake=false;h.Health=43;refreshHealth();academy.fillBar(xpFill,1)
+cleanup()
+check(created[5].cancelled and created[6].cancelled,'Teardown retained a bar tween')
 print('PASS '..checks..' actual HUD health checks with mocked replication/UI')
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.hud_',dir=root/'tests',delete=False) as file:

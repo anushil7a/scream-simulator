@@ -348,7 +348,7 @@ for old,new,failure in [
      'caption.Text=watering and "WATER BED" or "FLOWERBED"','Only the watered bed should change its status'),
     ('elseif parent.Name=="GardenStatus" and piece.Name=="Caption" and piece:IsA("TextLabel") then marker=parent.Parent',
      'elseif false then marker=parent.Parent','Streamed garden caption lost watered state'),
-    ('if piece:IsA("ProximityPrompt") then marker=parent','if false then marker=parent',
+    ('if piece:IsA("ProximityPrompt") or (piece.Name=="GardenStatus"','if false or (piece.Name=="GardenStatus"',
      'Streamed collected prompt waited for its QuestAction attribute'),
 ]:
     assert refresh.count(old)==1,old

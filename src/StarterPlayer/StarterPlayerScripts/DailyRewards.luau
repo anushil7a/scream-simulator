@@ -28,7 +28,7 @@ local function chest(parent,y,gift)
   for _,side in {-1,1} do block(parent,"Bow",side*5,y-11,11,6,gold,3).Rotation=side*-30 end
  end
 end
-function Daily.Launcher(gui,button,frame,label,open,inviteFriend)
+function Daily.Launcher(gui,button,_frame,label,open,inviteFriend)
  local gift=button(gui,"DailyGift","",UDim2.fromOffset(64,52),UDim2.new(),open,violet)
  gift.Visible=false
  stroke(gift,gold,2);chest(gift,-7,true)

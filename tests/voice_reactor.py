@@ -520,5 +520,5 @@ if '--negative-controls' in sys.argv:
   run(payload.replace(old,new),expected)
 targets=s[s.index('local function playerTargetInfo'):s.index('local sprintButton=')]
 assert ' HP' not in targets and 'humanoid.MaxHealth' not in targets
-assert 'hf.Size=UDim2.fromScale(current/maximum,1)' in s, 'Player health was removed'
+assert 'local fraction=current/maximum' in s and 'fillBar(hf,fraction)' in s, 'Player health was removed'
 assert 'academy.reactor:Step(power,dt,data.settings.reducedShake' in s

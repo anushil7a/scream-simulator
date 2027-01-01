@@ -536,8 +536,34 @@ do
  end
 end
 local displayedHealth,displayedMaximum,healthSource
+do
+ local barTweens={}
+ function academy.settleBars()
+  for fill,motion in barTweens do
+   motion.tween:Cancel()
+   fill.Size=motion.size
+  end
+  table.clear(barTweens)
+ end
+ ownClient(academy.settleBars)
+ function academy.fillBar(fill,fraction)
+  local motion=barTweens[fill]
+  if motion and motion.fraction==fraction then return end
+  if motion then motion.tween:Cancel();barTweens[fill]=nil end
+  local size=UDim2.fromScale(fraction,1)
+  if fill.Size==size then return end
+  if platformReducedMotion or (data.settings and data.settings.reducedShake) or not (Tween and Tween.Create) then
+   fill.Size=size
+   return
+  end
+  local tween=Tween:Create(fill,TweenInfo.new(.15,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=size})
+  barTweens[fill]={tween=tween,size=size,fraction=fraction}
+  tween:Play()
+ end
+end
 local function refreshHealth()
  local character=p.Character
+ if platformReducedMotion or (data.settings and data.settings.reducedShake) then academy.settleBars() end
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
  -- Keep the last observed value between characters; a generic server snapshot
  -- must not briefly show full health over a dead or missing character.
@@ -560,7 +586,7 @@ local function refreshHealth()
  hf.BackgroundColor3=fraction<=.25 and Color3.fromRGB(255,81,92) or fraction<=.5 and Color3.fromRGB(255,186,74) or Color3.fromRGB(105,224,158)
  health.TextColor3=academy.lowHealth and Color3.fromRGB(255,171,164) or white
  health.Text=string.format("%d/%d",math.ceil(current),math.ceil(maximum))
- hf.Size=UDim2.fromScale(current/maximum,1)
+ academy.fillBar(hf,fraction)
 end
 local xpText=label(hud,"0 / 103 XP",UDim2.new(1,-38,0,19),UDim2.fromOffset(26,61),12,Color3.fromRGB(202,221,255))
 xpText.Name="Experience";xpText.TextScaled=true
@@ -740,8 +766,9 @@ function academy.refreshZone()
   local warning=trainingHint and value==drill or escape and escape~="Stay in the clear"
   zone.TextColor3=warning and white or (hallShield or grouped or exitLock) and gold or enabled and Color3.fromRGB(255,140,139) or (bossHint or pvpAhead) and gold or white
   zone.Font=warning and Enum.Font.GothamBold or Enum.Font.GothamMedium
-  zone.BackgroundColor3=warning and Color3.fromRGB(85,31,38) or dark
-  zone.BackgroundTransparency=warning and .02 or .08
+  local alpha,tint=warning and .02 or .08,warning and Color3.fromRGB(85,31,38) or dark
+  if academy.access then academy.access:Apply(zone,alpha,tint)
+  else zone.BackgroundTransparency=alpha;zone.BackgroundColor3=tint end
   local shade=zone:FindFirstChild("AcademyDepth")
   if shade then shade.Enabled=not warning end
  end
@@ -793,12 +820,11 @@ end
 local toast=label(gui,"",UDim2.new(.7,0,0,48),UDim2.new(.15,0,.72,0),16,gold);toast.TextXAlignment=Enum.TextXAlignment.Center;toast.AnchorPoint=Vector2.new(.5,1);toast.Position=UDim2.fromScale(.5,.72)
 toast.Name="Notification";toast.ZIndex=30;toast.BackgroundColor3=dark;toast.BackgroundTransparency=.08;toast.Visible=false
 local saveNotice=label(gui,"",UDim2.fromOffset(250,28),UDim2.new(.5,-125,0,40),12,gold);saveNotice.TextXAlignment=Enum.TextXAlignment.Center
-saveNotice.BackgroundColor3=dark;saveNotice.BackgroundTransparency=.08
+saveNotice.Name="SaveNotice";saveNotice.BackgroundColor3=dark;saveNotice.BackgroundTransparency=.08
 do local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=saveNotice end
 academy.surface(saveNotice,gold)
 notifications=loadClientDependency(script.Parent,"NotificationQueue");if not clientCheckpoint() then return end
 notifications=notifications.new();if not clientCheckpoint() then return end
-local toastWidth=0
 local NoticeLayout=loadClientDependency(script.Parent,"NoticeLayout");if not clientCheckpoint() then return end
 local noticeView=loadClientDependency(script.Parent,"NoticeView");if not clientCheckpoint() then return end
 noticeView=noticeView.new(gui,toast)
@@ -1230,8 +1256,8 @@ voiceTimeTrack.Visible=false
 castButton.InputBegan:Connect(function(input)
  if sustainedControl and sustainedControl.holdSelected then
   if input.UserInputType==Enum.UserInputType.MouseButton1 then academy.pressHold("mouse")
-  elseif input.UserInputType==Enum.UserInputType.Touch then academy.pressHold(input)
-  elseif input.KeyCode==Enum.KeyCode.ButtonA and GuiService.SelectedObject==castButton then academy.pressHold(input) end
+  elseif input.UserInputType==Enum.UserInputType.Touch
+   or (input.KeyCode==Enum.KeyCode.ButtonA and GuiService.SelectedObject==castButton) then academy.pressHold(input) end
   return
  end
  if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then beginCapture(input) end
@@ -1959,7 +1985,7 @@ function academy.sirenGapBearing(markers,position,camera)
   end
  end
 end
-function academy.committedBossHint(model,now,position)
+function academy.committedBossHint(model,now,position): string?
  local warning=model:FindFirstChild("DodgeWarning")
  if not warning then return nil end
  local serial=model:GetAttribute("BossAttackSerial")
@@ -2244,8 +2270,8 @@ do
  local function bindStockJump()
   local screen=playerGui:FindFirstChild("TouchGui")
   if screen and not screen:IsA("ScreenGui") then screen=nil end
-  local frame=screen and screen:FindFirstChild("TouchControlFrame")
-  if frame and not frame:IsA("GuiObject") then frame=nil end
+  local candidate=screen and screen:FindFirstChild("TouchControlFrame")
+  local frame=if candidate and candidate:IsA("GuiObject") then candidate else nil
   local jump=frame and frame:FindFirstChild("JumpButton")
   if jump and not jump:IsA("GuiButton") then jump=nil end
   local stick=frame and frame:FindFirstChild("ThumbstickFrame")
@@ -2759,6 +2785,7 @@ function academy.hideMiniMapForMenu()
 end
 local function card(height)
  local c=frame(content,"Card",UDim2.new(1,-8,0,height),UDim2.new(),Color3.fromRGB(22,36,65))
+ c:SetAttribute("AccessBackplate",true)
  local edge=Instance.new("UIStroke");edge.Color=Color3.fromRGB(72,105,158);edge.Transparency=.48;edge.Parent=c
  return c
 end
@@ -3086,6 +3113,7 @@ do
    if tab then academy.layoutTab(tab,decoration.icon,decoration.padding,tab.Size.X.Offset) end
   end
  end)
+ noticeView.access=academy.access
  ownClient(function() academy.access:Destroy() end);if not clientCheckpoint() then return end
  if sustainedControl then
   local shortcut=button(controls,"InputShortcut","",UDim2.fromOffset(44,44),UDim2.fromOffset(0,0),function()
@@ -4160,7 +4188,7 @@ render=function()
    if destination then GuiService.SelectedObject=destination end
    content.CanvasPosition=scroll
   end
-  shopUsed=true;ShopUI.Render(data,{player=p,card=card,frame=frame,label=label,button=button,preview=function(key,variant)
+  shopUsed=true;ShopUI.Render(data,{player=p,access=academy.access,card=card,frame=frame,label=label,button=button,preview=function(key,variant)
     local preview=require(script.Parent:WaitForChild("PassPreview"))
     if not clientDestroyed and modal.Visible and selected=="Shop" and revision==renderRevision then
      preview.Show(gui,modal,key,variant,data)
@@ -5352,8 +5380,7 @@ connectClient(workspace.DescendantAdded,function(piece)
  local parent=piece.Parent
  if not parent then return end
  local marker
- if piece:IsA("ProximityPrompt") then marker=parent
- elseif piece.Name=="GardenStatus" and piece:IsA("BillboardGui") then marker=parent
+ if piece:IsA("ProximityPrompt") or (piece.Name=="GardenStatus" and piece:IsA("BillboardGui")) then marker=parent
  elseif parent.Name=="GardenStatus" and piece.Name=="Caption" and piece:IsA("TextLabel") then marker=parent.Parent
  elseif piece:IsA("BasePart") then
   if parent.Name=="BottleVisual" then marker=parent.Parent else marker=piece end
@@ -5370,6 +5397,10 @@ local function saveStatus()
  end
  return data.savingDelayed and "Save delayed · retrying automatically" or data.savingAvailable==false and "Temporary progress · saving unavailable" or ""
 end
+local function hudNumber(value)
+ if value<1000 then return tostring(value) end
+ return (tostring(value):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,",""))
+end
 local function progressLabel(compact)
  if compact then
   if data.recoveryWarning and not data.testSession then
@@ -5378,7 +5409,12 @@ local function progressLabel(compact)
   if data.testSession or data.savingAvailable==false then return "TEMPORARY PROGRESS • not saved" end
   if data.savingDelayed then return "SAVE DELAYED • retrying" end
  end
- return data.level>=Config.MaxLevel and "MAX LEVEL" or data.xp.." / "..data.xpNext.." XP"
+ if data.level>=Config.MaxLevel then return "MAX LEVEL" end
+ if academy.shownXP~=data.xp or academy.shownGoal~=data.xpNext then
+  academy.shownXP,academy.shownGoal=data.xp,data.xpNext
+  academy.xpLabel=hudNumber(data.xp).." / "..hudNumber(data.xpNext).." XP"
+ end
+ return academy.xpLabel
 end
 local trackedQuestText=""
 local lastMilestone=nil
@@ -5462,8 +5498,8 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
  end
  local questColor=unclaimed>0 and gold or white
  if questsToggle.TextColor3~=questColor then questsToggle.TextColor3=questColor end
- refreshQuestObjects();stats.Text="LEVEL "..data.level;coins.Text=data.coins.." coins";refreshHealth()
- xpText.Text=progressLabel(gui.AbsoluteSize.X<820);xf.Size=UDim2.fromScale(data.level>=Config.MaxLevel and 1 or data.xp/data.xpNext,1)
+ refreshQuestObjects();stats.Text="LEVEL "..data.level;coins.Text=hudNumber(data.coins).." coins";refreshHealth()
+ xpText.Text=progressLabel(gui.AbsoluteSize.X<820);academy.fillBar(xf,data.level>=Config.MaxLevel and 1 or data.xp/data.xpNext)
  academy.refreshZone()
  academy.refreshTestLauncher()
  local q=Config.GetQuest(data.activeQuest);local v=q and data.quests[q.id]
@@ -5626,8 +5662,11 @@ connectClient(UIS.InputEnded,function(input)
  end
  if input.KeyCode==Enum.KeyCode.ButtonR2 then academy.noticeTriggerDown[input.UserInputType]=nil end
  if input.KeyCode==Enum.KeyCode.E then releaseCapture("keyboard")
- elseif input.KeyCode==Enum.KeyCode.ButtonR1 and captureSource and captureSource==input.UserInputType then releaseCapture(captureSource)
- elseif captureSource==input or (typeof(captureSource)=="Instance" and captureSource.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseButton1) then releaseCapture(captureSource) end
+ elseif (input.KeyCode==Enum.KeyCode.ButtonR1 and captureSource and captureSource==input.UserInputType)
+  or captureSource==input
+  or (typeof(captureSource)=="Instance" and captureSource.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseButton1) then
+  releaseCapture(captureSource)
+ end
  if input.KeyCode==Enum.KeyCode.ButtonL3 and academy.sprintSource and academy.sprintSource==input.UserInputType then setSprint(false) end
  if input.KeyCode==Enum.KeyCode.LeftShift and academy.sprintSource==Enum.KeyCode.LeftShift then setSprint(false) end
 end)
@@ -6156,7 +6195,100 @@ do
 end
 function academy.stepDamageReadout(now,dt,available)
  academy.damageReadout:Step(now,dt,available,gui,hud,tracked,academy.guidePanel,
-  academy.bossAimOnRail and aimInfo or nil,testButton,noticeView.root,talkButton,meter,controls,zone,saveNotice,academy.gift,academy.invite,miniMapButton)
+  academy.bossAimOnRail and aimInfo or nil,testButton,noticeView.root,talkButton,meter,controls,zone,saveNotice,academy.gift,academy.invite,miniMapButton,academy.boostPill)
+end
+do
+ local pill=label(gui,"",UDim2.fromOffset(120,24),UDim2.new(),13,Color3.fromRGB(255,221,142))
+ pill.Name="BoostPill";pill.Visible=false;academy.boostPill=pill
+ pill.Active=false;pill.Selectable=false;pill.Interactable=false
+ pill.BackgroundColor3=Color3.fromRGB(18,33,66);pill.BackgroundTransparency=.06
+ pill.TextXAlignment=Enum.TextXAlignment.Center;pill.Font=Enum.Font.GothamBold
+ pill.TextScaled=true;pill.TextWrapped=false
+ local cap=Instance.new("UITextSizeConstraint");cap.MinTextSize=10;cap.MaxTextSize=13;cap.Parent=pill
+ local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,12);corner.Parent=pill
+ academy.surface(pill,gold)
+ local lastXP,lastCoins,lastStacked
+ local function timer(kind,seconds)
+  return string.format("2× %s %02d:%02d",kind,math.floor(seconds/60),seconds%60)
+ end
+ function academy.refreshBoost(viewport,touch,gameplayVisible,now)
+  local boosts=data.shop
+  if not gameplayVisible or Config.ResonanceLayout or not (boosts and boosts.ready and boosts.ends and boosts.serverNow and boosts.receivedAt) then
+   pill.Visible=false;return
+  end
+  -- Use the same snapshot clock as the Store, independent of the device's wall clock.
+  local stamp=boosts.serverNow+math.floor(now-boosts.receivedAt)
+  local xp=math.max(0,(boosts.ends.xp or 0)-stamp)
+  local cash=math.max(0,(boosts.ends.coins or 0)-stamp)
+  if xp==0 and cash==0 then pill.Visible=false;return end
+  local both=xp>0 and cash>0
+  local portrait=touch and viewport.X<388 and viewport.X<viewport.Y
+  local stacked=both and portrait
+  local width,height=both and not stacked and 218 or 120,stacked and 40 or 24
+  if xp~=lastXP or cash~=lastCoins or stacked~=lastStacked then
+   lastXP,lastCoins,lastStacked=xp,cash,stacked
+   pill.Text=(xp>0 and timer("XP",xp) or "")..(stacked and "\n" or both and "  ·  " or "")..(cash>0 and timer("COINS",cash) or "")
+  end
+  -- Stack away from the card, skipping occupied rows. Notices take priority below.
+  local origin=gui.AbsolutePosition
+  local pos=hud.AbsolutePosition-origin
+  local bottom=not touch and viewport.X>=820
+  local x,y=pos.X,bottom and pos.Y-30 or pos.Y+hud.AbsoluteSize.Y+6
+  -- The desktop boss readout can open above the card later in this same frame.
+  local desktopBossLane=bottom and viewport.X>=1000 and viewport.Y>=640
+  if desktopBossLane then
+   x=pos.X+hud.AbsoluteSize.X+6;y=pos.Y
+  end
+  local siblings=gui:GetChildren()
+  local slots=academy.quickSlots
+  local beside=desktopBossLane
+  local function reserve(left,upper,w,h)
+   if x<left+w+4 and x+width+4>left and y<upper+h+4 and y+height+4>upper then
+    y=bottom and (not beside or desktopBossLane) and upper-height-6 or upper+h+6
+   end
+  end
+  while x+width<=viewport.X-4 do
+   if y<58 or y+height>viewport.Y-4 then
+    if beside then break end
+    -- Short canvases can leave no free row between the card and the controls.
+    beside=true
+    x=portrait and viewport.X-width-14 or pos.X+hud.AbsoluteSize.X+6
+    if bottom and tracked.Visible then x=math.max(x,tracked.AbsolutePosition.X-origin.X+tracked.AbsoluteSize.X+6) end
+    y=math.max(64,pos.Y)
+    if x+width>viewport.X-4 or y+height>viewport.Y-4 then break end
+   end
+   local row=y
+   if desktopBossLane then reserve(pos.X,pos.Y-48,310,40) end
+   reserve(viewport.X*.5-34,viewport.Y*.5-28,68,56)
+   if touch and academy.nativeRegions then
+    for _,r in academy.nativeRegions do reserve(r.x,r.y,r.w,r.h) end
+   end
+   if aimInfo.Visible and aimInfo.Parent~=gui and aimInfo.Parent.Enabled then
+    local at=aimInfo.AbsolutePosition-origin
+    reserve(at.X,at.Y,aimInfo.AbsoluteSize.X,aimInfo.AbsoluteSize.Y)
+   end
+   for _,item in siblings do
+    if item~=pill and item~=noticeView.root and item:IsA("GuiObject") and item.Visible and not (slots and slots.own[item]) then
+     local size=item.AbsoluteSize
+     if size.X>0 and size.Y>0 and (size.X<viewport.X or size.Y<viewport.Y) then
+      local start=item.AbsolutePosition-origin
+      reserve(start.X,start.Y,size.X,size.Y)
+     end
+    end
+   end
+   if y==row then
+    local target=UDim2.fromOffset(x,y)
+    local wasVisible=pill.Visible
+    local moved=pill.Size.X.Offset~=width or pill.Size.Y.Offset~=height or pill.Position~=target
+    if moved then pill.Position=target;pill.Size=UDim2.fromOffset(width,height) end
+    pill.Visible=true
+    if noticeView:Overlaps(pill,gui) or noticeView:Overlaps(pill,gui,talkButton) then pill.Visible=false end
+    if slots and pill.Visible and (moved or not wasVisible) then slots.nextLayout=0 end
+    return
+   end
+  end
+  pill.Visible=false
+ end
 end
 function academy.focusCounter(visible,serverNow,arenaActive)
  -- refreshZone has already fenced the participant, serial, arena, deadline
@@ -6243,7 +6375,7 @@ connectClient(Run.RenderStepped,function(dt)
   table.clear(starterGear.pending)
  end
  local notice=notifications:Step(0,false)
- if notice~=toast.Text then toast.Text=notice;toastWidth=0 end
+ if notice~=toast.Text then toast.Text=notice end
  -- NoticeView owns full-text visibility and readable dwell.
  ShopUI.Tick()
  refreshHealth()
@@ -7106,6 +7238,7 @@ connectClient(Run.RenderStepped,function(dt)
  end
  academy.DailyRewards.Position(academy.gift,viewport,miniMapButton,testButton,academy.passesToggle.Visible and not academy.touchFlight and not (noticeView.visible and noticeView.layout.unlock),academy.gamepad,remotes,academy.hideMap and controls.Position,
   academy.invite,gui.AbsolutePosition,controls,talkButton,noticeView.root,tracked,academy.guidePanel,hud,zone,questsToggle,academy.stockJump)
+ academy.refreshBoost(viewport,touch,gameplayVisible,noticeNow)
  if academy.damageReadout.phase then
   academy.stepDamageReadout(noticeNow,dt,gameplayVisible and windowFocused and alive and not devPanel.Visible)
  end
@@ -7251,7 +7384,10 @@ connectClient(Run.RenderStepped,function(dt)
  if academy.damageReadout.phase and hadBossRail~=(academy.bossAimOnRail==true and aimShown) then
   academy.stepDamageReadout(noticeNow,0,gameplayVisible and windowFocused and alive and not devPanel.Visible)
  end
- aimInfo.BackgroundTransparency=aimShown and .14 or 1
+ if (aimInfo.BackgroundTransparency<1)~=(aimShown==true) then
+  local alpha=aimShown and .14 or 1
+  if academy.access then academy.access:Apply(aimInfo,alpha,dark) else aimInfo.BackgroundTransparency=alpha end
+ end
  local aimEdge=aimInfo:FindFirstChild("AimEdge")
  if aimEdge then aimEdge.Transparency=aimShown and .35 or 1 end
  if mapDot then CityMap.update(mapDot,root) end

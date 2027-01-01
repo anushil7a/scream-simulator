@@ -31,6 +31,7 @@ local Color3={fromRGB=function()return 'red' end}
 local UDim2={fromScale=function(x,y)return {x,y}end}
 local gui={AbsoluteSize={X=390}};local modal={Visible=false};local conversationPanel={Visible=false}
 local function refreshQuestObjects()end;local function refreshHealth()end
+local hudNumber=tostring;function academy.fillBar()end
 local function progressLabel()return 'progress' end;local function showConversation()end;local function render()end
 local s={data={coins=10,achievements={},quests={garden={progress=3,claimed=false}}}}
 local function packet(message,milestone)

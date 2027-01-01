@@ -40,6 +40,17 @@ for _,narrow in ipairs({false,true}) do
  check(not string.find(text,'Activate when ready',1,true),'Stale manual-activation wording')
  Shop.Tick();check(string.find(timers[1].label.Text,'01:40',1,true)~=nil and timers[2].label.Text=='Not active','Active/inactive timer incorrect')
  clock=100;Shop.Tick();check(timers[1].label.Text=='Not active','Expired boost still shown active')
+ local contrast={}
+ ui.access={Apply=function(_,plate,alpha,tint)
+  check(alpha==0 and tint~=nil,'Boost band lost its authored colors')
+  plate.BackgroundColor3=contrast
+ end}
+ draw({shop={ready=true,inventory={},ends={xp=200},serverNow=100}},narrow)
+ for _,second in {1,2,100} do
+  clock=second;Shop.Tick()
+  check(timers[1].band.BackgroundColor3==contrast,'Store tick overrode high contrast')
+ end
+ ui.access=nil
  draw({shop={ready=false,inventory={},ends={},serverNow=100}},narrow)
  check(timers[1].label.Text=='Boost status unavailable','Unknown boost status initially reported inactive')
  Shop.Tick();check(timers[1].label.Text=='Boost status unavailable' and timers[2].label.Text=='Boost status unavailable','Unknown boost status falsely reported inactive')

@@ -34,19 +34,19 @@ local function makeEdges(gui)
  return edges
 end
 function DamageNumbers.new(gui)
- local self={}
+ local numbers={}
  -- Camera viewport coordinates exclude device cutouts. The parent spans the full display.
  local layer=Instance.new("Frame")
  layer.Name="CombatNumbers";layer.BackgroundTransparency=1;layer.Interactable=false;layer.Parent=gui
  local slots={makeSlot(layer,true)}
  local edges=makeEdges(gui)
  local expires=0
- function self:Clear()
+ function numbers:Clear()
   for _,slot in ipairs(slots) do slot.target=nil;slot.label.Visible=false end
   for _,f in ipairs(edges) do f.Visible=false end
   expires=0
  end
- function self:Add(target,amount,position,character,now)
+ function numbers:Add(target,amount,position,character,now)
   if not target or not character or not (type(amount)=="number" and amount>0 and amount<math.huge)
    or typeof(position)~="Vector3" then return end
   local slot=slots[1]
@@ -73,7 +73,7 @@ function DamageNumbers.new(gui)
   slot.label.Text=(slot.personal and "-" or "")..(rounded==0 and "<1" or tostring(rounded))
   layer.Visible=true;expires=now+STREAK
  end
- function self:Step(now,camera,root,visible,reduced)
+ function numbers:Step(now,camera,root,visible,reduced)
   if expires==0 then return end
   if not visible or not root or not camera then self:Clear();return end
   if now>=expires then self:Clear();return end
@@ -126,6 +126,6 @@ function DamageNumbers.new(gui)
   end
   if now>=expires-STREAK+LIFE then layer.Visible=false end
  end
- return self
+ return numbers
 end
 return DamageNumbers

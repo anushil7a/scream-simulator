@@ -95,7 +95,8 @@ function Shop.Tick()
    timer.label.Text=text
    local active=timer.ready and remaining>0
    timer.label.TextColor3=active and Color3.fromRGB(112,230,174) or soft
-   timer.band.BackgroundColor3=active and Color3.fromRGB(18,42,40) or ink
+   local bandColor=active and Color3.fromRGB(18,42,40) or ink
+   if timer.access then timer.access:Apply(timer.band,0,bandColor) else timer.band.BackgroundColor3=bandColor end
    timer.indicator.BackgroundColor3=active and Color3.fromRGB(112,230,174) or soft
   end
  end
@@ -460,7 +461,7 @@ function Shop.Render(data,ui,action)
   local message=testing and "Test mode · Boosts locked" or permanent and (capped and "Max level" or "Permanent 2× XP")
   local status=ui.label(band,message or shop.ready==true and "Not active" or "Boost status unavailable",UDim2.new(1,-32,1,0),UDim2.fromOffset(20,0),14,soft)
   status.Name="BoostStatusText";status.Font=Enum.Font.GothamBold
-  table.insert(timers,{label=status,band=band,indicator=indicator,message=message,ready=shop.ready==true,ends=ends[item.boost] or 0,serverNow=shop.serverNow or os.time(),received=shop.receivedAt or os.clock()})
+  table.insert(timers,{label=status,band=band,access=ui.access,indicator=indicator,message=message,ready=shop.ready==true,ends=ends[item.boost] or 0,serverNow=shop.serverNow or os.time(),received=shop.receivedAt or os.clock()})
   local y=narrow and 202 or 182
   local count=inventory[item.boost] or 0
   purchaseButton(item,c,false,data,ui,action,UDim2.new(count>0 and .5 or 1,count>0 and -22 or -32,0,44),UDim2.fromOffset(16,y))

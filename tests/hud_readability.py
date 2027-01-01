@@ -32,6 +32,7 @@ local function fixture()
  local controls=setmetatable({},{__index=controlValues,__newindex=function(_,key,value)
   controlValues[key]=value;if key=="Position" then positionWrites+=1 end
  end})
+ local function ownClient()end
  local function refreshQuestObjects()end
 '''
 TAIL = r'''
@@ -59,11 +60,18 @@ end
 CHECKS = r'''
 local function compare(old,current)
  local level,coins=string.match(old.stats.Text,'^LEVEL (.-)    •    (.-) coins$')
- check(level and current.stats.Text=='LEVEL '..level and current.coins.Text==coins..' coins','Exact level/coin values changed')
+ local wallet=coins=='1000000000' and '1,000,000,000' or coins
+ check(level and current.stats.Text=='LEVEL '..level and current.coins.Text==wallet..' coins','Exact level/coin values changed')
  check(old.health.Text==current.health.Text and equal(old.hf.Size,current.hf.Size),'Health authority/fraction/rounding changed')
  check(old.xp.Text==current.xp.Text and equal(old.xf.Size,current.xf.Size),'XP arithmetic/warning precedence changed')
 end
 local old=baseline();local current=fixture()
+do
+ local example=fixture()
+ example.apply({level=41,coins=6100,xp=12450,xpNext=18200,health=100,maxHealth=100},1000)
+ check(example.coins.Text=='6,100 coins' and example.xp.Text=='12,450 / 18,200 XP','Large coin or XP digits were not grouped')
+ check(example.xf.Size.X.Scale==12450/18200,'Formatted XP leaked into fill arithmetic')
+end
 for _,width in ipairs({320,819,820,1920})do
  for _,level in ipairs({1,9,10,79,80,99,100})do
   for _,coins in ipairs({0,7,1000000000})do
@@ -634,7 +642,8 @@ print('PASS',checks,'actual HUD/baseline/data/geometry/passive assertions; mocke
 
 def pieces(source):
     hud = source[source.index('local hud=frame('):source.index('local zone=label(', source.index('local hud=frame('))]
-    progress = source[source.index('local function progressLabel('):source.index('local trackedQuestText=', source.index('local function progressLabel('))]
+    number = 'local function hudNumber(' if 'local function hudNumber(' in source else 'local function progressLabel('
+    progress = source[source.index(number):source.index('local trackedQuestText=', source.index(number))]
     start = source.index(' refreshQuestObjects();stats.Text=')
     xp_update = source.index(' xpText.Text=progressLabel(', start)
     update = source[start:source.index('\n', xp_update)]
@@ -831,7 +840,8 @@ def main():
             ('frame(track,"RecentLoss"', 'frame(hud,"RecentLoss"', 'Recent loss could mask current health'),
             ('if viewport.X>=310 and viewport.X<342 then','if false then','Daily button overlaps the status card'),
             ('health.Size=UDim2.fromOffset(warningX-30,18)', 'health.Size=UDim2.fromOffset(204,18)', 'Health value/track lanes overlap or shrank'),
-            ('coins.Text=data.coins.." coins"', 'coins.Text=math.floor(data.coins/1000).." coins"', 'Exact level/coin values changed'),
+            ('coins.Text=hudNumber(data.coins).." coins"', 'coins.Text=data.coins.." coins"', 'Large coin or XP digits were not grouped'),
+            ('hudNumber(data.xpNext)', 'tostring(data.xpNext)', 'Large coin or XP digits were not grouped'),
             ('data.level>=Config.MaxLevel and 1 or data.xp/data.xpNext', 'data.xp/data.xpNext', 'XP arithmetic/warning precedence changed'),
             ('if data.recoveryWarning and not data.testSession then', 'if false then', 'XP arithmetic/warning precedence changed'),
             ('levelBadge.Interactable=false', 'levelBadge.Interactable=true', 'New header is not passive'),

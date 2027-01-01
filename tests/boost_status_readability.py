@@ -25,6 +25,7 @@ VIEW = r'''
  f.nodes={};f.cards={};f.actions={}
  local function node(class)
   local p={ClassName=class,Activated=signal()}
+  function p:SetAttribute(key,value)self[key]=value end
   if class=="TextButton" then p.Active=true;p.Interactable=true;p.Visible=true end
   table.insert(f.nodes,p);return p
  end
@@ -286,7 +287,7 @@ def main():
             ('received=shop.receivedAt or os.clock()', 'received=os.clock()', 'Reopening the shop restarted the previous packet clock'),
             ('timer.ready and remaining>0', 'timer.ready and remaining>=0', 'Status text paint does not match confirmed state'),
             ('timer.indicator.BackgroundColor3=active and Color3.fromRGB(112,230,174) or soft', 'timer.indicator.BackgroundColor3=soft', 'Status indicator paint does not match confirmed state'),
-            ('timer.band.BackgroundColor3=active and Color3.fromRGB(18,42,40) or ink', 'timer.band.BackgroundColor3=ink', 'Status band paint does not match confirmed state'),
+            ('local bandColor=active and Color3.fromRGB(18,42,40) or ink', 'local bandColor=ink', 'Status band paint does not match confirmed state'),
             ('UDim2.fromOffset(16,16),tint)', 'UDim2.fromOffset(16,16),ink)', 'Multiplier badge lost tint/ink identity'),
             ('narrow and 262 or 242', 'narrow and 244 or 210', 'Boost card height changed'),
             ('band.Interactable=false', 'band.Interactable=true', 'Passive status captured input'),
@@ -296,7 +297,7 @@ def main():
             ('table.clear(timers);table.clear(priceViews)', 'table.clear(priceViews)', 'Clear retained status/price views'),
             ('c.Name=pass.key.."Feature";c.LayoutOrder=10', 'c.Name="Card";c.LayoutOrder=10', 'Pass identity or order changed'),
             ('narrow and 156 or 92', 'narrow and 156 or 120', 'Permanent passes below desktop fold'),
-            ('UDim2.fromOffset(14,100)', 'UDim2.fromOffset(14,90)', 'Pass detail overlaps checkout'),
+            ('UDim2.fromOffset(14,height-56)', 'UDim2.fromOffset(14,height-66)', 'Pass detail overlaps checkout'),
             ('UDim2.fromOffset(14,narrow and 8 or 26)', 'UDim2.fromOffset(34,narrow and 8 or 26)', 'Pass emblem overlaps heading'),
             ('parent.Selectable=not available or focus==parent', 'parent.Selectable=false', 'Pass unreachable or extra focus stop'),
         ]

@@ -171,12 +171,12 @@ function Menu:Layout(width,height)
  local small=hero<105 or w<420
  local large=hero>=122 and w>=590
  local labelWidth=w>=420 and .56 or .9
- self.level.Position=UDim2.new(.05,0,.06,0)
+ self.level.Position=UDim2.fromScale(.05,.06)
  self.levelFit.MaxTextSize=large and 17 or 13
  self.level.Size=UDim2.new(labelWidth,0,0,large and 23 or 19)
- self.song.Position=UDim2.new(.05,0,.31,0);self.songFit.MaxTextSize=small and 17 or large and 30 or 25
+ self.song.Position=UDim2.fromScale(.05,.31);self.songFit.MaxTextSize=small and 17 or large and 30 or 25
  self.song.Size=UDim2.new(labelWidth,0,0,self.songFit.MaxTextSize+4)
- self.next.Position=UDim2.new(.05,0,.60,0);self.nextFit.MaxTextSize=small and 12 or large and 18 or 14
+ self.next.Position=UDim2.fromScale(.05,.60);self.nextFit.MaxTextSize=small and 12 or large and 18 or 14
  self.next.Size=UDim2.new(labelWidth,0,0,self.nextFit.MaxTextSize+4)
  for _,bar in ipairs(self.bars) do bar.Visible=w>=420 end
  for i,row in ipairs(self.cards) do

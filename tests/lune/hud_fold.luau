@@ -138,8 +138,8 @@ local function layout(Fold)
  for _,width in ipairs(widths)do
   position(width)
   local pos,size=hud.Position,hud.Size
-  local health=assert(hud.HealthValue)
-  local bar=assert(hud.HealthTrack)
+  local health=assert(hud.HealthValue,"Missing player health value")
+  local bar=assert(hud.HealthTrack,"Missing player health bar")
   health.Text="18/111"
   bar.Fill.Size=rb.UDim2.fromScale(.16,1)
   local children={"CoinValue","LevelBadge","XPTrack","Experience","AcademyIcon_progress"}
@@ -203,8 +203,8 @@ local function layout(Fold)
    local w,h=hud.Size.X.Offset,hud.Size.Y.Offset
    assert(hud.Position.X.Offset+w<=width/2-18 and h<78,"Compact view obstructed centre aim")
    local line=rect(summary,w,h)
-   assert(inside(line,w,h) and separate(line,rect(fold.warning,w,h)) and fold.warning.Text=="SAVE DELAYED")
-   assert(not alert or separate(line,rect(hud.IncomingBeamHit,w,h)))
+   assert(inside(line,w,h) and separate(line,rect(fold.warning,w,h)) and fold.warning.Text=="SAVE DELAYED","Folded objective obscures the save warning")
+   assert(not alert or separate(line,rect(hud.IncomingBeamHit,w,h)),"Folded objective covers incoming damage")
   end
  end
  assert(#nodes==startCount,"Repeated layout leaked HUD objects")
@@ -222,7 +222,7 @@ local function controls(Fold)
  e.GuiService={};e.modal={};e.devPanel={};e.conversationPanel={}
  local read,toggle
  e.setting=function(key,_,_,get,change)
-  assert(key=="CompactHUDMode")
+  assert(key=="CompactHUDMode","Unexpected HUD setting")
   read,toggle=get,change
  end
  local install=between(client," academy.folded=false"," local Slots=loadClientDependency")
@@ -269,7 +269,7 @@ local function objectives(Fold)
  local mode,distance,step="Follow the markers",17.8,"Ahead left"
  academy.guideSelection={kind="place",id="training"}
  academy.guideTarget={label="Rookie Training"}
- academy.guide={GetStatus=function(_,compact)assert(compact);return mode,distance,"SE",step end}
+ academy.guide={GetStatus=function(_,compact)assert(compact,"Expected a compact guide cue");return mode,distance,"SE",step end}
  local route=label("Train")
  assert(route==step,"Guide should show only the turn")
  step=nil
@@ -337,7 +337,7 @@ end
 -- Capture the shipping width gate and risk precedence, including the
 -- transition to the separate saveNotice card on wider screens.
 local function warningGate(Fold)
- local snippet=between(client,"local function progressLabel(","local trackedQuestText=")
+ local snippet=between(client,"local function hudNumber(","local trackedQuestText=")
   .."return function(nextData,width)\n data=nextData\n local viewport={X=width}\n"
   ..between(client," local progress=progressLabel(viewport.X<820)"," if xpText.Text~=progress")
   ..between(client,"  local risk=data.testSession","\n end").."\nend"
@@ -370,9 +370,9 @@ layout(fold)
 controls(fold)
 warningGate(fold)
 local count=objectives(fold)
-local function control(old,new,run,reason)
+local function control(old,replacement,run,reason)
  local a,b=code:find(old,1,true);assert(a,old)
- local ok,msg=pcall(run,loadFold(code:sub(1,a-1)..new..code:sub(b+1)))
+ local ok,msg=pcall(run,loadFold(code:sub(1,a-1)..replacement..code:sub(b+1)))
  assert(not ok and tostring(msg):find(reason,1,true),"Missing fault detection: "..tostring(msg))
 end
 control("math.ceil(time)","math.floor(time)",objectives,"Timer missing or rounded down")

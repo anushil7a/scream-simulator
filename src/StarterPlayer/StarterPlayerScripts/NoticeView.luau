@@ -12,7 +12,7 @@ function View.new(parent,text)
  local hint=Instance.new("TextLabel");hint.Name="NoticeScrollHint";hint.BackgroundColor3=Color3.fromRGB(48,42,28);hint.BackgroundTransparency=.15;hint.BorderSizePixel=0;hint.Active=false;hint.Selectable=false;hint.Interactable=false;hint.TextColor3=Color3.fromRGB(255,214,128);hint.Font=text.Font;hint.TextSize=12;hint.ZIndex=32;hint.TextWrapped=true;hint.TextYAlignment=Enum.TextYAlignment.Top;hint.Text="Scroll for full notice";hint.Parent=scroll
  local hintCorner=Instance.new("UICorner");hintCorner.Name="NoticeScrollHintCorner";hintCorner.CornerRadius=UDim.new(0,4);hintCorner.Parent=hint
  local hintStroke=Instance.new("UIStroke");hintStroke.Name="NoticeScrollHintStroke";hintStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;hintStroke.Color=GOLD;hintStroke.Thickness=1;hintStroke.Transparency=.65;hintStroke.Parent=hint
- local self=setmetatable({root=root,corner=corner,stroke=stroke,scroll=scroll,text=text,hint=hint,hintCorner=hintCorner,hintStroke=hintStroke,message="",connections={},hover=false,pauseUntil=0,atBottom=false,destroyed=false},View)
+ local self=setmetatable({root=root,normalColor=root.BackgroundColor3,corner=corner,stroke=stroke,scroll=scroll,text=text,hint=hint,hintCorner=hintCorner,hintStroke=hintStroke,message="",connections={},hover=false,pauseUntil=0,atBottom=false,destroyed=false},View)
  local function connect(signal,fn)table.insert(self.connections,signal:Connect(fn))end
  connect(scroll.MouseEnter,function()self.hover=true end);connect(scroll.MouseLeave,function()self.hover=false end)
  connect(scroll.InputBegan,function()self.pauseUntil=os.clock()+1 end)
@@ -38,6 +38,14 @@ local unlocks={
  trainingTier={kicker="NEW TRAINER",accent=Color3.fromRGB(218,176,255)},
  gearReady={kicker="GEAR READY",accent=Color3.fromRGB(255,202,97)},
 }
+local function background(self,alpha,color)
+ if self.access then
+  self.access:Apply(self.root,alpha,color)
+ else
+  self.root.BackgroundTransparency=alpha
+  self.root.BackgroundColor3=color
+ end
+end
 function View:Celebrate(message,layout,now,fresh)
  local kind=self.entry.key
  local style=unlocks[kind]
@@ -69,7 +77,6 @@ function View:Celebrate(message,layout,now,fresh)
    ColorSequenceKeypoint.new(0,Color3.fromRGB(18,52,83)),
    ColorSequenceKeypoint.new(1,Color3.fromRGB(11,23,48))})
   self.wash.Parent=self.root
-  self.normalColor=self.root.BackgroundColor3
  end
  if fresh then
   self.revealAt=now
@@ -87,7 +94,7 @@ function View:Celebrate(message,layout,now,fresh)
  self.lastWidth,self.lastX,self.lastY,self.lastHeight=width,layout.x,layout.y,layout.height
  self.root.Size=UDim2.fromOffset(width,layout.height)
  self.root.Position=UDim2.fromOffset(layout.x+math.floor((layout.width-width)/2),layout.y)
- self.root.BackgroundColor3=Color3.fromRGB(255,255,255);self.root.BackgroundTransparency=0
+ background(self,0,Color3.fromRGB(255,255,255))
  self.stroke.Color=beam and Color3.fromRGB(255,214,83) or style.accent;self.stroke.Thickness=2;self.stroke.Transparency=.08
  self.wash.Enabled=true;self.scroll.Visible=false
  self.banner.Visible=true;self.banner.TextScaled=true
@@ -141,7 +148,7 @@ function View:Update(message,layout,visible,now,textSize,entry,gamepad)
  end
  if self.banner and self.banner.Visible then
   self.banner.Visible=false;self.subtitle.Visible=false;self.action.Visible=false;self.wash.Enabled=false;self.scroll.Visible=true
-  self.root.BackgroundColor3=self.normalColor;self.root.BackgroundTransparency=.08
+  background(self,.08,self.normalColor)
   self.stroke.Color=GOLD;self.stroke.Thickness=1;self.stroke.Transparency=.55
  end
  if self.gamepad~=(gamepad==true) then

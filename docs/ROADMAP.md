@@ -1,8 +1,16 @@
 # Scream Evolution development roadmap
 
+### Step 2 · Local HUD and onboarding review
+
+[Local rehearsal](../rehearsal/pair.json) `55c4829d8093` shows timed XP and coin boosts during Overworld play. It groups large wallet and XP values and eases bar updates unless motion is reduced. Background preferences now cover the HUD, notices, Store, Records, Daily and Arcade surfaces. The standalone first-beam guide points to Rookie Training.
+
+Independent review caught collisions with the boss card and voice meter, short windows with no first-choice row, stale contrast on live panels and unnecessary shortcut layout during notices. After fixes, 22 offline layouts and 108 notice controls passed. The local build passed 30 synthetic and 191 mocked suites, compiled 155 scripts and built the review fixtures. Lune passed 47 suites and 48 with the verified pair. Selene found no errors in 11 edited Luau files. In disposable Studio copies, synthetic states exercised countdowns, expiry, Hall suppression, menu transitions and motion. Desktop, two landscape phone presets, a tablet and the Xbox preset showed no pill overlaps in the sampled HUD states.
+
+Next, review the local diff and verify readability with actual phone and controller users. The rehearsal has no live purchases. The large Client exceeds the default Luau LSP analysis limit on both the baseline and this revision. Recheck with `--flag=LuauSolverConstraintLimit=2000000` for this invocation only.
+
 ### Map10 and Resonance Hall · Local map review
 
-[Rehearsal pair](../rehearsal/pair.json) `6c7dac36b8e3` replaces five yellow quest blocks with two timing flags and three café trays. The Overworld adds four curved fountain streams, coast trim and an afternoon sky. The Hall has a twilight sky and a persistent floor, perimeter and entry deck. Review caught a duplicate timing post, bright shore patches, a partial Amphitheatre outline and static streams. The revised pair passed independent code and Overworld visual review.
+Rehearsal pair `6c7dac36b8e3` replaces five yellow quest blocks with two timing flags and three café trays. The Overworld adds four curved fountain streams, coast trim and an afternoon sky. The Hall has a twilight sky and a persistent floor, perimeter and entry deck. Review caught a duplicate timing post, bright shore patches, a partial Amphitheatre outline and static streams. The revised pair passed independent code and Overworld visual review.
 
 Local Studio kept all 153 skyline parts at a 686-stud view of the Amphitheatre. Six regional checks, three boardwalk clearance sweeps, the 15-piece Hall shell and three Hall walks passed. The countdown preview used synthetic state. Next, review this local diff and check fast travel and duels under streaming pressure on physical devices. Hosted validation and release remain separate.
 

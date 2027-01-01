@@ -9,6 +9,7 @@ local dim=Color3.fromRGB(32,53,85)
 local amber=Color3.fromRGB(255,210,108)
 local pages={{"Controls","Input"},{"Audio","Audio"},{"HUD","HUD"},{"Access","Access"}}
 local category={AudioSettings="Audio",DisplaySettings="HUD",AccessSettings="Access",ReadingExample="Access"}
+local companionScreens={"BossParty","ScreamAim"}
 
 function Access.Next(value,choices)
  local i=table.find(choices,value)
@@ -69,11 +70,14 @@ function Access.new(gui,player,service,input,connect,invalidated,refitTabs)
    if not self.dead and child.Parent and self:Owns(child) then self:Apply(child) end
   end)
  end
- local function forget(child) self.styles[child]=nil end
+ local function forget(child)
+  -- The aim readout moves between two owned screens without changing its style.
+  if child.Name~="TargetReadout" then self.styles[child]=nil end
+ end
  connect(gui.DescendantAdded,consider)
  connect(gui.DescendantRemoving,forget)
  local function watch(screen)
-  if screen.Name~="BossParty" or not screen:IsA("ScreenGui") then return end
+  if not table.find(companionScreens,screen.Name) or not screen:IsA("ScreenGui") then return end
   connect(screen.DescendantAdded,consider)
   connect(screen.DescendantRemoving,forget)
   for _,child in screen:GetDescendants() do consider(child) end
@@ -87,17 +91,28 @@ end
 function Access:Owns(child)
  if child:IsDescendantOf(self.gui) then return true end
  local layer=child:FindFirstAncestorOfClass("ScreenGui")
- return layer~=nil and layer.Name=="BossParty" and layer.Parent==self.player.PlayerGui
+ return layer~=nil and layer.Parent==self.player.PlayerGui
+  and (layer.Name=="BossParty" or (layer.Name=="ScreamAim"
+   and (child.Name=="ConfirmedDamage" or child.Name=="TargetReadout")))
 end
 
 -- Only named backplates and cards. Never turn a transparent gesture surface,
 -- colored damage meter, illustration or invisible focus target into a panel.
-local plates={Menu=true,Card=true,CompactHUD=true,Panel=true,AudioSettings=true,InputSettings=true,
+local plates={Menu=true,Card=true,CompactHUD=true,BoostPill=true,Panel=true,AudioSettings=true,InputSettings=true,
  DisplaySettings=true,AccessSettings=true,InputMode=true,InputCheck=true,Conversation=true,
- BossParty=true,BeamStudio=true,TestPanel=true,QuestTracker=true,SettingsPages=true,ReadingExample=true}
-function Access:Apply(obj)
+ BossParty=true,BeamStudio=true,TestPanel=true,QuestTracker=true,SettingsPages=true,ReadingExample=true,
+ GamepadKeys=true,NoticeViewport=true,NoticeScrollHint=true,DailyBoard=true,ArcadeBoard=true,
+ ZoneStatus=true,SaveNotice=true,SelectedGuide=true,MicPower=true,FoldHandle=true,ConfirmedDamage=true,
+ TargetReadout=true,RecallVerdict=true,Verdict1=true,Verdict2=true,Verdict3=true,Verdict4=true,
+ BoostStatus=true,GearComparison=true,Roster=true}
+function Access:Apply(obj,alpha,color)
  local text=obj:IsA("TextLabel") or obj:IsA("TextButton")
- local plate=plates[obj.Name] and obj:IsA("Frame")
+ local parent=obj.Parent and obj.Parent.Name
+ local plate=(text or obj:IsA("Frame") or obj:IsA("ScrollingFrame"))
+  and (plates[obj.Name] or obj:GetAttribute("AccessBackplate")==true
+   or (parent=="Backstage" and (obj.Name=="Progress" or obj:IsA("TextButton")))
+   or (parent=="ArcadeLobby" and obj:IsA("TextButton"))
+   or (parent=="Roster" and obj:IsA("Frame")))
  if not text and not plate then return end
  local style=self.styles[obj]
  if not style then
@@ -105,9 +120,11 @@ function Access:Apply(obj)
   if text then style.text=obj.TextSize;style.ink=obj.TextColor3 end
   self.styles[obj]=style
  end
- if plate and style.alpha<1 then
+ if plate and alpha~=nil then style.alpha=alpha;style.color=color end
+ if plate and (style.alpha<1 or alpha~=nil) then
+  style.plate=true
   obj.BackgroundTransparency=Access.Transparency(self.contrast and "Solid" or self.background,style.alpha,self.system)
-  obj.BackgroundColor3=self.contrast and ink or style.color
+  obj.BackgroundColor3=self.contrast and style.alpha<1 and ink or style.color
  end
  if not text then return end
  -- Preserve state colors on buttons, meters and transient status text.
@@ -150,8 +167,10 @@ function Access:Refresh()
  self.large=known and (size=="Large" or size=="Larger" or size=="Largest") or false
  for _,obj in self.gui:GetDescendants() do self:Apply(obj) end
  if self.refitTabs then self.refitTabs() end
- local party=self.player.PlayerGui:FindFirstChild("BossParty")
- if party then for _,obj in party:GetDescendants() do self:Apply(obj) end end
+ for _,name in companionScreens do
+  local screen=self.player.PlayerGui:FindFirstChild(name)
+  if screen then for _,obj in screen:GetDescendants() do if self:Owns(obj) then self:Apply(obj) end end end
+ end
 end
 
 function Access:Destroy()
@@ -160,7 +179,7 @@ function Access:Destroy()
  for obj,style in self.styles do
   if obj.Parent and not obj:IsDescendantOf(self.gui) then
    if style.replaced and obj.TextColor3==paper then obj.TextColor3=style.ink end
-   if not style.ink then
+   if style.plate then
     if obj.BackgroundColor3==ink then obj.BackgroundColor3=style.color end
     if obj.BackgroundTransparency==Access.Transparency(self.contrast and "Solid" or self.background,style.alpha,self.system) then
      obj.BackgroundTransparency=style.alpha
@@ -206,7 +225,7 @@ end
 function Access:Mode(card,button,label,controls,switch)
  local row=card(90);row.Name="InputMode"
  local held=controls.holdSelected==true
- for i,key in {"Hold","Mic"} do
+ for i,_ in {"Hold","Mic"} do
   local active=(i==1)==held
   local control=button(row,i==1 and "HoldPvEPreference" or "MicPreference",
    (active and "✓  " or "")..(i==1 and "HOLD" or "MIC"),UDim2.new(.5,-14,0,44),UDim2.new((i-1)*.5,i==1 and 10 or 4,0,9),
@@ -234,7 +253,7 @@ function Access:Example(card,label,frame,width)
  signal.BackgroundTransparency=1
  for i,h in {6,13,24,36,17,9,14,28,47,34,19,12,23,12,5} do
   local mark=frame(signal,"Band",UDim2.fromOffset(math.max(2,math.floor(w/31)),h),
-   UDim2.new((i-.5)/15,0,.5,0),i>=9 and amber or ice)
+   UDim2.fromScale((i-.5)/15,.5),i>=9 and amber or ice)
   mark.AnchorPoint=Vector2.new(.5,.5);mark.Rotation=12
  end
 end
