@@ -141,7 +141,13 @@ function Audio.new()
    if accentOwner==handle then dropAccent() end
    live-=1
    handle.sound:Stop()
-   if handle.cached then handle.cached.busy=false;handle.sound.Volume=0
+   if handle.cached then
+    handle.sound.Volume=0
+    if handle.anchor then
+     handle.sound.Parent=SoundService
+     handle.anchor:Destroy()
+    end
+    handle.cached.busy=false
    elseif handle.anchor then handle.anchor:Destroy() else handle.sound:Destroy() end
   end)
  local destroy=mix.Destroy

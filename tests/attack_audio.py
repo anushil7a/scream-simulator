@@ -25,8 +25,16 @@ local Instance={new=function(class)
  table.insert(nodes,node);return node
 end}
 local soundService={};local workspace={}
+local task,content
+local queued,preloads={},{}
+local function enablePreloads()
+ task={spawn=function(callback)table.insert(queued,callback) end}
+ content={PreloadAsync=function(_,sounds)table.insert(preloads,sounds) end}
+end
 local game={GetService=function(_,name)
  if name=="SoundService" then return soundService end
+ if name=="ContentProvider" and content then return content end
+ assert(name=="ReplicatedStorage")
  return {
   WaitForChild=function(_,child)
    assert(child=="Shared")
@@ -469,6 +477,35 @@ do
 end
 print("PASS "..checks.." actual attack audio adapter checks with mocked instances")
 '''
+prepared_preload_checks = r'''
+end)()
+enablePreloads()
+local mixer=Audio.new()
+mixer:PrepareLocal(10,10)
+local equipped=nodes[#nodes]
+mixer:PrepareLocal(10,20)
+local released=nodes[#nodes]
+mixer:PrepareLocal(10,nil)
+mixer:PrepareLocal(10,20)
+local preview=nodes[#nodes]
+mixer:PrepareLocal(10,20)
+mixer:SetLevel("LOW")
+assert(released.destroyed and #queued==3 and #preloads==0,"Expected deferred preload once per new prepared cue")
+for _,callback in queued do callback() end
+assert(#preloads==2 and #preloads[1]==1 and preloads[1][1]==equipped
+ and #preloads[2]==1 and preloads[2][1]==preview,"Released cue was preloaded or live cue was omitted")
+table.clear(queued)
+mixer:PrepareLocal(10,30)
+local pending=nodes[#nodes]
+assert(#queued==1,"Changing preview did not queue a preload")
+mixer:Destroy()
+queued[1]()
+assert(pending.destroyed and #preloads==2,"Destroyed mixer preloaded a cue")
+for _,sound in {equipped,released,preview,pending} do
+ assert(sound.Name=="PreparedBeamCue" and sound.plays==0 and sound.Volume==0,"Preload played a prepared cue")
+end
+print("PASS held beam preload is deferred, skips released cues, and runs once per retained sound")
+'''
 mix = (root/'src/StarterPlayer/StarterPlayerScripts/BeamAudioMix.luau').read_text()
 client = (root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 clip_branch = client[client.index(' if kind=="SustainedBeam" then'):client.index(' local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root or (root.Position-pos).Magnitude>180 then return end')]
@@ -489,6 +526,9 @@ def run(mixer_source, clip=clip_call, audio_source=source, prepare_client=capabi
 
 result = run(mix)
 assert result.returncode == 0, result.stderr
+print(result.stdout.strip())
+result=run(mix,cases=prepared_preload_checks)
+assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 accent_source=(root/'src/StarterPlayer/StarterPlayerScripts/BeamAccents.luau').read_text()
 accent_source=accent_source.replace('require(script.Parent:WaitForChild("CombatAudioPosition"))',
@@ -661,9 +701,19 @@ end
 '''
 bank_tests=r'''
 end)()
+enablePreloads()
 local beam={enabled=true,level="NORMAL"}
 local gameMix={enabled=true}
 local fx=Audio.new(beam,gameMix)
+assert(#queued==1 and #preloads==0,"Expected one deferred launch preload")
+queued[1]()
+assert(#preloads==1 and #preloads[1]==11,"Expected all prepared beam accents in one preload")
+local loaded={}
+for _,sound in preloads[1] do
+ assert(sound.Name=="PreparedBeamAccent" and sound.Parent==soundService and sound.plays==0
+  and sound.Volume==0 and not loaded[sound],"Unexpected sound or playback in launch preload")
+ loaded[sound]=true
+end
 local function step(t)
  fx:Step(t)
  local audible,total=0,0
@@ -676,6 +726,7 @@ end
 for i=0,10 do
  local level=math.max(1,i*10)
  local source=fx.samples[level]
+ assert(loaded[source],"A prepared beam accent was not preloaded")
  assert(source.SoundId==string.format("rbxassetid://9000%03d",level),"Incorrect beam key")
  assert(source.Parent==soundService and source.Volume==0 and source.plays==0)
  source.TimeLength=.32+.05*i
@@ -735,7 +786,12 @@ fx:Destroy()
 for _,obj in nodes do
  if obj.class=="Part" or obj.class=="Sound" then assert(obj.destroyed and not obj.IsPlaying,"Leaked prepared launch") end
 end
-print("PASS 11 original beam keys, release tails, denials, cold fallback, shared budget, speech, warning, mute and teardown")
+local cancelled=Audio.new(beam,gameMix)
+assert(#queued==2,"Expected a deferred preload for a new accent pool")
+cancelled:Destroy()
+queued[2]()
+assert(#preloads==1,"Destroyed accent pool ran its preload")
+print("PASS 11 original beam keys, deferred preload and teardown, release tails, denials, cold fallback, shared budget, speech, warning and mute")
 '''
 result=run(mix,audio_source=bank_env+accent_source,cases=bank_tests)
 assert result.returncode==0,result.stderr
@@ -1030,6 +1086,11 @@ result=run(mix,cases=contour_checks)
 assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 if '--negative-controls' in sys.argv:
+    result=run(mix,audio_source=source.replace(' or prepared[asset]~=sound',''),cases=prepared_preload_checks)
+    assert result.returncode and 'Released cue was preloaded or live cue was omitted' in result.stderr,result.stderr
+    result=run(mix,audio_source=bank_env+accent_source.replace('    if self.destroyed then return end\n',''),cases=bank_tests)
+    assert result.returncode and 'Destroyed accent pool ran its preload' in result.stderr,result.stderr
+    print('PASS 2 prepared beam preload lifecycle negative controls')
     for old,new,error in (
         ('old and old.sequence==sequence','false','Pulse replayed an onset'),
         ('distance<=RANGE','distance<=100','Distant cast played late'),

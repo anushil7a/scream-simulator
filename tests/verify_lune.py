@@ -26,7 +26,7 @@ SUITES = (
     "water_contact", "astral_retry", "boss_mastery", "coastal_activities", "coastal_detail", "hall_lanes", "hold_pve",
     "journey", "sound_check", "hall_duels", "interface_access", "route_board", "mastery_adapter",
     "boss_animation", "cast_expression", "lighting", "combat_accents", "movement_accents", "level_accents",
-    "sfx_confirmation", "player_records", "records_view",
+    "sfx_confirmation", "haptic_feedback", "player_records", "records_view",
     "arcade_rules", "arcade_ui", "arcade_service", "arcade_audio", "arcade_controller",
 )
 PVP = "pvp_pair_balance"

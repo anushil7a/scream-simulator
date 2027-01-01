@@ -204,6 +204,14 @@ function Audio.new()
   -- Keep the loaded content referenced between casts without starting playback.
   local sound=Instance.new("Sound");sound.Name="PreparedBeamCue";sound.Volume=0;sound.SoundId=asset
   sound.Parent=SoundService;prepared[asset]=sound
+  local ok,content=pcall(function() return game:GetService("ContentProvider") end)
+  if ok and content and type(content.PreloadAsync)=="function"
+   and type(task)=="table" and type(task.spawn)=="function" then
+   task.spawn(function()
+    if mix.destroyed or prepared[asset]~=sound then return end
+    pcall(function() content:PreloadAsync({sound}) end)
+   end)
+  end
  end
  local function refreshPrepared(enabled)
   local equipped=enabled and equippedAsset

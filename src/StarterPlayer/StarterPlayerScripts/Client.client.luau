@@ -122,49 +122,6 @@ local gameplayAudioSettings=loadClientDependency(RS.Shared,"GameplayAudioConfig"
 
 connectClient(p.CharacterRemoving,function() gameplayAudio:Clear() end)
 ownClient(function() p:SetAttribute("TrainingAudioWarning",nil) end)
-local function cueContext()
- local enabled=gameplayAudio.enabled==true
- local voice=not mic.ready or mic.power>.12 -- unknown microphone state uses the conservative duck
- local speaking=mic.ready==true and mic.power>.12
- if gameplayAudio.musicVoice~=speaking then gameplayAudio.musicVoice=speaking;p:SetAttribute("MusicVoiceActive",speaking) end
- local suppressed=mic.phase~=nil -- quiet/voice calibration; spectators without a mic can hear
- if gameplayAudio.bossEnabled~=enabled then gameplayAudio.bossEnabled=enabled;p:SetAttribute("BossAudioEnabled",enabled) end
- if gameplayAudio.bossVoice~=voice then gameplayAudio.bossVoice=voice;p:SetAttribute("BossAudioVoiceActive",voice) end
- if gameplayAudio.bossSuppressed~=suppressed then gameplayAudio.bossSuppressed=suppressed;p:SetAttribute("BossAudioSuppressed",suppressed) end
- local training=enabled and gameplayAudio.trainingThreat==true
- if training~=(gameplayAudio.trainingCue==true) then
-  gameplayAudio.trainingCue=training
-  p:SetAttribute("TrainingAudioWarning",training or nil)
- end
- local warning=p:GetAttribute("BossCombatHint") or p:GetAttribute("ArenaBossCombatHint")
- gameplayAudio:SetContext(speaking,suppressed,not mic.ready,enabled and (warning~=nil or training),p:GetAttribute("HoldPvESelected")==true)
-end
-local function playGameplayCue(kind,position)
- cueContext()
- if position then
-  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-  if not root or (root.Position-position).Magnitude>gameplayAudioSettings.Range then return end
- end
- gameplayAudio:Play(kind,os.clock(),position)
-end
--- Attribute edges report accepted changes, not button requests or sprint renewals.
-connectClient(p:GetAttributeChangedSignal("Sprinting"),function()
- if p:GetAttribute("Sprinting")==true then playGameplayCue("Sprint") end
-end)
-for _,attribute in {"TestFlight","EchoBoardRiding"} do
- local active=p:GetAttribute(attribute)==true
- connectClient(p:GetAttributeChangedSignal(attribute),function()
-  local nextActive=p:GetAttribute(attribute)==true
-  if active==nextActive then return end
-  active=nextActive
-  if p.Character then
-   if attribute=="EchoBoardRiding" then playGameplayCue(active and "BoardMount" or "BoardStow")
-   else playGameplayCue(active and "Takeoff" or "Touchdown") end
-  end
- end)
-end
-
-
 local ShopUI=loadClientDependency(script.Parent,"ShopUI");if not clientCheckpoint() then return end
 local shopUsed=false
 local function clearShop()
@@ -371,6 +328,56 @@ function academy.layoutTab(button,icon,padding,width)
  icon.Position=UDim2.new(0,(width-total)/2,0.5,-10)
 end
 local top=frame(gui,"Navigation",UDim2.fromOffset(250,40),UDim2.fromOffset(14,12));top.BackgroundTransparency=1
+local windowFocused=true
+function academy.hapticsBlocked()
+ local pending=academy.pendingSettings and academy.pendingSettings.reducedShake
+ return data.settings.reducedShake or platformReducedMotion or not windowFocused
+  or (pending~=nil and pending.value and pending.session==data.testSession and os.clock()<pending.untilAt)
+end
+local function cueContext()
+ local enabled=gameplayAudio.enabled==true
+ local voice=not mic.ready or mic.power>.12 -- unknown microphone state uses the conservative duck
+ local speaking=mic.ready==true and mic.power>.12
+ if gameplayAudio.musicVoice~=speaking then gameplayAudio.musicVoice=speaking;p:SetAttribute("MusicVoiceActive",speaking) end
+ local suppressed=mic.phase~=nil -- quiet/voice calibration; spectators without a mic can hear
+ if gameplayAudio.bossEnabled~=enabled then gameplayAudio.bossEnabled=enabled;p:SetAttribute("BossAudioEnabled",enabled) end
+ if gameplayAudio.bossVoice~=voice then gameplayAudio.bossVoice=voice;p:SetAttribute("BossAudioVoiceActive",voice) end
+ if gameplayAudio.bossSuppressed~=suppressed then gameplayAudio.bossSuppressed=suppressed;p:SetAttribute("BossAudioSuppressed",suppressed) end
+ local training=enabled and gameplayAudio.trainingThreat==true
+ if training~=(gameplayAudio.trainingCue==true) then
+  gameplayAudio.trainingCue=training
+  p:SetAttribute("TrainingAudioWarning",training or nil)
+ end
+ local warning=p:GetAttribute("BossCombatHint") or p:GetAttribute("ArenaBossCombatHint")
+ gameplayAudio:SetContext(speaking,suppressed,not mic.ready,enabled and (warning~=nil or training),p:GetAttribute("HoldPvESelected")==true)
+end
+local function playGameplayCue(kind,position)
+ cueContext()
+ if position then
+  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+  if not root or (root.Position-position).Magnitude>gameplayAudioSettings.Range then return end
+ end
+ gameplayAudio:Play(kind,os.clock(),position)
+ if not position and academy.haptics then
+  academy.haptics:Pulse(kind,os.clock(),academy.hapticsBlocked())
+ end
+end
+-- Attribute edges report accepted changes, not button requests or sprint renewals.
+connectClient(p:GetAttributeChangedSignal("Sprinting"),function()
+ if p:GetAttribute("Sprinting")==true then playGameplayCue("Sprint") end
+end)
+for _,attribute in {"TestFlight","EchoBoardRiding"} do
+ local active=p:GetAttribute(attribute)==true
+ connectClient(p:GetAttributeChangedSignal(attribute),function()
+  local nextActive=p:GetAttribute(attribute)==true
+  if active==nextActive then return end
+  active=nextActive
+  if p.Character then
+   if attribute=="EchoBoardRiding" then playGameplayCue(active and "BoardMount" or "BoardStow")
+   else playGameplayCue(active and "Takeoff" or "Touchdown") end
+  end
+ end)
+end
 local modal=frame(gui,"Menu",UDim2.fromOffset(720,520),UDim2.fromScale(.5,.5));modal.AnchorPoint=Vector2.new(.5,0);modal.ZIndex=10;modal.Visible=false
 do
  local menuEdge=Instance.new("UIStroke");menuEdge.Color=Color3.fromRGB(101,159,241);menuEdge.Transparency=.26;menuEdge.Thickness=2;menuEdge.Parent=modal
@@ -885,7 +892,6 @@ do
  connectClient(remotes.ChildAdded,bind)
  local remote=remotes:FindFirstChild("DamageSummary");if remote then bind(remote) end
 end
-local windowFocused=true
 local function cancelCapture()
  if sustainedControl then sustainedControl:Cancel();return end
  captureSource=nil;mic:Cancel();action:FireServer("CancelCast")
@@ -1304,6 +1310,10 @@ do
   buttonFeedback.responses=FestivalButtons.Responses(gui,buttonFeedback,modal,title,coins,castButton,stats,noticeView)
  end
  ownClient(function() buttonFeedback.menu:Destroy() end);if not clientCheckpoint() then return end
+ local Haptics=loadClientDependency(script.Parent,"HapticFeedback");if not clientCheckpoint() then return end
+ academy.haptics=Haptics.new()
+ ownClient(function() academy.haptics:Destroy() end);if not clientCheckpoint() then return end
+ connectClient(p.CharacterRemoving,function() if academy.haptics then academy.haptics:Stop() end end)
 do
  local FestivalMenu=loadClientDependency(script.Parent,"FestivalMenu");if not clientCheckpoint() then return end
  academy.deck=FestivalMenu.new(modal,button,toggleTab,Config.ResonanceLayout~=nil)
@@ -4887,6 +4897,7 @@ render=function()
     task.delay(1.5,settle)
    end
    pending.value=value;pending.session=data.testSession;pending.untilAt=os.clock()+1.5
+   if key=="reducedShake" and value and academy.haptics then academy.haptics:Stop() end
    action:FireServer("SetSettings",{[key]=value})
   end
   if not Config.ResonanceLayout then
@@ -5446,6 +5457,10 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
  local cueTime=os.clock()
  if buttonFeedback and buttonFeedback.responses then buttonFeedback.responses:Observe(data,nextData,cueTime) end
  local levelCuePlayed=gameplayAudio:ObserveLevel(nextData.level,nextData.testSession,cueTime)
+ if levelCuePlayed and academy.haptics then
+  local kind=math.floor(nextData.level/10)>math.floor((data.level or 1)/10) and "BeamUnlock" or "LevelUp"
+  academy.haptics:Pulse(kind,cueTime,academy.hapticsBlocked() or nextData.settings.reducedShake)
+ end
  if nextData.messageKey=="bossReceipt" then
   if academy.bossReward then academy.bossReward:Observe(nextData,cueTime,levelCuePlayed) end
  else
@@ -5769,7 +5784,11 @@ if academy.partyWorld then
  academy.partyGuide();academy.partySignal()
  partyVisibility();partyInvites()
 end
-connectClient(UIS.WindowFocusReleased,function() windowFocused=false;suspendGameplay() end)
+connectClient(UIS.WindowFocusReleased,function()
+ windowFocused=false
+ if academy.haptics then academy.haptics:Stop() end
+ suspendGameplay()
+end)
 connectClient(GuiService.MenuOpened,suspendGameplay)
 connectClient(p:GetAttributeChangedSignal("TestFlight"),function()
  if p:GetAttribute("TestFlight")~=true then
@@ -5779,6 +5798,7 @@ connectClient(p:GetAttributeChangedSignal("TestFlight"),function()
  elseif captureSource then cancelCapture() end
 end)
 connectClient(UIS.GamepadDisconnected,function(inputType)
+ if academy.haptics and inputType==Enum.UserInputType.Gamepad1 then academy.haptics:Stop() end
  if sustainedControl and sustainedControl.holdSelected then
   local source=sustainedControl.attack and sustainedControl.attack.holdSource
   if typeof(source)=="Instance" and source.UserInputType==inputType then sustainedControl:ReleaseHold(source)
@@ -6355,6 +6375,7 @@ for _,signal in ipairs({p:GetAttributeChangedSignal("StagedDailySignalDay"),p:Ge
  connectClient(signal,function() if modal.Visible and selected=="Rewards" then render() end end)
 end
 connectClient(Run.RenderStepped,function(dt)
+ if academy.haptics then academy.haptics:Step(os.clock(),academy.hapticsBlocked()) end
  if modal.Visible and selected=="Rewards" and academy.dailyRenderedDay~=math.floor(workspace:GetServerTimeNow()/86400) then render() end
  local eligibilityHint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint(true)
  if academy.muteNoticePending and not inputMuted then

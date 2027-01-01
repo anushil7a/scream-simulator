@@ -179,8 +179,21 @@ local function render(v,now,gain)
 end
 function Accents.new(beam,gameplay)
  -- Three positional voices shared by all casts and one reserved feedback cue.
- return setmetatable({beam=beam,gameplay=gameplay,voices={voice(),voice(),voice()},
+ local self=setmetatable({beam=beam,gameplay=gameplay,voices={voice(),voice(),voice()},
   feedback=voice(true),seen={},interruptions={},samples=prepare()},Accents)
+ if next(self.samples) then
+  local ok,content=pcall(function() return game:GetService("ContentProvider") end)
+  if ok and content and type(content.PreloadAsync)=="function"
+   and type(task)=="table" and type(task.spawn)=="function" then
+   local preload={}
+   for _,sound in self.samples do table.insert(preload,sound) end
+   task.spawn(function()
+    if self.destroyed then return end
+    pcall(function() content:PreloadAsync(preload) end)
+   end)
+  end
+ end
+ return self
 end
 function Accents:Pulse(id,now,pos,localCast,level,distance,sequence)
  if self.destroyed or not id or type(sequence)~="number" or type(level)~="number"

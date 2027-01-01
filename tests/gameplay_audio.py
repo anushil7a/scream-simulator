@@ -322,6 +322,31 @@ local interruptedBank=Audio.new()
 duringLoad=function()interruptedBank:Destroy()end
 loadJobs()
 check(not interruptedBank:Play("Rise",202),"Destroyed bank revived")
+local spatialKeys=table.clone(settings.BankKeys)
+spatialKeys.Dodge="dodge"
+settings.BankKeys=spatialKeys
+local spatial=Audio.new()
+loadJobs()
+check(spatial:Play("Dodge",210,42),"Cached spatial dodge unavailable")
+local first=spatial.entries[1].handle
+local pooled=first.sound
+check(first.cached and pooled.SoundId==bank.dodge and pooled.Parent==first.anchor and pooled.plays==1,
+ "Spatial dodge did not play the prepared sound")
+local destroyAnchor=first.anchor.Destroy
+function first.anchor:Destroy()
+ check(pooled.Parent==soundService,"Cached sound still belonged to the anchor during destruction")
+ destroyAnchor(self)
+end
+spatial:Step(211,1)
+check(first.anchor.destroys==1 and pooled.Parent==soundService and pooled.destroys==0
+ and pooled.Volume==0 and not pooled.playing,"Cached spatial dodge leaked its anchor or lost its sound")
+check(spatial:Play("Dodge",212,43),"Recycled spatial dodge unavailable")
+local second=spatial.entries[1].handle
+check(second.cached and second.sound==pooled and second.anchor~=first.anchor and second.anchor.Position==43
+ and pooled.Parent==second.anchor and pooled.plays==2,"Spatial dodge did not reuse its prepared sound")
+spatial:Destroy()
+check(first.anchor.destroys==1 and second.anchor.destroys==1 and pooled.destroys==1,
+ "Teardown did not release the active anchor and pooled sound once")
 for _,node in nodes do
  if node.class=="Sound" then check(not node.playing,"Playback escaped cleanup") end
 end

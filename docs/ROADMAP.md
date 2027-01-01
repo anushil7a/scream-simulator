@@ -1,8 +1,14 @@
 # Scream Evolution development roadmap
 
+### Step 4 · Local audio and controller feedback
+
+[Local rehearsal](../rehearsal/pair.json) `e9e67d978106` preloads beam and menu samples and returns cached spatial sounds to SoundService before removing their anchors. Eight local controller cues follow confirmed combat and progression events. Reduced effects, platform motion preferences and focus loss block vibration.
+
+Independent review caught two edge cases. Opting into reduced effects now stops vibration while confirmation is pending, and teardown retries a failed stop without letting an old timer cut off a replacement cue. In both disposable Studio worlds, 11 beam accents and three menu samples loaded without starting. A temporary spatial Dodge assignment reused one sound across two anchors and released both. Synthetic Hall events verified priority and blocked unlocks with a mock motor. The local build passed 30 synthetic and 191 mocked suites, compiled all 156 scripts and built the review fixtures. Lune passed 48 suites and 49 with the verified pair. Next, check actual gamepad feel, cold-client audio timing and voice masking on hardware before release.
+
 ### Step 3 · Beam readability and graphics quality
 
-[Local rehearsal](../rehearsal/pair.json) `d418e3f8ca1b` keeps only the live beam columns. In isolated Studio Play, retained StarterBeam emitters fell from 18 to zero. FireBeam fell from 36 to nine. Their combined enabled rate rose from 15 to 51.67 particles per second. Two emitters retain lower authored rates. All 17 dodge fade steps appeared in Studio. Reduced motion keeps the Break cue and skips debris.
+Local rehearsal `d418e3f8ca1b` keeps only the live beam columns. In isolated Studio Play, retained StarterBeam emitters fell from 18 to zero. FireBeam fell from 36 to nine. Their combined enabled rate rose from 15 to 51.67 particles per second. Two emitters retain lower authored rates. All 17 dodge fade steps appeared in Studio. Reduced motion keeps the Break cue and skips debris.
 
 Explicit graphics levels 1–3 reduce remote secondary effects, hide remote 3D VIP crowns, halve cosmetic animation cadence and shorten the portal animation range. Local beam detail, VIP titles and the 30 Hz beam loop remain intact. Independent review covered the code and matched level-50 views. Verification passed 30 synthetic and 191 mocked suites, compiled 155 scripts and built the review fixtures. Lune passed 47 suites and 48 with the verified pair. Selene found zero errors. Four Luau LSP diagnostics in BeamVisuals and PassEnergy also reproduce on the baseline. Low-quality transitions used simulated inputs. Next, compare two real clients near a portal and a boss on a lower-end phone at Automatic, 3 and 4 before claiming device performance gains.
 

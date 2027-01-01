@@ -3,21 +3,21 @@
   "universeId": 0,
   "rootPlaceId": 0,
   "persistentProfiles": false,
-  "sourceSha256": "d418e3f8ca1b8decf2a84a56ae23beafd011d8c3faffd778d8291286d476d662",
+  "sourceSha256": "e9e67d97810601ceed80a0d644cd5bac62ac4a8d96719846c4493f075011a096",
   "places": [
     {
       "role": "Hall",
       "file": "ResonanceHall-LocalRehearsal.rbxl",
       "placeId": 0,
       "destinationPlaceId": 0,
-      "sha256": "be57ff59f07895a9e6d36cdc2e894c8df8f2739316aee2e8c688f7b51e6cce06"
+      "sha256": "1d335646eca519bb764ab59c8802e6df90bd5b2781a0f3f1f3d461a94541125c"
     },
     {
       "role": "Overworld",
       "file": "MasterOverworld-LocalRehearsal.rbxl",
       "placeId": 0,
       "destinationPlaceId": 0,
-      "sha256": "f26c24741b8f51e430faac6a8bd383e6fe1ba1c281985a49b0ba41373eeed3c3"
+      "sha256": "ebd240ca9fc1e4d17ab42a0619c5b83a7063559ab75281bae65232f9adc077b1"
     }
   ]
 }

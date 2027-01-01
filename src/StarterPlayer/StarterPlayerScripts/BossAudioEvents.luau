@@ -2,8 +2,8 @@
 local Events={}
 local function serial(v)return type(v)=='number' and v%1==0 and v>=0 and v<=1e9 and v or 0 end
 function Events.new(play,cancel)
- local self={seen={}}
- function self:Step(source,id,number,deadline,impactNumber,impactAt,state,now,position,eligible,rhythm)
+ local events={seen={}}
+ function events:Step(source,id,number,deadline,impactNumber,impactAt,state,now,position,eligible,rhythm)
   local current,impact=serial(number),serial(impactNumber)
   local entry=self.seen[id]
   if state=="Defeated" then
@@ -35,7 +35,9 @@ function Events.new(play,cancel)
     if eligible and rhythm then
      entry.rhythm=rhythm;entry.nextBeat=1
     elseif eligible then play(id,'tell',current,position,now) end
-   elseif now-(entry.pendingAt or now)>.3 then entry.tell=true end
+   else
+    if now-(entry.pendingAt or now)>.3 then entry.tell=true end
+   end
   end
   -- Never queue late taps. A canceled, muted or streamed-out windup cannot
   -- resume mid-pattern, and no tap can be mistaken for a confirmed impact.
@@ -70,10 +72,10 @@ function Events.new(play,cancel)
   end
   if not eligible or ((confirmed or state~='Windup') and entry.impact~=entry.serial) then cancel(id) end
  end
- function self:RemoveAbsent(present)
+ function events:RemoveAbsent(present)
   for id in pairs(self.seen) do if not present[id] then cancel(id,true);self.seen[id]=nil end end
  end
- function self:Clear()for id in pairs(self.seen)do cancel(id,true)end;table.clear(self.seen)end
- return self
+ function events:Clear()for id in pairs(self.seen)do cancel(id,true)end;table.clear(self.seen)end
+ return events
 end
 return Events

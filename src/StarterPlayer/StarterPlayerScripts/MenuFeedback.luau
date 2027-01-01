@@ -63,6 +63,18 @@ function Menu.new(gameplay,mic,gui)
    self.originals[kind]=self.sources[asset]
   end
  end
+ if next(self.sources) then
+  local ok,content=pcall(function() return game:GetService("ContentProvider") end)
+  if ok and content and type(content.PreloadAsync)=="function"
+   and type(task)=="table" and type(task.spawn)=="function" then
+   local preload={}
+   for _,sound in self.sources do table.insert(preload,sound) end
+   task.spawn(function()
+    if self.destroyed then return end
+    pcall(function() content:PreloadAsync(preload) end)
+   end)
+  end
+ end
  return self
 end
 

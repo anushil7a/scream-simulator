@@ -25012,6 +25012,14 @@ function Audio.new()
   -- Keep the loaded content referenced between casts without starting playback.
   local sound=Instance.new("Sound");sound.Name="PreparedBeamCue";sound.Volume=0;sound.SoundId=asset
   sound.Parent=SoundService;prepared[asset]=sound
+  local ok,content=pcall(function() return game:GetService("ContentProvider") end)
+  if ok and content and type(content.PreloadAsync)=="function"
+   and type(task)=="table" and type(task.spawn)=="function" then
+   task.spawn(function()
+    if mix.destroyed or prepared[asset]~=sound then return end
+    pcall(function() content:PreloadAsync({sound}) end)
+   end)
+  end
  end
  local function refreshPrepared(enabled)
   local equipped=enabled and equippedAsset
@@ -25230,8 +25238,21 @@ local function render(v,now,gain)
 end
 function Accents.new(beam,gameplay)
  -- Three positional voices shared by all casts and one reserved feedback cue.
- return setmetatable({beam=beam,gameplay=gameplay,voices={voice(),voice(),voice()},
+ local self=setmetatable({beam=beam,gameplay=gameplay,voices={voice(),voice(),voice()},
   feedback=voice(true),seen={},interruptions={},samples=prepare()},Accents)
+ if next(self.samples) then
+  local ok,content=pcall(function() return game:GetService("ContentProvider") end)
+  if ok and content and type(content.PreloadAsync)=="function"
+   and type(task)=="table" and type(task.spawn)=="function" then
+   local preload={}
+   for _,sound in self.samples do table.insert(preload,sound) end
+   task.spawn(function()
+    if self.destroyed then return end
+    pcall(function() content:PreloadAsync(preload) end)
+   end)
+  end
+ end
+ return self
 end
 function Accents:Pulse(id,now,pos,localCast,level,distance,sequence)
  if self.destroyed or not id or type(sequence)~="number" or type(level)~="number"
@@ -28412,8 +28433,8 @@ return Audio
 local Events={}
 local function serial(v)return type(v)=='number' and v%1==0 and v>=0 and v<=1e9 and v or 0 end
 function Events.new(play,cancel)
- local self={seen={}}
- function self:Step(source,id,number,deadline,impactNumber,impactAt,state,now,position,eligible,rhythm)
+ local events={seen={}}
+ function events:Step(source,id,number,deadline,impactNumber,impactAt,state,now,position,eligible,rhythm)
   local current,impact=serial(number),serial(impactNumber)
   local entry=self.seen[id]
   if state=="Defeated" then
@@ -28445,7 +28466,9 @@ function Events.new(play,cancel)
     if eligible and rhythm then
      entry.rhythm=rhythm;entry.nextBeat=1
     elseif eligible then play(id,'tell',current,position,now) end
-   elseif now-(entry.pendingAt or now)>.3 then entry.tell=true end
+   else
+    if now-(entry.pendingAt or now)>.3 then entry.tell=true end
+   end
   end
   -- Never queue late taps. A canceled, muted or streamed-out windup cannot
   -- resume mid-pattern, and no tap can be mistaken for a confirmed impact.
@@ -28480,11 +28503,11 @@ function Events.new(play,cancel)
   end
   if not eligible or ((confirmed or state~='Windup') and entry.impact~=entry.serial) then cancel(id) end
  end
- function self:RemoveAbsent(present)
+ function events:RemoveAbsent(present)
   for id in pairs(self.seen) do if not present[id] then cancel(id,true);self.seen[id]=nil end end
  end
- function self:Clear()for id in pairs(self.seen)do cancel(id,true)end;table.clear(self.seen)end
- return self
+ function events:Clear()for id in pairs(self.seen)do cancel(id,true)end;table.clear(self.seen)end
+ return events
 end
 return Events
 ]]></string>
@@ -29277,49 +29300,6 @@ local gameplayAudioSettings=loadClientDependency(RS.Shared,"GameplayAudioConfig"
 
 connectClient(p.CharacterRemoving,function() gameplayAudio:Clear() end)
 ownClient(function() p:SetAttribute("TrainingAudioWarning",nil) end)
-local function cueContext()
- local enabled=gameplayAudio.enabled==true
- local voice=not mic.ready or mic.power>.12 -- unknown microphone state uses the conservative duck
- local speaking=mic.ready==true and mic.power>.12
- if gameplayAudio.musicVoice~=speaking then gameplayAudio.musicVoice=speaking;p:SetAttribute("MusicVoiceActive",speaking) end
- local suppressed=mic.phase~=nil -- quiet/voice calibration; spectators without a mic can hear
- if gameplayAudio.bossEnabled~=enabled then gameplayAudio.bossEnabled=enabled;p:SetAttribute("BossAudioEnabled",enabled) end
- if gameplayAudio.bossVoice~=voice then gameplayAudio.bossVoice=voice;p:SetAttribute("BossAudioVoiceActive",voice) end
- if gameplayAudio.bossSuppressed~=suppressed then gameplayAudio.bossSuppressed=suppressed;p:SetAttribute("BossAudioSuppressed",suppressed) end
- local training=enabled and gameplayAudio.trainingThreat==true
- if training~=(gameplayAudio.trainingCue==true) then
-  gameplayAudio.trainingCue=training
-  p:SetAttribute("TrainingAudioWarning",training or nil)
- end
- local warning=p:GetAttribute("BossCombatHint") or p:GetAttribute("ArenaBossCombatHint")
- gameplayAudio:SetContext(speaking,suppressed,not mic.ready,enabled and (warning~=nil or training),p:GetAttribute("HoldPvESelected")==true)
-end
-local function playGameplayCue(kind,position)
- cueContext()
- if position then
-  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-  if not root or (root.Position-position).Magnitude>gameplayAudioSettings.Range then return end
- end
- gameplayAudio:Play(kind,os.clock(),position)
-end
--- Attribute edges report accepted changes, not button requests or sprint renewals.
-connectClient(p:GetAttributeChangedSignal("Sprinting"),function()
- if p:GetAttribute("Sprinting")==true then playGameplayCue("Sprint") end
-end)
-for _,attribute in {"TestFlight","EchoBoardRiding"} do
- local active=p:GetAttribute(attribute)==true
- connectClient(p:GetAttributeChangedSignal(attribute),function()
-  local nextActive=p:GetAttribute(attribute)==true
-  if active==nextActive then return end
-  active=nextActive
-  if p.Character then
-   if attribute=="EchoBoardRiding" then playGameplayCue(active and "BoardMount" or "BoardStow")
-   else playGameplayCue(active and "Takeoff" or "Touchdown") end
-  end
- end)
-end
-
-
 local ShopUI=loadClientDependency(script.Parent,"ShopUI");if not clientCheckpoint() then return end
 local shopUsed=false
 local function clearShop()
@@ -29526,6 +29506,56 @@ function academy.layoutTab(button,icon,padding,width)
  icon.Position=UDim2.new(0,(width-total)/2,0.5,-10)
 end
 local top=frame(gui,"Navigation",UDim2.fromOffset(250,40),UDim2.fromOffset(14,12));top.BackgroundTransparency=1
+local windowFocused=true
+function academy.hapticsBlocked()
+ local pending=academy.pendingSettings and academy.pendingSettings.reducedShake
+ return data.settings.reducedShake or platformReducedMotion or not windowFocused
+  or (pending~=nil and pending.value and pending.session==data.testSession and os.clock()<pending.untilAt)
+end
+local function cueContext()
+ local enabled=gameplayAudio.enabled==true
+ local voice=not mic.ready or mic.power>.12 -- unknown microphone state uses the conservative duck
+ local speaking=mic.ready==true and mic.power>.12
+ if gameplayAudio.musicVoice~=speaking then gameplayAudio.musicVoice=speaking;p:SetAttribute("MusicVoiceActive",speaking) end
+ local suppressed=mic.phase~=nil -- quiet/voice calibration; spectators without a mic can hear
+ if gameplayAudio.bossEnabled~=enabled then gameplayAudio.bossEnabled=enabled;p:SetAttribute("BossAudioEnabled",enabled) end
+ if gameplayAudio.bossVoice~=voice then gameplayAudio.bossVoice=voice;p:SetAttribute("BossAudioVoiceActive",voice) end
+ if gameplayAudio.bossSuppressed~=suppressed then gameplayAudio.bossSuppressed=suppressed;p:SetAttribute("BossAudioSuppressed",suppressed) end
+ local training=enabled and gameplayAudio.trainingThreat==true
+ if training~=(gameplayAudio.trainingCue==true) then
+  gameplayAudio.trainingCue=training
+  p:SetAttribute("TrainingAudioWarning",training or nil)
+ end
+ local warning=p:GetAttribute("BossCombatHint") or p:GetAttribute("ArenaBossCombatHint")
+ gameplayAudio:SetContext(speaking,suppressed,not mic.ready,enabled and (warning~=nil or training),p:GetAttribute("HoldPvESelected")==true)
+end
+local function playGameplayCue(kind,position)
+ cueContext()
+ if position then
+  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+  if not root or (root.Position-position).Magnitude>gameplayAudioSettings.Range then return end
+ end
+ gameplayAudio:Play(kind,os.clock(),position)
+ if not position and academy.haptics then
+  academy.haptics:Pulse(kind,os.clock(),academy.hapticsBlocked())
+ end
+end
+-- Attribute edges report accepted changes, not button requests or sprint renewals.
+connectClient(p:GetAttributeChangedSignal("Sprinting"),function()
+ if p:GetAttribute("Sprinting")==true then playGameplayCue("Sprint") end
+end)
+for _,attribute in {"TestFlight","EchoBoardRiding"} do
+ local active=p:GetAttribute(attribute)==true
+ connectClient(p:GetAttributeChangedSignal(attribute),function()
+  local nextActive=p:GetAttribute(attribute)==true
+  if active==nextActive then return end
+  active=nextActive
+  if p.Character then
+   if attribute=="EchoBoardRiding" then playGameplayCue(active and "BoardMount" or "BoardStow")
+   else playGameplayCue(active and "Takeoff" or "Touchdown") end
+  end
+ end)
+end
 local modal=frame(gui,"Menu",UDim2.fromOffset(720,520),UDim2.fromScale(.5,.5));modal.AnchorPoint=Vector2.new(.5,0);modal.ZIndex=10;modal.Visible=false
 do
  local menuEdge=Instance.new("UIStroke");menuEdge.Color=Color3.fromRGB(101,159,241);menuEdge.Transparency=.26;menuEdge.Thickness=2;menuEdge.Parent=modal
@@ -30040,7 +30070,6 @@ do
  connectClient(remotes.ChildAdded,bind)
  local remote=remotes:FindFirstChild("DamageSummary");if remote then bind(remote) end
 end
-local windowFocused=true
 local function cancelCapture()
  if sustainedControl then sustainedControl:Cancel();return end
  captureSource=nil;mic:Cancel();action:FireServer("CancelCast")
@@ -30459,6 +30488,10 @@ do
   buttonFeedback.responses=FestivalButtons.Responses(gui,buttonFeedback,modal,title,coins,castButton,stats,noticeView)
  end
  ownClient(function() buttonFeedback.menu:Destroy() end);if not clientCheckpoint() then return end
+ local Haptics=loadClientDependency(script.Parent,"HapticFeedback");if not clientCheckpoint() then return end
+ academy.haptics=Haptics.new()
+ ownClient(function() academy.haptics:Destroy() end);if not clientCheckpoint() then return end
+ connectClient(p.CharacterRemoving,function() if academy.haptics then academy.haptics:Stop() end end)
 do
  local FestivalMenu=loadClientDependency(script.Parent,"FestivalMenu");if not clientCheckpoint() then return end
  academy.deck=FestivalMenu.new(modal,button,toggleTab,Config.ResonanceLayout~=nil)
@@ -34042,6 +34075,7 @@ render=function()
     task.delay(1.5,settle)
    end
    pending.value=value;pending.session=data.testSession;pending.untilAt=os.clock()+1.5
+   if key=="reducedShake" and value and academy.haptics then academy.haptics:Stop() end
    action:FireServer("SetSettings",{[key]=value})
   end
   if not Config.ResonanceLayout then
@@ -34601,6 +34635,10 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
  local cueTime=os.clock()
  if buttonFeedback and buttonFeedback.responses then buttonFeedback.responses:Observe(data,nextData,cueTime) end
  local levelCuePlayed=gameplayAudio:ObserveLevel(nextData.level,nextData.testSession,cueTime)
+ if levelCuePlayed and academy.haptics then
+  local kind=math.floor(nextData.level/10)>math.floor((data.level or 1)/10) and "BeamUnlock" or "LevelUp"
+  academy.haptics:Pulse(kind,cueTime,academy.hapticsBlocked() or nextData.settings.reducedShake)
+ end
  if nextData.messageKey=="bossReceipt" then
   if academy.bossReward then academy.bossReward:Observe(nextData,cueTime,levelCuePlayed) end
  else
@@ -34924,7 +34962,11 @@ if academy.partyWorld then
  academy.partyGuide();academy.partySignal()
  partyVisibility();partyInvites()
 end
-connectClient(UIS.WindowFocusReleased,function() windowFocused=false;suspendGameplay() end)
+connectClient(UIS.WindowFocusReleased,function()
+ windowFocused=false
+ if academy.haptics then academy.haptics:Stop() end
+ suspendGameplay()
+end)
 connectClient(GuiService.MenuOpened,suspendGameplay)
 connectClient(p:GetAttributeChangedSignal("TestFlight"),function()
  if p:GetAttribute("TestFlight")~=true then
@@ -34934,6 +34976,7 @@ connectClient(p:GetAttributeChangedSignal("TestFlight"),function()
  elseif captureSource then cancelCapture() end
 end)
 connectClient(UIS.GamepadDisconnected,function(inputType)
+ if academy.haptics and inputType==Enum.UserInputType.Gamepad1 then academy.haptics:Stop() end
  if sustainedControl and sustainedControl.holdSelected then
   local source=sustainedControl.attack and sustainedControl.attack.holdSource
   if typeof(source)=="Instance" and source.UserInputType==inputType then sustainedControl:ReleaseHold(source)
@@ -35510,6 +35553,7 @@ for _,signal in ipairs({p:GetAttributeChangedSignal("StagedDailySignalDay"),p:Ge
  connectClient(signal,function() if modal.Visible and selected=="Rewards" then render() end end)
 end
 connectClient(Run.RenderStepped,function(dt)
+ if academy.haptics then academy.haptics:Step(os.clock(),academy.hapticsBlocked()) end
  if modal.Visible and selected=="Rewards" and academy.dailyRenderedDay~=math.floor(workspace:GetServerTimeNow()/86400) then render() end
  local eligibilityHint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint(true)
  if academy.muteNoticePending and not inputMuted then
@@ -38791,7 +38835,13 @@ function Audio.new()
    if accentOwner==handle then dropAccent() end
    live-=1
    handle.sound:Stop()
-   if handle.cached then handle.cached.busy=false;handle.sound.Volume=0
+   if handle.cached then
+    handle.sound.Volume=0
+    if handle.anchor then
+     handle.sound.Parent=SoundService
+     handle.anchor:Destroy()
+    end
+    handle.cached.busy=false
    elseif handle.anchor then handle.anchor:Destroy() else handle.sound:Destroy() end
   end)
  local destroy=mix.Destroy
@@ -39468,6 +39518,112 @@ if not dead then connect(effect.OnClientEvent,pulse) end
       </Item>
       <Item class="ModuleScript" referent="280">
         <Properties>
+          <string name="Name">HapticFeedback</string>
+          <string name="Source"><![CDATA[local Haptics = {}
+Haptics.__index = Haptics
+
+local profiles = {
+ Launch = {motor = "Small", intensity = .22, duration = .045, cooldown = .25},
+ Hit = {motor = "Small", intensity = .35, duration = .05, cooldown = .28},
+ SelfDodge = {motor = "Small", intensity = .28, duration = .055, cooldown = .25},
+ EvadeConfirm = {motor = "Small", intensity = .30, duration = .055, cooldown = .25},
+ TrainingWarning = {motor = "Small", intensity = .24, duration = .05, cooldown = .50},
+ Hurt = {motor = "Large", intensity = .55, duration = .10, cooldown = .32, priority = true},
+ LevelUp = {motor = "Small", intensity = .40, duration = .08, cooldown = .80},
+ BeamUnlock = {motor = "Large", intensity = .50, duration = .12, cooldown = 1.00, priority = true},
+}
+
+local function finite(now)
+ return type(now) == "number" and now == now and math.abs(now) < math.huge
+end
+
+function Haptics.new(serviceOverride)
+ local service = serviceOverride
+ if service == nil then
+  local ok, found = pcall(function() return game:GetService("HapticService") end)
+  if ok then service = found end
+ end
+ local ok, gamepad, motors = pcall(function()
+  return Enum.UserInputType.Gamepad1, {Small = Enum.VibrationMotor.Small, Large = Enum.VibrationMotor.Large}
+ end)
+ return setmetatable({service = service, gamepad = if ok then gamepad else nil, motors = motors, ready = {}}, Haptics)
+end
+
+function Haptics:Stop()
+ if not self.motor then return true end
+ self.pulse = nil
+ local ok = pcall(function() self.service:SetMotor(self.gamepad, self.motor, 0) end)
+ -- Keep the motor reserved until zero succeeds, even if the device reports an error.
+ if ok then
+  self.motor = nil
+  self.stopRetry = nil
+ elseif not self.stopRetry and type(task) == "table" and type(task.defer) == "function" then
+  local retry = {}
+  self.stopRetry = retry
+  pcall(task.defer, function()
+   if self.stopRetry ~= retry or self:Stop() or type(task.delay) ~= "function" then return end
+   -- Teardown can remove the frame callback before a reconnect finishes.
+   pcall(task.delay, .1, function()
+    if self.stopRetry == retry then self:Stop() end
+   end)
+  end)
+ end
+ return ok
+end
+
+function Haptics:Pulse(kind, now, blocked)
+ if blocked == true then
+  self:Stop()
+  return false
+ end
+ if self.destroyed or not finite(now) or not self.gamepad or not self.service then return false end
+ local profile = profiles[kind]
+ if not profile or (self.ready[kind] and now < self.ready[kind]) then return false end
+ local motor = self.motors[profile.motor]
+ if not motor then return false end
+ local ok, supported = pcall(function()
+  return self.service:IsVibrationSupported(self.gamepad) == true
+   and self.service:IsMotorSupported(self.gamepad, motor) == true
+ end)
+ if not ok or not supported then return false end
+ if self.motor then
+  if self.pulse and now < self.pulse.expires and not profile.priority then return false end
+  if not self:Stop() then return false end
+ end
+ self.motor = motor
+ ok = pcall(function() self.service:SetMotor(self.gamepad, motor, profile.intensity) end)
+ if not ok then
+  self:Stop()
+  return false
+ end
+ local pulse = {expires = now + profile.duration}
+ self.pulse = pulse
+ self.ready[kind] = now + profile.cooldown
+ if type(task) == "table" and type(task.delay) == "function" then
+  pcall(task.delay, profile.duration, function()
+   if self.pulse == pulse then self:Stop() end
+  end)
+ end
+ return true
+end
+
+function Haptics:Step(now, blocked)
+ if self.motor and (blocked == true or not finite(now) or not self.pulse or now >= self.pulse.expires) then
+  self:Stop()
+ end
+end
+
+function Haptics:Destroy()
+ self.destroyed = true
+ self:Stop()
+end
+
+return Haptics
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="281">
+        <Properties>
           <string name="Name">HealthBarPresentation</string>
           <string name="Source"><![CDATA[-- Local presentation only. Boss values are server attributes; player bars stay native.
 local Presentation={}
@@ -39762,7 +39918,7 @@ return Presentation
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="281">
+      <Item class="LocalScript" referent="282">
         <Properties>
           <string name="Name">HealthBars</string>
           <string name="Source"><![CDATA[-- Adds HP to existing boss plates and enables the engine's remote-player health strip.
@@ -39865,7 +40021,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="282">
+      <Item class="ModuleScript" referent="283">
         <Properties>
           <string name="Name">HitFeedback</string>
           <string name="Source"><![CDATA[-- Presentation only: accept monotonically increasing, server-confirmed damage.
@@ -39893,7 +40049,7 @@ return Feedback
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="283">
+      <Item class="ModuleScript" referent="284">
         <Properties>
           <string name="Name">HudFold</string>
           <string name="Source"><![CDATA[-- A visit-local layout. The existing health, damage and progress owners
@@ -40051,7 +40207,7 @@ return Fold
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="284">
+      <Item class="ModuleScript" referent="285">
         <Properties>
           <string name="Name">InterfaceAccess</string>
           <string name="Source"><![CDATA[-- Local display preferences. Never resize input hitboxes or touch Roblox's
@@ -40335,7 +40491,7 @@ return Access
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="285">
+      <Item class="LocalScript" referent="286">
         <Properties>
           <string name="Name">LandmarkAudio</string>
           <string name="Source"><![CDATA[-- Two local detail voices at most. Use the same visit preference and calibration
@@ -40560,7 +40716,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="286">
+      <Item class="LocalScript" referent="287">
         <Properties>
           <string name="Name">LandmarkVisuals</string>
           <string name="Source"><![CDATA[-- Keep authored fallback geometry visible unless every required mesh and texture loads.
@@ -40626,7 +40782,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="287">
+      <Item class="LocalScript" referent="288">
         <Properties>
           <string name="Name">LevelAccents</string>
           <string name="Source"><![CDATA[-- Local celebration only. A replicated level also changes on load, resync
@@ -40794,7 +40950,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="288">
+      <Item class="ModuleScript" referent="289">
         <Properties>
           <string name="Name">MasteryPortrait</string>
           <string name="Source"><![CDATA[-- Hand-drawn on a 48-unit grid. A medal is a static set of color planes,
@@ -41026,7 +41182,7 @@ return Portrait
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="289">
+      <Item class="ModuleScript" referent="290">
         <Properties>
           <string name="Name">MenuFeedback</string>
           <string name="Source"><![CDATA[-- One local UI voice. UI inputs and confirmed outcomes have distinct envelopes.
@@ -41092,6 +41248,18 @@ function Menu.new(gameplay,mic,gui)
   if type(asset)=="string" and asset~="" then
    self.sources[asset]=self.sources[asset] or voice(kind=="Back" and "Return" or "Choose",asset)
    self.originals[kind]=self.sources[asset]
+  end
+ end
+ if next(self.sources) then
+  local ok,content=pcall(function() return game:GetService("ContentProvider") end)
+  if ok and content and type(content.PreloadAsync)=="function"
+   and type(task)=="table" and type(task.spawn)=="function" then
+   local preload={}
+   for _,sound in self.sources do table.insert(preload,sound) end
+   task.spawn(function()
+    if self.destroyed then return end
+    pcall(function() content:PreloadAsync(preload) end)
+   end)
   end
  end
  return self
@@ -41189,7 +41357,7 @@ return Menu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="290">
+      <Item class="ModuleScript" referent="291">
         <Properties>
           <string name="Name">Microphone</string>
           <string name="Source"><![CDATA[local Players=game:GetService('Players')
@@ -41409,7 +41577,7 @@ return Microphone
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="291">
+      <Item class="LocalScript" referent="292">
         <Properties>
           <string name="Name">MovementAccents</string>
           <string name="Source"><![CDATA[-- Owner-only footwork. A single short burst may be alive. No collision,
@@ -41635,7 +41803,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="292">
+      <Item class="ModuleScript" referent="293">
         <Properties>
           <string name="Name">NavigationGuide</string>
           <string name="Source"><![CDATA[-- Local, opt-in world guidance. Never drives characters, remotes, saves or combat.
@@ -42177,7 +42345,7 @@ return Guide
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="293">
+      <Item class="ModuleScript" referent="294">
         <Properties>
           <string name="Name">NoticeLayout</string>
           <string name="Source"><![CDATA[-- Bounded notice geometry; coordinates share the existing HUD ScreenGui inset.
@@ -42373,7 +42541,7 @@ return Layout
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="294">
+      <Item class="ModuleScript" referent="295">
         <Properties>
           <string name="Name">NoticeView</string>
           <string name="Source"><![CDATA[-- Full text stays in one scroll viewport; no copied queue or per-message jobs.
@@ -42585,7 +42753,7 @@ return View
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="295">
+      <Item class="ModuleScript" referent="296">
         <Properties>
           <string name="Name">NotificationQueue</string>
           <string name="Source"><![CDATA[-- Bounded UI notices. Time advances only on visible rendered frames.
@@ -42649,7 +42817,7 @@ return Queue
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="296">
+      <Item class="LocalScript" referent="297">
         <Properties>
           <string name="Name">PartyPanel</string>
           <string name="Source"><![CDATA[-- Invitation updates change a counter, never visibility. Only the menu opens this panel.
@@ -43359,7 +43527,7 @@ tick()
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="297">
+      <Item class="LocalScript" referent="298">
         <Properties>
           <string name="Name">PassCosmetics</string>
           <string name="Source"><![CDATA[-- Pass cosmetics follow living characters in both worlds. Keep occlusion,
@@ -43936,7 +44104,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="298">
+      <Item class="LocalScript" referent="299">
         <Properties>
           <string name="Name">PassEnergy</string>
           <string name="Source"><![CDATA[-- Owner-only cosmetic layers. No input, targeting, entitlement or reward logic.
@@ -44343,7 +44511,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="299">
+      <Item class="ModuleScript" referent="300">
         <Properties>
           <string name="Name">PassPreview</string>
           <string name="Source"><![CDATA[-- Isolated shop illustrations. Nothing in this module owns or equips a perk.
@@ -44573,7 +44741,7 @@ return Preview
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="300">
+      <Item class="LocalScript" referent="301">
         <Properties>
           <string name="Name">PortalResonance</string>
           <string name="Source"><![CDATA[-- Client-only portal trim. The tagged prompt remains the sole travel interaction.
@@ -44788,7 +44956,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="301">
+      <Item class="ModuleScript" referent="302">
         <Properties>
           <string name="Name">QuickSlots</string>
           <string name="Source"><![CDATA[-- Visit-local shortcuts. The existing Gear and EchoBoard server handlers
@@ -45065,7 +45233,7 @@ return Slots
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="302">
+      <Item class="ModuleScript" referent="303">
         <Properties>
           <string name="Name">RecordsView</string>
           <string name="Source"><![CDATA[-- Read the owner's server snapshot. A missing best or time is not a zero score.
@@ -45257,7 +45425,7 @@ return RecordsView
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="303">
+      <Item class="LocalScript" referent="304">
         <Properties>
           <string name="Name">Residents</string>
           <string name="Source"><![CDATA[-- Local visual animation avoids replicating every resident's joints each frame.
@@ -46126,7 +46294,7 @@ end))
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="304">
+      <Item class="ModuleScript" referent="305">
         <Properties>
           <string name="Name">RouteBoard</string>
           <string name="Source"><![CDATA[-- Location browser. A selected pin is a preview. Only Guide commits a route.
@@ -46575,7 +46743,7 @@ return Board
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="305">
+      <Item class="LocalScript" referent="306">
         <Properties>
           <string name="Name">RunAnimation</string>
           <string name="Source"><![CDATA[-- Additive locomotion and combat poses. Inputs never originate in this animation layer.
@@ -47568,7 +47736,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="306">
+      <Item class="ModuleScript" referent="307">
         <Properties>
           <string name="Name">ScreamEffects</string>
           <string name="Source"><![CDATA[-- Cosmetic only. Server beam length/width remain authoritative; no voice recordings.
@@ -47698,7 +47866,7 @@ return Effects
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="307">
+      <Item class="ModuleScript" referent="308">
         <Properties>
           <string name="Name">ShopUI</string>
           <string name="Source"><![CDATA[local Marketplace=game:GetService("MarketplaceService")
@@ -48267,7 +48435,7 @@ return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="308">
+      <Item class="ModuleScript" referent="309">
         <Properties>
           <string name="Name">SoccerGuide</string>
           <string name="Source"><![CDATA[-- Owner-local pitch marks. The server still validates the beam and owns
@@ -48417,7 +48585,7 @@ return Guide
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="309">
+      <Item class="ModuleScript" referent="310">
         <Properties>
           <string name="Name">SoundCheckView</string>
           <string name="Source"><![CDATA[-- This display owns no network events. Only the server can light a lamp.
@@ -48894,7 +49062,7 @@ return View
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="310">
+      <Item class="ModuleScript" referent="311">
         <Properties>
           <string name="Name">SustainedBeams</string>
           <string name="Source"><![CDATA[-- Bounded client visual lifetime, independent of damage and microphone input.
@@ -49015,7 +49183,7 @@ return Beams
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="311">
+      <Item class="ModuleScript" referent="312">
         <Properties>
           <string name="Name">SustainedControls</string>
           <string name="Source"><![CDATA[-- Local prototype input. Roblox transports voice independently; only power and
@@ -49134,7 +49302,7 @@ return Controls
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="312">
+      <Item class="ModuleScript" referent="313">
         <Properties>
           <string name="Name">TestBeamTools</string>
           <string name="Source"><![CDATA[-- Adjustable test input. Server authorizes scope, targets and applied damage.
@@ -49177,7 +49345,7 @@ return Tools
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="313">
+      <Item class="ModuleScript" referent="314">
         <Properties>
           <string name="Name">VoiceReactor</string>
           <string name="Source"><![CDATA[-- Voice Reactor presentation only. The editable design is maintained separately.
@@ -49310,7 +49478,7 @@ return Reactor
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="314">
+      <Item class="LocalScript" referent="315">
         <Properties>
           <string name="Name">WorldMusic</string>
           <string name="Source"><![CDATA[-- This client has one non-spatial score for the whole visit. Changes to the
@@ -49483,7 +49651,7 @@ end)
       </Item>
     </Item>
   </Item>
-  <Item class="TextChatService" referent="315">
+  <Item class="TextChatService" referent="316">
     <Properties>
       <string name="Name">TextChatService</string>
       <token name="ChatVersion">1</token>
@@ -49491,14 +49659,14 @@ end)
       <bool name="CreateDefaultTextChannels">true</bool>
     </Properties>
   </Item>
-  <Item class="VoiceChatService" referent="316">
+  <Item class="VoiceChatService" referent="317">
     <Properties>
       <string name="Name">VoiceChatService</string>
       <bool name="EnableDefaultVoice">true</bool>
       <token name="UseAudioApi">2</token>
     </Properties>
   </Item>
-  <Item class="Workspace" referent="317">
+  <Item class="Workspace" referent="318">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="NeedsPivotMigration">false</bool>

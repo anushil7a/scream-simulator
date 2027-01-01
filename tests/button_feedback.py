@@ -164,8 +164,14 @@ local os={clock=function()return now end}
 audio_setup=r'''
 local shared={WaitForChild=function(_,name)assert(name=="SoundBank");return name end}
 local storage={WaitForChild=function(_,name)assert(name=="Shared");return shared end}
+local queued,preloads={},{}
+local supportsPreload=mode=="ready" or mode=="partial" or mode=="preview"
+local task=supportsPreload and {spawn=function(callback)table.insert(queued,callback) end} or nil
 local game={GetService=function(_,name)
  if name=="ReplicatedStorage" then return storage end
+ if name=="ContentProvider" and (supportsPreload or mode=="denied") then
+  return {PreloadAsync=function(_,sounds)table.insert(preloads,sounds) end}
+ end
  assert(name=="SoundService");return {}
 end}
 local function require(name)
@@ -221,6 +227,16 @@ local stock="rbxasset://sounds/action_footsteps_plastic.mp3"
 local configured=mode~="empty"
 local poolSize=mode=="empty" and 3 or mode=="partial" and 5 or 6
 assert(#voices==poolSize and #shots==0,"Unexpected pool or playback on initialization")
+if supportsPreload then
+ assert(#queued==1 and #preloads==0,"Expected one deferred menu preload")
+ queued[1]()
+ assert(#preloads==1 and #preloads[1]==poolSize-3 and #shots==0,"Menu preload changed the pool or played audio")
+ local loaded={}
+ for _,sound in preloads[1] do
+  assert(adapter.sources[sound.SoundId]==sound and not loaded[sound],"Menu preload included a duplicate or fallback")
+  loaded[sound]=true
+ end
+end
 if configured then assert(adapter.originals.Action==adapter.originals.Navigate,"Choose sample was not pooled") end
 for _,sound in voices do
  if sound.SoundId~=stock then
@@ -340,6 +356,13 @@ adapter:Destroy();adapter:Destroy();play('Style')
 focus('OpenStyle')
 for _,s in voices do assert(s.destroyed and not s.running,'Leaked Sound') end
 assert(group.destroyed and #shots==final and #voices==poolSize,'Click teardown failed')
+if supportsPreload then
+ local cancelled=Menu.new(gameplay,mic,core)
+ assert(#queued==2,"Expected a deferred preload for a new menu pool")
+ cancelled:Destroy()
+ queued[2]()
+ assert(#preloads==1 and #shots==final,"Destroyed menu ran its preload or played a sound")
+end
 print("PASS local menu actions, focus, cooldowns, speech duck, mute, and teardown",mode)
 '''
 def exercise(module,reason=None,mode='empty'):
@@ -358,6 +381,7 @@ for mode in ('empty','ready','cold','denied','partial'):
     exercise(adapter,mode=mode)
 exercise(adapter.replace('Navigate="",Action="",Back=""','Navigate="studio-fixture-choose",Action="studio-fixture-choose",Back="studio-fixture-back"'),mode='preview')
 if args.negative_controls:
+    exercise(adapter.replace('    if self.destroyed then return end\n',''),'Destroyed menu ran its preload',mode='ready')
     exercise(adapter.replace('original and original.IsLoaded','original~=nil'),'Tab click missing',mode='denied')
     exercise(adapter.replace('then backAsset else choose','then choose else choose'),'Unexpected pool',mode='ready')
     for old,new,reason in [
