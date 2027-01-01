@@ -33,6 +33,6 @@ Preserve explicit-only settings. Direct file access must never bypass an explici
 
 ## Project handoff
 
-Before work, read `.agents/skills/project-status/SKILL.md` and `STATUS.md` where present. Reconcile their focus with the request, roadmap and actual checkout. Use the roadmap for missing handoff information. Do not create missing files or synchronize branches just to route a task.
+Before work, read [the status instructions](.agents/skills/project-status/SKILL.md) and [STATUS.md](STATUS.md). Reconcile their focus with the request, roadmap and actual checkout. Use the roadmap for missing handoff information. Do not create missing files or synchronize branches just to route a task.
 
 When project documentation edits are in scope, update roadmap status, evidence and next action before finishing. If focus, a milestone, next action or blocker changes, update the existing status summary and checklist in the same change. Preserve unfinished items, links and generated Recent commits markers and contents. Check claims against the diff and tests. Keep implementation details in project docs and private information out of summaries and commit titles. For read-only, proposal-only or otherwise restricted tasks, report proposed handoff changes without editing those files.
