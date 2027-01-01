@@ -68,16 +68,34 @@ def inline(path):
             'if destroyed then return end',
             'local Config=require(configModule)',
             'if destroyed then return end',
+            'if Config.ResonanceLayout then return end',
             'local trainingModule=shared:WaitForChild("TrainingRules")',
             'if destroyed then return end',
             'local TrainingRules=require(trainingModule)',
             'if destroyed then return end',
+            'local beamStyle=shared and shared.FindFirstChild and shared:FindFirstChild("BeamStyle")',
         ])
-        if text.count(binding)!=1 or not {'Config','TrainingRules'}.issubset(MODULES):
+        if text.count(binding)!=1 or not {'Config','TrainingRules','BeamStyle'}.issubset(MODULES):
             raise RuntimeError(f"Unsupported Residents dependency binding in {path}")
         text=text.replace(binding,
                           'local Config=modules.Config\nif destroyed then return end\n'
-                          'local TrainingRules=modules.TrainingRules\nif destroyed then return end',1)
+                          'if Config.ResonanceLayout then return end\n'
+                          'local TrainingRules=modules.TrainingRules\nif destroyed then return end\n'
+                          'local beamStyle=modules.BeamStyle',1)
+        text=text.replace('local style=require(beamStyle)','local style=beamStyle',1)
+    if path.resolve()==(client/'BossVisuals.client.luau').resolve():
+        binding='\n'.join([
+            'local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")',
+            'if stopped then return end',
+            'local configModule=Shared:WaitForChild("Config")',
+            'if stopped then return end',
+            'local Config=require(configModule)',
+        ])
+        if text.count(binding)!=1:
+            raise RuntimeError(f"Unsupported BossVisuals dependency binding in {path}")
+        text=text.replace(binding,'local Config=modules.Config',1)
+        for name in ('BossCatalog','BossPose'):
+            text=text.replace(f'require(Shared:WaitForChild("{name}"))',f'modules.{name}',1)
     if path.resolve()==(client/'RunAnimation.client.luau').resolve() and 'require(configModule)' in text:
         binding='\n'.join([
             'local replicated=game:GetService("ReplicatedStorage")',
@@ -147,7 +165,7 @@ server_order=common+[shared/'ProfileLease.luau',shared/'DestructionRules.luau',s
 (out/'StudioServerHarness.luau').write_text(bundle(server_order,server/'Bootstrap.server.luau'))
 (out/'StudioClientHarness.luau').write_text(bundle(common+[shared/'MicPower.luau',client/'Microphone.luau',client/'ScreamEffects.luau'],client/'Client.client.luau'))
 (out/'StudioAnimationsHarness.luau').write_text(
-    bundle(common+[shared/'TrainingRules.luau'],client/'RunAnimation.client.luau')+'\n'+inline(client/'Residents.client.luau'))
+    bundle(common+[shared/'TrainingRules.luau',shared/'BeamStyle.luau'],client/'RunAnimation.client.luau')+'\n'+inline(client/'Residents.client.luau'))
 (out/'StudioBossVisualHarness.luau').write_text(bundle([],client/'BossVisuals.client.luau'))
 print('Assembled server, client, boss visual and animation harnesses from current source')
 

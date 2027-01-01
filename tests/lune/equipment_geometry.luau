@@ -4,7 +4,7 @@ local fs,rb,luau=require("@lune/fs"),require("@lune/roblox"),require("@lune/luau
 local C,V,Instance=rb.CFrame,rb.Vector3,rb.Instance
 local templates=Instance.new("Folder")
 local env={CFrame=C,Vector3=V,Color3=rb.Color3,Enum=rb.Enum,Instance=Instance,
- game={GetService=function(_,k)assert(k=="ServerStorage");return templates end}}
+ game={GetService=function(_,k)assert(k=="ServerStorage","Unexpected gear service");return templates end}}
 local code=fs.readFile("src/ServerScriptService/Equipment.luau")
 local equipment=luau.load(code,{environment=env})()
 local gear=luau.load(fs.readFile("src/ReplicatedStorage/Shared/GearCatalog.luau"),{environment=env})()
@@ -50,7 +50,7 @@ for _,item in gear.Items do
    local visited={}
    for _,p in model:GetChildren() do
     if not p:IsA("BasePart") then continue end
-    assert(not p.CanCollide and not p.CanTouch and not p.CanQuery and p.Massless and not p.Anchored,p.Name)
+    assert(not p.CanCollide and not p.CanTouch and not p.CanQuery and not p.CastShadow and p.Massless and not p.Anchored,p.Name)
     assert(p.Size.X>=.019 and p.Size.Y>=.019 and p.Size.Z>=.019,p.Name)
     local weld=p:FindFirstChildWhichIsA("WeldConstraint")
     assert(weld and weld.Part0==anchor and weld.Part1==p,p.Name.." missing weld")
@@ -89,7 +89,7 @@ for _,item in gear.Items do
     table.insert(preview,{id=item.id,parts=data})
    end
    equipment.SyncGear(player,nil)
-   assert(not player.Character:FindFirstChild("ProgressionGear"))
+   assert(not player.Character:FindFirstChild("ProgressionGear"),item.id.." survived unequip")
    player.Character:Destroy()
    count+=1
   end

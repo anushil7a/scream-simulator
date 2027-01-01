@@ -1,20 +1,32 @@
 -- One bounded accent set per nearby encounter. Authoritative warnings always remain.
 local Players=game:GetService("Players")
-local Run=game:GetService("RunService")
-local Gui=game:GetService("GuiService")
-local Effects=require(script.Parent:WaitForChild("BossAttackEffects"))
-local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local BossRules=require(Shared:WaitForChild("BossRules"))
-local Timing=require(Shared:WaitForChild("BossAudioConfig"))
 local states={};local stopped=false;local connection
+local visibleHint,visibleArenaHint,visibleHintSource
 local function clear(model)
  local s=states[model];if s and s.effect then s.effect:Destroy() end;states[model]=nil
 end
+script.Destroying:Connect(function()
+ stopped=true;if connection then connection:Disconnect() end
+ for model in pairs(states) do clear(model) end
+ if visibleHint then Players.LocalPlayer:SetAttribute("BossCombatHint",nil)end
+ if visibleArenaHint then Players.LocalPlayer:SetAttribute("ArenaBossCombatHint",nil)end
+ if visibleHintSource then Players.LocalPlayer:SetAttribute("BossCombatHintSource",nil)end
+end)
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared");if stopped then return end
+local configModule=Shared:WaitForChild("Config");if stopped then return end
+local Config=require(configModule);if stopped or Config.ResonanceLayout then return end
+local effectsModule=script.Parent:WaitForChild("BossAttackEffects");if stopped then return end
+local Effects=require(effectsModule);if stopped then return end
+local rulesModule=Shared:WaitForChild("BossRules");if stopped then return end
+local BossRules=require(rulesModule);if stopped then return end
+local timingModule=Shared:WaitForChild("BossAudioConfig");if stopped then return end
+local Timing=require(timingModule);if stopped then return end
+local Run=game:GetService("RunService")
+local Gui=game:GetService("GuiService")
 local function reduced()
  local ok,value=pcall(function()return Gui.ReducedMotionEnabled end)
  return not ok or value==true or Players.LocalPlayer:GetAttribute("BossReducedEffects")~=false
 end
-local visibleHint,visibleArenaHint,visibleHintSource
 local function updateHint(player,root,models,now)
  local message,arenaHint,source
  if root and models then
@@ -135,11 +147,4 @@ connection=Run.Heartbeat:Connect(function(dt)
   end
  end
  for model in pairs(states) do if not seen[model] then clear(model) end end
-end)
-script.Destroying:Connect(function()
- stopped=true;if connection then connection:Disconnect() end
- for model in pairs(states) do clear(model) end
- if visibleHint then Players.LocalPlayer:SetAttribute("BossCombatHint",nil)end
- if visibleArenaHint then Players.LocalPlayer:SetAttribute("ArenaBossCombatHint",nil)end
- if visibleHintSource then Players.LocalPlayer:SetAttribute("BossCombatHintSource",nil)end
 end)

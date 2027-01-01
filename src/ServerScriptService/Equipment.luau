@@ -2,7 +2,7 @@
 local Equipment={}
 local function piece(model,torso,name,size,offset,color,shape)
  local part=Instance.new("Part");part.Name=name;part.Size=size;part.Color=color;part.Material=Enum.Material.SmoothPlastic
- part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.Massless=true;part.CFrame=torso.CFrame*offset
+ part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.Massless=true;part.CastShadow=false;part.CFrame=torso.CFrame*offset
  if shape then part.Shape=shape end
  part.Parent=model
  local weld=Instance.new("WeldConstraint");weld.Part0=torso;weld.Part1=part;weld.Parent=part
@@ -270,7 +270,7 @@ function Equipment.SyncGear(player,item)
   model:PivotTo(mount.CFrame*offset)
   for _,part in ipairs(model:GetDescendants()) do
    if part:IsA("BasePart") then
-    part.Anchored=false;part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.Massless=true
+    part.Anchored=false;part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.Massless=true;part.CastShadow=false
     local weld=Instance.new("WeldConstraint");weld.Part0=mount;weld.Part1=part;weld.Parent=part
    end
   end

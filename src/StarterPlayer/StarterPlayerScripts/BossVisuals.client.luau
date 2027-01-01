@@ -3,14 +3,20 @@ local stopped=false
 local controller
 local heartbeat
 script.Destroying:Connect(function() stopped=true;if heartbeat then heartbeat:Disconnect() end;if controller then controller:Destroy() end end)
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+if stopped then return end
+local configModule=Shared:WaitForChild("Config")
+if stopped then return end
+local Config=require(configModule)
+if stopped or Config.ResonanceLayout then return end
 local Appearance=require(script.Parent:WaitForChild("BossAppearance"))
 if stopped then return end
 local Controller=require(script.Parent:WaitForChild("BossVisualController"))
 if stopped then return end
-local Catalog=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BossCatalog"))
+local Catalog=require(Shared:WaitForChild("BossCatalog"))
 if stopped then return end
 local specs={};for _,spec in ipairs(Catalog.Entries) do specs[spec.id]=spec end
-local Motion=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BossPose"))
+local Motion=require(Shared:WaitForChild("BossPose"))
 if stopped then return end
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")

@@ -1674,7 +1674,7 @@ local function curtain(self,actor,now,stateAt)
  local scale=self.scale
  local key=exits[self.id]
  local fall=ease(t/.86)
- local arms=ease((t-.08)/.92)
+ local armBlend=ease((t-.08)/.92)
  local chest=self.frame*around(0,actor.hip*scale,0,key[1]*radians,key[2]*radians,key[3]*radians)
  local torso=previous.body:Lerp(chest,fall)
  local parts,frames=self.parts,self.frames
@@ -1695,7 +1695,7 @@ local function curtain(self,actor,now,stateAt)
     local side=group=="mantleL" and -1 or 1
     rest=around(side*.82*scale,5.7*scale,1.6*scale,-.16,0,side*key[6]*radians)
    end
-   pose=torso*localStart:Lerp(rest,arms)
+   pose=torso*localStart:Lerp(rest,armBlend)
   end
   self.lastGroupFrames[group]=nil
   for _,entry in ipairs(entries) do
@@ -1710,19 +1710,19 @@ local function curtain(self,actor,now,stateAt)
 end
 function Motion.new(model,id,center,scale,bulkMove)
  local anchor=CFrame.new(center)
- local self={model=model,id=id,scale=scale or 1,frame=anchor,defeatFade=0,groups={},lastGroupFrames={},pendingGroupFrames={},stopped=false,parts={},frames={}}
+ local motion={model=model,id=id,scale=scale or 1,frame=anchor,defeatFade=0,groups={},lastGroupFrames={},pendingGroupFrames={},stopped=false,parts={},frames={}}
  model.WorldPivot=anchor
- self.move=bulkMove
+ motion.move=bulkMove
  for _,part in ipairs(model:GetDescendants()) do
   if part:IsA("BasePart") then
    local base=anchor:ToObjectSpace(part.CFrame)
    local p=base.Position
-   local key=Motion.Group(id,part.Name,p.X/self.scale,p.Y/self.scale)
-   local group=self.groups[key];if not group then group={};self.groups[key]=group end
+   local key=Motion.Group(id,part.Name,p.X/motion.scale,p.Y/motion.scale)
+   local group=motion.groups[key];if not group then group={};motion.groups[key]=group end
    table.insert(group,{part=part,base=base})
   end
  end
- function self:Step(target,state,now,dt,reduced,stateAt,attack,condition)
+ function motion:Step(target,state,now,dt,reduced,stateAt,attack,condition)
   if self.stopped or not self.model.Parent then return false end
   local actor=actors[self.id]
   if not actor then return false end
@@ -1814,12 +1814,12 @@ function Motion.new(model,id,center,scale,bulkMove)
   self.quietTarget=quietTarget
   return true
  end
- function self:Destroy()
+ function motion:Destroy()
   self.exitFrames=nil;self.move=nil
   self.stopped=true;table.clear(self.groups);table.clear(self.lastGroupFrames);table.clear(self.pendingGroupFrames)
   table.clear(self.parts);table.clear(self.frames)
  end
- return self
+ return motion
 end
 return Motion
 ]]></string>
@@ -18134,7 +18134,7 @@ return Entitlements
 local Equipment={}
 local function piece(model,torso,name,size,offset,color,shape)
  local part=Instance.new("Part");part.Name=name;part.Size=size;part.Color=color;part.Material=Enum.Material.SmoothPlastic
- part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.Massless=true;part.CFrame=torso.CFrame*offset
+ part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.Massless=true;part.CastShadow=false;part.CFrame=torso.CFrame*offset
  if shape then part.Shape=shape end
  part.Parent=model
  local weld=Instance.new("WeldConstraint");weld.Part0=torso;weld.Part1=part;weld.Parent=part
@@ -18402,7 +18402,7 @@ function Equipment.SyncGear(player,item)
   model:PivotTo(mount.CFrame*offset)
   for _,part in ipairs(model:GetDescendants()) do
    if part:IsA("BasePart") then
-    part.Anchored=false;part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.Massless=true
+    part.Anchored=false;part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.Massless=true;part.CastShadow=false
     local weld=Instance.new("WeldConstraint");weld.Part0=mount;weld.Part1=part;weld.Parent=part
    end
   end
@@ -27726,21 +27726,33 @@ return Appearance
           <string name="Name">BossAttackAccents</string>
           <string name="Source"><![CDATA[-- One bounded accent set per nearby encounter. Authoritative warnings always remain.
 local Players=game:GetService("Players")
-local Run=game:GetService("RunService")
-local Gui=game:GetService("GuiService")
-local Effects=require(script.Parent:WaitForChild("BossAttackEffects"))
-local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local BossRules=require(Shared:WaitForChild("BossRules"))
-local Timing=require(Shared:WaitForChild("BossAudioConfig"))
 local states={};local stopped=false;local connection
+local visibleHint,visibleArenaHint,visibleHintSource
 local function clear(model)
  local s=states[model];if s and s.effect then s.effect:Destroy() end;states[model]=nil
 end
+script.Destroying:Connect(function()
+ stopped=true;if connection then connection:Disconnect() end
+ for model in pairs(states) do clear(model) end
+ if visibleHint then Players.LocalPlayer:SetAttribute("BossCombatHint",nil)end
+ if visibleArenaHint then Players.LocalPlayer:SetAttribute("ArenaBossCombatHint",nil)end
+ if visibleHintSource then Players.LocalPlayer:SetAttribute("BossCombatHintSource",nil)end
+end)
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared");if stopped then return end
+local configModule=Shared:WaitForChild("Config");if stopped then return end
+local Config=require(configModule);if stopped or Config.ResonanceLayout then return end
+local effectsModule=script.Parent:WaitForChild("BossAttackEffects");if stopped then return end
+local Effects=require(effectsModule);if stopped then return end
+local rulesModule=Shared:WaitForChild("BossRules");if stopped then return end
+local BossRules=require(rulesModule);if stopped then return end
+local timingModule=Shared:WaitForChild("BossAudioConfig");if stopped then return end
+local Timing=require(timingModule);if stopped then return end
+local Run=game:GetService("RunService")
+local Gui=game:GetService("GuiService")
 local function reduced()
  local ok,value=pcall(function()return Gui.ReducedMotionEnabled end)
  return not ok or value==true or Players.LocalPlayer:GetAttribute("BossReducedEffects")~=false
 end
-local visibleHint,visibleArenaHint,visibleHintSource
 local function updateHint(player,root,models,now)
  local message,arenaHint,source
  if root and models then
@@ -27861,13 +27873,6 @@ connection=Run.Heartbeat:Connect(function(dt)
   end
  end
  for model in pairs(states) do if not seen[model] then clear(model) end end
-end)
-script.Destroying:Connect(function()
- stopped=true;if connection then connection:Disconnect() end
- for model in pairs(states) do clear(model) end
- if visibleHint then Players.LocalPlayer:SetAttribute("BossCombatHint",nil)end
- if visibleArenaHint then Players.LocalPlayer:SetAttribute("ArenaBossCombatHint",nil)end
- if visibleHintSource then Players.LocalPlayer:SetAttribute("BossCombatHintSource",nil)end
 end)
 ]]></string>
         </Properties>
@@ -28778,14 +28783,20 @@ local stopped=false
 local controller
 local heartbeat
 script.Destroying:Connect(function() stopped=true;if heartbeat then heartbeat:Disconnect() end;if controller then controller:Destroy() end end)
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+if stopped then return end
+local configModule=Shared:WaitForChild("Config")
+if stopped then return end
+local Config=require(configModule)
+if stopped or Config.ResonanceLayout then return end
 local Appearance=require(script.Parent:WaitForChild("BossAppearance"))
 if stopped then return end
 local Controller=require(script.Parent:WaitForChild("BossVisualController"))
 if stopped then return end
-local Catalog=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BossCatalog"))
+local Catalog=require(Shared:WaitForChild("BossCatalog"))
 if stopped then return end
 local specs={};for _,spec in ipairs(Catalog.Entries) do specs[spec.id]=spec end
-local Motion=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BossPose"))
+local Motion=require(Shared:WaitForChild("BossPose"))
 if stopped then return end
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
@@ -45500,6 +45511,7 @@ end
 -- Close-up costume pass. All detail is made on this client, with the
 -- original body and collision rig left intact. Hysteresis avoids churn
 -- along the edge of the plaza. At most eight actors, 12 pieces apiece.
+local lowQuality=false
 local costumes=0
 local function tailored(folder,parent,name,size,frame,tint,material,shape)
  local p=Instance.new("Part")
@@ -45767,7 +45779,7 @@ local function dress(rig,torso,role,tier,concept,seed)
  local pieces=Instance.new("Folder")
  pieces.Name="ResidentTailoring"
  local v,cf,turn=Vector3.new,CFrame.new,CFrame.Angles
- local fabric,metal=Enum.Material.Fabric,Enum.Material.Metal
+ local metal=Enum.Material.Metal
  local function add(parent,name,size,frame,tint,material)
   tailored(pieces,parent,name,size,frame,tint,material)
  end
@@ -45939,10 +45951,23 @@ local configModule=shared:WaitForChild("Config")
 if destroyed then return end
 local Config=require(configModule)
 if destroyed then return end
+if Config.ResonanceLayout then return end
 local trainingModule=shared:WaitForChild("TrainingRules")
 if destroyed then return end
 local TrainingRules=require(trainingModule)
 if destroyed then return end
+local beamStyle=shared and shared.FindFirstChild and shared:FindFirstChild("BeamStyle")
+if beamStyle then
+ local ok,connection=pcall(function()
+  local style=require(beamStyle)
+  if destroyed then return end
+  return style.WatchQuality(function(low) lowQuality=low end)
+ end)
+ if ok and connection then
+  if destroyed then connection:Disconnect() else table.insert(connections,connection) end
+ end
+ if destroyed then return end
+end
 local function trainingPose(model,poses,now,practice)
  local windupEnds=if practice then practice:GetAttribute("PracticeWindupEnds") else model:GetAttribute("TrainingWindupEnds")
  if type(windupEnds)=="number" and now>=windupEnds-TrainingRules.Windup and now<windupEnds+.25 then
@@ -46047,6 +46072,29 @@ table.insert(connections,Collection:GetInstanceRemovedSignal("CityResident"):Con
 for _,model in ipairs(Collection:GetTagged("CityResident")) do register(model) end
 table.insert(connections,Run.PreSimulation:Connect(function(dt)
  local camera=workspace.CurrentCamera;if not camera then return end
+ local maxCostumes=lowQuality and 4 or 8
+ local maxProfiles=lowQuality and 2 or 4
+ if costumes>maxCostumes or profiles>maxProfiles then
+  local eye=camera.CFrame.Position
+  local dressedRigs={}
+  for model,rig in pairs(rigs) do
+   if rig.costume then
+    local root=model:FindFirstChild("HumanoidRootPart")
+    local distance=root and (root.Position-eye).Magnitude or math.huge
+    table.insert(dressedRigs,{rig=rig,distance=distance})
+   end
+  end
+  table.sort(dressedRigs,function(a,b) return a.distance>b.distance end)
+  -- Undressing also removes the portrait, so trim that layer second.
+  for _,entry in ipairs(dressedRigs) do
+   if costumes<=maxCostumes then break end
+   undress(entry.rig)
+  end
+  for _,entry in ipairs(dressedRigs) do
+   if profiles<=maxProfiles then break end
+   removeProfile(entry.rig)
+  end
+ end
  local now,quiet
  local dressed=false
  local fitted=false
@@ -46065,7 +46113,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   rig.suspended=false
   local distance=(root.Position-camera.CFrame.Position).Magnitude
   rig.elapsed+=dt
-  local interval=distance<70 and 0 or distance<160 and 1/20 or 1/5
+  local interval=distance<70 and (lowQuality and 1/30 or 0) or distance<160 and 1/20 or 1/5
   if rig.elapsed<interval then continue end
   local elapsed=math.min(rig.elapsed,.2);rig.elapsed=0
   local poseAlpha=1-math.exp(-elapsed*14)
@@ -46092,13 +46140,13 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   local animationSeed=model:GetAttribute("AnimationSeed") or 1
   if not alive or distance>110 or rig.costume and rig.costume.Parent~=model then
    undress(rig)
-  elseif not rig.costume and not dressed and distance<88 and costumes<8 and torso.Parent then
+  elseif not rig.costume and not dressed and distance<88 and costumes<maxCostumes and torso.Parent then
    dress(rig,torso,role,tier,concept,animationSeed)
    dressed=true
   end
   if rig.profile and (distance>74 or rig.profile.Parent~=model or rig.profileHead.Parent~=model
    or concept and concept~=rig.profileKey) then removeProfile(rig) end
-  if not fitted and not rig.profile and rig.costume and profiles<4 and distance<56
+  if not fitted and not rig.profile and rig.costume and profiles<maxProfiles and distance<56
    and (concept or tier or model:GetAttribute("WorkUniform")) then
    local head=model:FindFirstChild("Head")
    if head then
@@ -46156,8 +46204,8 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
     -- Settle into a fighter's weight-bearing side between strikes only.
     pose=trainerFrame(from,to,weight,1,not quiet and tier)
     if from==to and guardPulse~=0 then
-     local shift=guardPulse*(tier=="brawler" and .115 or .055)
-     pose=CFrame.new(shift,breath,0)*pose
+     local swayShift=guardPulse*(tier=="brawler" and .115 or .055)
+     pose=CFrame.new(swayShift,breath,0)*pose
     end
    end
    rig.rootJoint.Transform=rig.rootJoint.Transform:Lerp(pose,carriage and 1 or poseAlpha)
@@ -46214,10 +46262,8 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
        local flail=math.sin((workAge-1.3)/3*math.pi)
        if i<=2 then angle=(-1.7+math.sin(workAge*9+i)*.3)*flail
        else angle=(i==3 and .5 or -.8)*flail end
-      elseif routine=="OwnGoal" and workAge>=3.7 and workAge<5.1 and i<=2 then angle=-2.5
-      elseif routine=="OwnGoal" and workAge>=5.1 and i==2 then angle=-2.1
-      elseif routine=="Miss" and workAge>=1.5 and workAge<3 and i<=2 then angle=-2.5
-      elseif routine=="Miss" and workAge>=3 and workAge<4.8 and i==2 then angle=-2.1 end
+      elseif ((routine=="OwnGoal" and workAge>=3.7 and workAge<5.1) or (routine=="Miss" and workAge>=1.5 and workAge<3)) and i<=2 then angle=-2.5
+      elseif ((routine=="OwnGoal" and workAge>=5.1) or (routine=="Miss" and workAge>=3 and workAge<4.8)) and i==2 then angle=-2.1 end
      elseif role=="Gardener" and i==2 then angle=-1.54+math.sin(time*1.6)*.04
      elseif role=="Artist" and i==2 then angle=-1.04-.43*beat-.12*beat*math.sin(time*7)
      elseif role=="Artist" and i==1 then angle=-.64-.14*echo end
@@ -47000,9 +47046,9 @@ local function brace(pose,age,charge,quiet,equipped,plant,waist,sightPitch)
  local bank=(.055-.10*wind+.035*extend)*charge
  if waist and waist.Parent then
   local turn=(.115-.238*wind+.09*extend+.032*breath)*charge
-  local chest=CFrame.Angles(lean+.34*aim,turn,bank)
-  pose("Waist",chest)
-  pose("Neck",chest:Inverse()*CFrame.Angles(aim,0,0))
+  local chestPose=CFrame.Angles(lean+.34*aim,turn,bank)
+  pose("Waist",chestPose)
+  pose("Neck",chestPose:Inverse()*CFrame.Angles(aim,0,0))
  elseif math.abs(aim)>.001 then
   pose("Neck",CFrame.Angles(aim*.78,0,0))
  end
@@ -47222,10 +47268,9 @@ local function boardActive(rig,player,grounded,quiet,now,ends)
  board.exitAt=board.exitAt or now
  return now-board.exitAt<.18
 end
-local function ride(rig,pose,quiet,equipped,body,phase,dt)
+local function ride(rig,pose,quiet,equipped,body,phase,dt,eye)
  local root,h=rig.root,rig.humanoid
- local camera=workspace.CurrentCamera
- if not camera or (camera.CFrame.Position-root.Position).Magnitude>210 then stow(rig);return end
+ if not eye or (eye-root.Position).Magnitude>210 then stow(rig);return end
  if not rig.board then
   rig.board=makeBoard()
   rig.board.filter.FilterDescendantsInstances={rig.character}
@@ -47435,8 +47480,15 @@ end))
 table.insert(connections,Run.PreSimulation:Connect(function(dt)
  -- Comfort is the viewer's preference, including when observing other players.
  local quiet=Players.LocalPlayer:GetAttribute("BossReducedEffects")~=false or Gui.ReducedMotionEnabled
+ local camera=workspace.CurrentCamera
+ local eye=camera and camera.CFrame.Position
  for player,rig in pairs(rigs) do
   if not rig.character.Parent then stow(rig);continue end
+  if player~=Players.LocalPlayer and eye and rig.root.Parent and (eye-rig.root.Position).Magnitude>180 then
+   stow(rig)
+   resetAction(rig)
+   continue
+  end
   local function pose(name,offset,jointSpace,weight,prepend,deckRoot)
    local j=if type(name)=="string" then rig.joints[name] else name
    if j and j.Parent then
@@ -47480,7 +47532,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   if equipped then carryGear(rig,pose) end
   if boardActive(rig,player,grounded,quiet,now,ends) then
    resetAction(rig)
-   ride(rig,pose,quiet,equipped,rootForPose(rig),now,dt)
+   ride(rig,pose,quiet,equipped,rootForPose(rig),now,dt,eye)
    rig.character:SetAttribute("RollAnimationProgress",-1)
    rig.character:SetAttribute("DodgeAnimationProgress",-1)
    rig.character:SetAttribute("SprintAnimationBlend",0)

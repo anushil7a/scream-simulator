@@ -1,8 +1,14 @@
 # Scream Evolution development roadmap
 
+### Step 5 · Gear and character rendering
+
+[Local rehearsal](../rehearsal/pair.json) `cbc1aac28006` skips both boss visual loops and resident animation in Resonance Hall. In disposable Studio Play, all three instrumented scripts exited at the Hall check. Across six Overworld gear kits, shadow-casting parts fell from 175 to zero with all 175 parts retained. With eight cloned archivists and a simulated quality signal, cosmetic parts went from 136 to 68 and back to 136. Independent review confirmed readable silhouettes at both settings.
+
+Lune verified the 30 Hz near cadence on low settings, remote board cleanup beyond 180 studs, re-entry and the local exception. All 48 suites passed, 49 with the rebuilt pair. Local verification passed 30 synthetic and 191 mocked suites, 156 production compiles and the fixture builds. Selene was clean across nine changed Luau files. Next, compare frame times on a budget phone and watch a second player cross the cutoff. The local counts establish workload changes only.
+
 ### Step 4 · Local audio and controller feedback
 
-[Local rehearsal](../rehearsal/pair.json) `e9e67d978106` preloads beam and menu samples and returns cached spatial sounds to SoundService before removing their anchors. Eight local controller cues follow confirmed combat and progression events. Reduced effects, platform motion preferences and focus loss block vibration.
+Local rehearsal `e9e67d978106` preloads beam and menu samples and returns cached spatial sounds to SoundService before removing their anchors. Eight local controller cues follow confirmed combat and progression events. Reduced effects, platform motion preferences and focus loss block vibration.
 
 Independent review caught two edge cases. Opting into reduced effects now stops vibration while confirmation is pending, and teardown retries a failed stop without letting an old timer cut off a replacement cue. In both disposable Studio worlds, 11 beam accents and three menu samples loaded without starting. A temporary spatial Dodge assignment reused one sound across two anchors and released both. Synthetic Hall events verified priority and blocked unlocks with a mock motor. The local build passed 30 synthetic and 191 mocked suites, compiled all 156 scripts and built the review fixtures. Lune passed 48 suites and 49 with the verified pair. Next, check actual gamepad feel, cold-client audio timing and voice masking on hardware before release.
 

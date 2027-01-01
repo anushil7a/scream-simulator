@@ -303,15 +303,28 @@ local Run={Heartbeat={Connect=function(_,fn)callback=fn;return {Disconnect=funct
 local Gui={ReducedMotionEnabled=false}
 local rulesModule=require('../src/ReplicatedStorage/Shared/BossRules')
 local timingModule=require('../src/ReplicatedStorage/Shared/BossAudioConfig')
-local shared={WaitForChild=function(_,name)return name end}
+local config={}
+local pauseAt,lastStage
+local function startup(stage)
+ lastStage=stage
+ if stage==pauseAt then coroutine.yield(stage) end
+end
+local shared={WaitForChild=function(_,name)startup(name);return name end}
 local game={GetService=function(_,name)
  if name=='Players' then return {LocalPlayer=player}
  elseif name=='RunService' then return Run
- elseif name=='ReplicatedStorage' then return {WaitForChild=function()return shared end}
+ elseif name=='ReplicatedStorage' then return {WaitForChild=function(_,name)startup(name);return shared end}
  else return Gui end
 end}
-local script={Parent={WaitForChild=function()return {}end},Destroying={Connect=function(_,fn)destroy=fn end}}
-local require=function(key)return key=='BossRules' and rulesModule or key=='BossAudioConfig' and timingModule or FX end
+local script={Parent={WaitForChild=function(_,name)startup(name);return name end},Destroying={Connect=function(_,fn)destroy=fn end}}
+local require=function(key)
+ startup('require '..key)
+ if key=='Config' then return config end
+ if key=='BossRules' then return rulesModule end
+ if key=='BossAudioConfig' then return timingModule end
+ assert(key=='BossAttackEffects',key)
+ return FX
+end
 '''
 post2='''
 a.BossState='Recovery';callback(.05);check(built==0)
@@ -476,10 +489,52 @@ destroy();check(cleared==20 and disconnected and not attrs.BossCombatHint)
 callback(.05);check(built==20)
 print('PASS '..n..' actual client warning/impact/cancel/reduced/respawn/teardown checks')
 '''
-with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
- f.write(pre2+client+post2);p=Path(f.name)
-try:subprocess.run(['luau',str(p)],check=True,cwd=R)
-finally:p.unlink()
+startup_checks='''
+local function resume(thread)
+ local ok,stage=coroutine.resume(thread)
+ assert(ok,stage)
+ return stage
+end
+config.ResonanceLayout={}
+local hall=coroutine.create(startClient)
+resume(hall)
+assert(coroutine.status(hall)=='dead' and callback==nil and lastStage=='require Config',
+ 'Hall started boss attack accents')
+config.ResonanceLayout=nil
+for _,stage in {'Shared','Config','require Config','BossAttackEffects','require BossAttackEffects',
+ 'BossRules','require BossRules','BossAudioConfig','require BossAudioConfig'} do
+ pauseAt=stage
+ destroy=nil
+ local thread=coroutine.create(startClient)
+ assert(resume(thread)==stage and destroy,'Startup did not register destruction before yielding at '..stage)
+ destroy()
+ resume(thread)
+ assert(coroutine.status(thread)=='dead' and callback==nil and lastStage==stage,
+  'Destroyed script continued boss attack accent startup at '..stage)
+end
+print('PASS Hall skips boss attack modules and heartbeat; destruction stops each startup yield')
+'''
+
+def run_client(source, checks, expected_failure=None):
+ with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
+  f.write(pre2+'\nlocal function startClient()\n'+source+'\nend\n'+checks);p=Path(f.name)
+ try:
+  result=subprocess.run(['luau',str(p)],cwd=R,capture_output=True,text=True)
+ finally:p.unlink()
+ if expected_failure:
+  assert result.returncode!=0 and expected_failure in result.stderr,result.stderr
+  print('PASS negative control caught:',expected_failure)
+ else:
+  assert result.returncode==0,result.stderr
+  print(result.stdout.strip())
+
+run_client(client,'startClient()\n'+post2)
+run_client(client,startup_checks)
+hall_guard='if stopped or Config.ResonanceLayout then return end'
+assert client.count(hall_guard)==1
+run_client(client.replace(hall_guard,'if stopped then return end'),startup_checks,'Hall started boss attack accents')
+run_client(client.replace(hall_guard,'if Config.ResonanceLayout then return end'),startup_checks,
+ 'Destroyed script continued boss attack accent startup at require Config')
 for name,source in [
  ('reversed marker order',pre2+client.replace('markers[ordinal]=','markers[#markers+1]=')+post2),
  ('truncated third flame lane',pre+module.replace('for j=1,2 do\n     local z=(j-1.5)*length*.42','for j=1,3 do\n     local z=(j-2)*length*.31')+post),

@@ -664,7 +664,7 @@ local function curtain(self,actor,now,stateAt)
  local scale=self.scale
  local key=exits[self.id]
  local fall=ease(t/.86)
- local arms=ease((t-.08)/.92)
+ local armBlend=ease((t-.08)/.92)
  local chest=self.frame*around(0,actor.hip*scale,0,key[1]*radians,key[2]*radians,key[3]*radians)
  local torso=previous.body:Lerp(chest,fall)
  local parts,frames=self.parts,self.frames
@@ -685,7 +685,7 @@ local function curtain(self,actor,now,stateAt)
     local side=group=="mantleL" and -1 or 1
     rest=around(side*.82*scale,5.7*scale,1.6*scale,-.16,0,side*key[6]*radians)
    end
-   pose=torso*localStart:Lerp(rest,arms)
+   pose=torso*localStart:Lerp(rest,armBlend)
   end
   self.lastGroupFrames[group]=nil
   for _,entry in ipairs(entries) do
@@ -700,19 +700,19 @@ local function curtain(self,actor,now,stateAt)
 end
 function Motion.new(model,id,center,scale,bulkMove)
  local anchor=CFrame.new(center)
- local self={model=model,id=id,scale=scale or 1,frame=anchor,defeatFade=0,groups={},lastGroupFrames={},pendingGroupFrames={},stopped=false,parts={},frames={}}
+ local motion={model=model,id=id,scale=scale or 1,frame=anchor,defeatFade=0,groups={},lastGroupFrames={},pendingGroupFrames={},stopped=false,parts={},frames={}}
  model.WorldPivot=anchor
- self.move=bulkMove
+ motion.move=bulkMove
  for _,part in ipairs(model:GetDescendants()) do
   if part:IsA("BasePart") then
    local base=anchor:ToObjectSpace(part.CFrame)
    local p=base.Position
-   local key=Motion.Group(id,part.Name,p.X/self.scale,p.Y/self.scale)
-   local group=self.groups[key];if not group then group={};self.groups[key]=group end
+   local key=Motion.Group(id,part.Name,p.X/motion.scale,p.Y/motion.scale)
+   local group=motion.groups[key];if not group then group={};motion.groups[key]=group end
    table.insert(group,{part=part,base=base})
   end
  end
- function self:Step(target,state,now,dt,reduced,stateAt,attack,condition)
+ function motion:Step(target,state,now,dt,reduced,stateAt,attack,condition)
   if self.stopped or not self.model.Parent then return false end
   local actor=actors[self.id]
   if not actor then return false end
@@ -804,11 +804,11 @@ function Motion.new(model,id,center,scale,bulkMove)
   self.quietTarget=quietTarget
   return true
  end
- function self:Destroy()
+ function motion:Destroy()
   self.exitFrames=nil;self.move=nil
   self.stopped=true;table.clear(self.groups);table.clear(self.lastGroupFrames);table.clear(self.pendingGroupFrames)
   table.clear(self.parts);table.clear(self.frames)
  end
- return self
+ return motion
 end
 return Motion

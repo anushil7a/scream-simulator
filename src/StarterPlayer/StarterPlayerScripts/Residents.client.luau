@@ -70,6 +70,7 @@ end
 -- Close-up costume pass. All detail is made on this client, with the
 -- original body and collision rig left intact. Hysteresis avoids churn
 -- along the edge of the plaza. At most eight actors, 12 pieces apiece.
+local lowQuality=false
 local costumes=0
 local function tailored(folder,parent,name,size,frame,tint,material,shape)
  local p=Instance.new("Part")
@@ -337,7 +338,7 @@ local function dress(rig,torso,role,tier,concept,seed)
  local pieces=Instance.new("Folder")
  pieces.Name="ResidentTailoring"
  local v,cf,turn=Vector3.new,CFrame.new,CFrame.Angles
- local fabric,metal=Enum.Material.Fabric,Enum.Material.Metal
+ local metal=Enum.Material.Metal
  local function add(parent,name,size,frame,tint,material)
   tailored(pieces,parent,name,size,frame,tint,material)
  end
@@ -509,10 +510,23 @@ local configModule=shared:WaitForChild("Config")
 if destroyed then return end
 local Config=require(configModule)
 if destroyed then return end
+if Config.ResonanceLayout then return end
 local trainingModule=shared:WaitForChild("TrainingRules")
 if destroyed then return end
 local TrainingRules=require(trainingModule)
 if destroyed then return end
+local beamStyle=shared and shared.FindFirstChild and shared:FindFirstChild("BeamStyle")
+if beamStyle then
+ local ok,connection=pcall(function()
+  local style=require(beamStyle)
+  if destroyed then return end
+  return style.WatchQuality(function(low) lowQuality=low end)
+ end)
+ if ok and connection then
+  if destroyed then connection:Disconnect() else table.insert(connections,connection) end
+ end
+ if destroyed then return end
+end
 local function trainingPose(model,poses,now,practice)
  local windupEnds=if practice then practice:GetAttribute("PracticeWindupEnds") else model:GetAttribute("TrainingWindupEnds")
  if type(windupEnds)=="number" and now>=windupEnds-TrainingRules.Windup and now<windupEnds+.25 then
@@ -617,6 +631,29 @@ table.insert(connections,Collection:GetInstanceRemovedSignal("CityResident"):Con
 for _,model in ipairs(Collection:GetTagged("CityResident")) do register(model) end
 table.insert(connections,Run.PreSimulation:Connect(function(dt)
  local camera=workspace.CurrentCamera;if not camera then return end
+ local maxCostumes=lowQuality and 4 or 8
+ local maxProfiles=lowQuality and 2 or 4
+ if costumes>maxCostumes or profiles>maxProfiles then
+  local eye=camera.CFrame.Position
+  local dressedRigs={}
+  for model,rig in pairs(rigs) do
+   if rig.costume then
+    local root=model:FindFirstChild("HumanoidRootPart")
+    local distance=root and (root.Position-eye).Magnitude or math.huge
+    table.insert(dressedRigs,{rig=rig,distance=distance})
+   end
+  end
+  table.sort(dressedRigs,function(a,b) return a.distance>b.distance end)
+  -- Undressing also removes the portrait, so trim that layer second.
+  for _,entry in ipairs(dressedRigs) do
+   if costumes<=maxCostumes then break end
+   undress(entry.rig)
+  end
+  for _,entry in ipairs(dressedRigs) do
+   if profiles<=maxProfiles then break end
+   removeProfile(entry.rig)
+  end
+ end
  local now,quiet
  local dressed=false
  local fitted=false
@@ -635,7 +672,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   rig.suspended=false
   local distance=(root.Position-camera.CFrame.Position).Magnitude
   rig.elapsed+=dt
-  local interval=distance<70 and 0 or distance<160 and 1/20 or 1/5
+  local interval=distance<70 and (lowQuality and 1/30 or 0) or distance<160 and 1/20 or 1/5
   if rig.elapsed<interval then continue end
   local elapsed=math.min(rig.elapsed,.2);rig.elapsed=0
   local poseAlpha=1-math.exp(-elapsed*14)
@@ -662,13 +699,13 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   local animationSeed=model:GetAttribute("AnimationSeed") or 1
   if not alive or distance>110 or rig.costume and rig.costume.Parent~=model then
    undress(rig)
-  elseif not rig.costume and not dressed and distance<88 and costumes<8 and torso.Parent then
+  elseif not rig.costume and not dressed and distance<88 and costumes<maxCostumes and torso.Parent then
    dress(rig,torso,role,tier,concept,animationSeed)
    dressed=true
   end
   if rig.profile and (distance>74 or rig.profile.Parent~=model or rig.profileHead.Parent~=model
    or concept and concept~=rig.profileKey) then removeProfile(rig) end
-  if not fitted and not rig.profile and rig.costume and profiles<4 and distance<56
+  if not fitted and not rig.profile and rig.costume and profiles<maxProfiles and distance<56
    and (concept or tier or model:GetAttribute("WorkUniform")) then
    local head=model:FindFirstChild("Head")
    if head then
@@ -726,8 +763,8 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
     -- Settle into a fighter's weight-bearing side between strikes only.
     pose=trainerFrame(from,to,weight,1,not quiet and tier)
     if from==to and guardPulse~=0 then
-     local shift=guardPulse*(tier=="brawler" and .115 or .055)
-     pose=CFrame.new(shift,breath,0)*pose
+     local swayShift=guardPulse*(tier=="brawler" and .115 or .055)
+     pose=CFrame.new(swayShift,breath,0)*pose
     end
    end
    rig.rootJoint.Transform=rig.rootJoint.Transform:Lerp(pose,carriage and 1 or poseAlpha)
@@ -784,10 +821,8 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
        local flail=math.sin((workAge-1.3)/3*math.pi)
        if i<=2 then angle=(-1.7+math.sin(workAge*9+i)*.3)*flail
        else angle=(i==3 and .5 or -.8)*flail end
-      elseif routine=="OwnGoal" and workAge>=3.7 and workAge<5.1 and i<=2 then angle=-2.5
-      elseif routine=="OwnGoal" and workAge>=5.1 and i==2 then angle=-2.1
-      elseif routine=="Miss" and workAge>=1.5 and workAge<3 and i<=2 then angle=-2.5
-      elseif routine=="Miss" and workAge>=3 and workAge<4.8 and i==2 then angle=-2.1 end
+      elseif ((routine=="OwnGoal" and workAge>=3.7 and workAge<5.1) or (routine=="Miss" and workAge>=1.5 and workAge<3)) and i<=2 then angle=-2.5
+      elseif ((routine=="OwnGoal" and workAge>=5.1) or (routine=="Miss" and workAge>=3 and workAge<4.8)) and i==2 then angle=-2.1 end
      elseif role=="Gardener" and i==2 then angle=-1.54+math.sin(time*1.6)*.04
      elseif role=="Artist" and i==2 then angle=-1.04-.43*beat-.12*beat*math.sin(time*7)
      elseif role=="Artist" and i==1 then angle=-.64-.14*echo end

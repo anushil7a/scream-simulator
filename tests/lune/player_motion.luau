@@ -15,7 +15,7 @@ local function event()
  local signal={}
  function signal:Connect(fn)
   local link={fn=fn}
-  function link:Disconnect()self.fn=nil end
+  function link.Disconnect()link.fn=nil end
   table.insert(self,link)
   return link
  end
@@ -28,7 +28,7 @@ local function distance(a,b)
  local _,angle=a:ToObjectSpace(b):ToAxisAngle()
  return math.abs(angle)
 end
-local function exercise(r15,upgraded,fps)
+local function exercise(r15,upgraded,fps,distanceCase)
  local now,dt=100,1/fps
  local attrs={BossReducedEffects=false}
  local human={Health=100,FloorMaterial=rb.Enum.Material.Concrete,Parent=true}
@@ -41,8 +41,12 @@ local function exercise(r15,upgraded,fps)
  function rig:FindFirstChild(k)return self[k] end
  local player={Character=rig,CharacterAdded=event(),CharacterRemoving=event()}
  function player:GetAttribute(k)return attrs[k] end
- local players={LocalPlayer=player,PlayerAdded=event(),PlayerRemoving=event()}
- function players:GetPlayers()return {player} end
+ local viewer=player
+ if distanceCase=="remote" then
+  viewer={CharacterAdded=event(),CharacterRemoving=event(),GetAttribute=function()return false end}
+ end
+ local players={LocalPlayer=viewer,PlayerAdded=event(),PlayerRemoving=event()}
+ function players:GetPlayers()return viewer==player and {player} or {viewer,player} end
  function players:GetPlayerByUserId(id)return id==9 and player end
  local run={PreAnimation=event(),PreSimulation=event(),PostSimulation=event()}
  local effect=event()
@@ -78,10 +82,21 @@ local function exercise(r15,upgraded,fps)
  local script={Destroying=event()}
  local joints,all={},{}
  local config={DodgeDuration=.3,EchoBoardSpeed=84}
+ local jointWrites=0
  local function joint(name,basis)
   local j={Name=name,Parent=true,Transform=C.identity,C0=basis,Part0=root,Part1={},
    Attachment0={Parent=root,CFrame=basis},Attachment1={Parent=true}}
   function j:IsA(kind)return kind==(upgraded and "AnimationConstraint" or "Motor6D") end
+  if distanceCase then
+   local transform=j.Transform
+   j.Transform=nil
+   setmetatable(j,{
+    __index=function(_,k)return if k=="Transform" then transform else nil end,
+    __newindex=function(self,k,v)
+     if k=="Transform" then transform=v;jointWrites+=1 else rawset(self,k,v) end
+    end,
+   })
+  end
   if name~="RootJoint" and name~="Root" then j.Part0=rig;j.Attachment0.Parent=rig end
   joints[name]=j
   table.insert(all,j)
@@ -98,7 +113,7 @@ local function exercise(r15,upgraded,fps)
  function rig:GetDescendants()return all end
  luau.load(source,{environment={CFrame=C,Vector3=V,Enum=rb.Enum,game=game,workspace=workspace,script=script,
   Instance=instance,Color3=rb.Color3,ColorSequence=rb.ColorSequence,NumberSequence=rb.NumberSequence,RaycastParams={new=function()return {} end},
-  task={spawn=function(fn,...)return fn(...)end},require=function(key)assert(key=="Config");return config end}})()
+  task={spawn=function(fn,...)return fn(...)end},require=function(key)assert(key=="Config","Expected player Config");return config end}})()
  local function offset(part)
   local j=joints[part]
   return j.C0*j.Transform*j.C0:Inverse()
@@ -123,6 +138,47 @@ local function exercise(r15,upgraded,fps)
  end
  local function neutral()
   for _,j in all do check(distance(C.identity,j.Transform)<.004,"Stale pose "..j.Name) end
+ end
+ if distanceCase then
+  root.Position=V.new(40,0,0)
+  root.CFrame=C.new(root.Position)
+  root.Size=V.new(2,2,1)
+  human.HipHeight=2
+  human.RigType=rb.Enum.HumanoidRigType.R15
+  root.AssemblyLinearVelocity=V.new(0,0,-84)
+  attrs.EchoBoardRiding=true
+  workspace.CurrentCamera.CFrame=C.new(-140,0,0)
+  tick(.4)
+  local nearBoard=boardModel
+  check(nearBoard and nearBoard.Parent==workspace and wake[1].Enabled,"Board did not animate at 180 studs")
+  check(distance(arm("Left"),C.identity)>.1,"Rider pose missing at 180 studs")
+  workspace.CurrentCamera.CFrame=C.new(-140.01,0,0)
+  run.PreAnimation:fire()
+  neutral()
+  local previousWrites=jointWrites
+  run.PreSimulation:fire(dt)
+  run.PostSimulation:fire(dt)
+  if distanceCase=="remote" then
+   check(jointWrites==previousWrites,"Distant remote frame wrote procedural joint offsets")
+   check(nearBoard.removed and not wake[1].Enabled and wake[1].cleared and not run.PostSimulation[1].fn,"Distant remote board did not stow")
+   run.PreSimulation:fire(dt)
+   check(jointWrites==previousWrites and boardModel==nearBoard,"Distant remote board or pose restarted")
+   workspace.CurrentCamera.CFrame=C.new(-140,0,0)
+   tick(.4)
+   check(boardModel~=nearBoard and boardModel.Parent==workspace and wake[3].Enabled,"Remote board did not resume on reentry")
+   check(distance(arm("Left"),C.identity)>.1,"Remote rider pose did not resume on reentry")
+  else
+   check(jointWrites>previousWrites and not nearBoard.removed,"Local board animation was distance-culled")
+   attrs.EchoBoardRiding=false
+   attrs.SustainedActive=true
+   root.AssemblyLinearVelocity=V.zero
+   workspace.CurrentCamera.CFrame=C.new(-400,0,0)
+   tick(.4)
+   check(distance(arm("Left"),C.identity)>.1,"Distant local attack pose was distance-culled")
+  end
+  script.Destroying:fire()
+  neutral()
+  return
  end
  tick(.1)
  neutral()
@@ -200,15 +256,15 @@ local function exercise(r15,upgraded,fps)
  rig.MicroSpeakerAccessory={}
  tick(.55)
  check(arm("Right").UpVector.Z>.46,"Gear arm lost its brace")
- local held=arm("Right")
- check(distance(held,C.Angles(r15 and .95 or .6,0,-.15))<.004,"Carry leaked into the firing pose")
+ local heldRight=arm("Right")
+ check(distance(heldRight,C.Angles(r15 and .95 or .6,0,-.15))<.004,"Carry leaked into the firing pose")
  attrs.SustainedActive=false
  attrs.DodgeSide=1
  attrs.DodgeStarted=now
  attrs.DodgeEnds=now+.3
  local braced=arm("Left")
  tick(dt)
- check(distance(arm("Left"),braced)<.36 and distance(arm("Right"),held)<.32,"Dodge snapped out of a fully braced cast")
+ check(distance(arm("Left"),braced)<.36 and distance(arm("Right"),heldRight)<.32,"Dodge snapped out of a fully braced cast")
  tick(.14-dt)
  check(rig.DodgeAnimationProgress>0 and distance(arm("Left"),arm("Right"))>.25,"Dodge lacks a leading arm")
  tick(.2)
@@ -257,7 +313,7 @@ local function exercise(r15,upgraded,fps)
  check(distance(arm("Right"),carried)<.004,"Reduced motion dropped gear clearance")
  attrs.SustainedActive=true
  tick(.65)
- check(distance(arm("Right"),held)<.004,"Carry changed the held pose")
+ check(distance(arm("Right"),heldRight)<.004,"Carry changed the held pose")
  attrs.SustainedActive=false
  tick(.14)
  check(-arm("Right").UpVector.X>.1,"Release swings the gear back into the torso")
@@ -414,7 +470,7 @@ local function exercise(r15,upgraded,fps)
  check(offset(r15 and "LeftHip" or "Left Hip").Position.Z<-.3,"Lost front stance")
  check(offset(r15 and "Root" or "RootJoint").Position.Y>.75,"Feet buried in deck")
  local low,high=math.huge,-math.huge
- for i=1,fps do
+ for _=1,fps do
   tick(dt)
   above(-3)
   low=math.min(low,boardModel.frame.Y);high=math.max(high,boardModel.frame.Y)
@@ -570,4 +626,6 @@ for _,fps in {30,60,120} do
  exercise(true,false,fps)
  exercise(true,true,fps)
 end
+exercise(true,false,60,"remote")
+exercise(true,false,60,"local")
 print("PASS "..checks.." player pose checks at 30/60/120 Hz, simulated R6/R15 joint signals and real CFrame math")

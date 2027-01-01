@@ -10,10 +10,35 @@ local function signal()
         return {Disconnect=function()self.fire=nil end}
     end}
 end
-local add,remove,frame,stop=signal(),signal(),signal(),signal()
+local add,remove,frame,stop,qualityChanged=signal(),signal(),signal(),signal(),signal()
+local settings={SavedQualityLevel=rb.Enum.SavedQualitySetting.Automatic}
+local watches=0
+function settings:GetPropertyChangedSignal(name)
+    assert(name=="SavedQualityLevel","Expected SavedQualityLevel")
+    watches+=1
+    return qualityChanged
+end
+local style=luau.load(fs.readFile("src/ReplicatedStorage/Shared/BeamStyle.luau"),{environment={
+    UserSettings=function()return {GetService=function()return settings end} end,
+}})()
+local function setQuality(level)
+    settings.SavedQualityLevel=level
+    qualityChanged.fire()
+end
 local reduced=false
-local viewer={GetAttribute=function(_,name)assert(name=="BossReducedEffects");return reduced end}
-local shared={WaitForChild=function(_,name)return name end}
+local viewer={GetAttribute=function(_,name)assert(name=="BossReducedEffects","Expected BossReducedEffects");return reduced end}
+local hall=false
+local shared={
+    WaitForChild=function(_,name)
+        assert(not hall or name=="Config","Hall loaded an Overworld dependency")
+        return name
+    end,
+    FindFirstChild=function(_,name)
+        assert(not hall,"Hall searched for the quality module")
+        assert(name=="BeamStyle","Expected BeamStyle")
+        return name
+    end,
+}
 local services={
     ReplicatedStorage={WaitForChild=function()return shared end},
     Players={LocalPlayer=viewer},GuiService={ReducedMotionEnabled=false},
@@ -37,13 +62,17 @@ camera.Parent=world
 env.game={GetService=function(_,name)return services[name] end}
 env.require=function(name)
     if name=="TrainingRules" then return {Windup=1.1} end
-    assert(name=="Config")
-    return {}
+    if name=="BeamStyle" then return style end
+    assert(name=="Config","Expected Config")
+    return hall and {ResonanceLayout={}} or {}
 end
 env.readClock=function()return clock end
 local source=fs.readFile("src/StarterPlayer/StarterPlayerScripts/Residents.client.luau")
 local mock=source:gsub("workspace:GetServerTimeNow%(%)","readClock()")
-local api=luau.load(mock.."\nreturn {leg=legPose,rigs=rigs,count=function()return costumes end}",{environment=env})()
+local function start()
+    return luau.load(mock.."\nreturn {leg=legPose,count=function()return costumes end}",{environment=env})()
+end
+local api=start()
 local checks=0
 local function check(ok,reason)
     checks+=1
@@ -333,9 +362,9 @@ for _,spec in {
         check(weld.Part0.Parent==m and weld.Part1==p,"Portrait not attached")
         check(not p.Anchored and not p.CanCollide and not p.CanTouch and not p.CanQuery
             and not p.CastShadow and p.Massless,"Decoration changed movement")
-        local frame=weld.Part0.CFrame:ToObjectSpace(p.CFrame)
+        local localFrame=weld.Part0.CFrame:ToObjectSpace(p.CFrame)
         for _,x in {-1,1} do for _,y in {-1,1} do for _,z in {-1,1} do
-            local tip=frame*(p.Size*V(x,y,z)*.5)
+            local tip=localFrame*(p.Size*V(x,y,z)*.5)
             if weld.Part0==head then
                 check(tip.Y<1.39 and tip.Y>=-.5 and math.abs(tip.X)<1.28,
                     "Headwear reached shoulders or nameplate: "..spec[4].." "..p.Name)
@@ -358,9 +387,52 @@ do
     local group={}
     for i=1,8 do group[i]=portrait("Fighter","rookie",nil,"Rookie") end
     tick(12)
-    local fitted=0
-    for _,m in group do if m:FindFirstChild("ResidentProfile") then fitted+=1 end end
-    check(fitted==4,"Portrait budget")
+    local function fitted(m) return m:FindFirstChild("ResidentProfile")~=nil end
+    local function countFits()
+        local count=0
+        for _,m in group do if fitted(m) then count+=1 end end
+        return count
+    end
+    check(watches==1 and api.count()==8 and countFits()==4,"Automatic quality limits")
+
+    -- Place the four existing portraits nearest, so both layers need trimming.
+    table.sort(group,function(a,b) return fitted(a) and not fitted(b) end)
+    for i,m in group do m.HumanoidRootPart.Position=V(i*4,3,0) end
+    local trainer=group[1]
+    local shoulder=trainer.Torso["Right Shoulder"]
+    trainer:SetAttribute("TrainingWindupEnds",clock+.72)
+    setQuality(rb.Enum.SavedQualitySetting.QualityLevel3)
+
+    local before=shoulder.Transform
+    for _=1,3 do
+        clock+=1/120;frame.fire(1/120)
+        check(shoulder.Transform==before,"Near animation ran ahead of 30 Hz")
+    end
+    check(api.count()==4 and countFits()==2,"Low quality limits")
+    for i,m in group do
+        check((m:FindFirstChild("ResidentTailoring")~=nil)==(i<=4),"Costume eviction ignored distance")
+        check(fitted(m)==(i<=2),"Portrait eviction ignored distance")
+        check(m.Hair.LocalTransparencyModifier==(i<=2 and 1 or .125),"Eviction failed to restore the base hair")
+    end
+
+    clock+=1/120;frame.fire(1/120)
+    check(shoulder.Transform~=before,"Trainer windup missed the first 30 Hz update")
+    local quest=group[8]
+    quest:SetAttribute("Role","Vendor")
+    quest:SetAttribute("SupportConcept","NPC-07")
+    quest:SetAttribute("Working",true)
+    local prior=quest.Torso["Right Shoulder"].Transform
+    tick(12)
+    check(quest.Torso["Right Shoulder"].Transform~=prior and quest:GetAttribute("Working"),
+        "Undressed quest resident lost its work pose")
+    check(api.count()==4 and countFits()==2,"Low tier cosmetics grew back")
+
+    setQuality(rb.Enum.SavedQualitySetting.Automatic)
+    before=shoulder.Transform
+    clock+=1/120;frame.fire(1/120)
+    check(shoulder.Transform~=before,"Automatic quality failed to restore per-frame animation")
+    tick(12)
+    check(api.count()==8 and countFits()==4,"Automatic quality did not restore both budgets")
     for _,m in group do remove.fire(m) end
 end
 -- The two front captures had both arms out in parallel. Exercise the
@@ -393,7 +465,7 @@ for _,case in {{"Vendor","NPC-07"},{"CafeWorker"},{"Vendor"},{"Fighter"},{"Buske
     check(math.min(left,right)<.4,name.." no resting hand")
     m:SetAttribute("Working",true)
     local low,high,asymmetric=1,-1,0
-    for sample=1,160 do
+    for _=1,160 do
         tick(1)
         footContact(m,true)
         left,right=armAngles(m)
@@ -439,5 +511,21 @@ tick(4);check(api.count()==0,"Distant costume retained")
 camera.CFrame=C(0,3,10)
 tick(12)
 stop.fire()
-check(api.count()==0 and not frame.fire and not add.fire and not remove.fire,"Leaked controller")
+check(api.count()==0 and not frame.fire and not add.fire and not remove.fire and not qualityChanged.fire,
+    "Leaked controller")
+
+hall=true
+start()
+check(not frame.fire and not add.fire and not remove.fire and watches==1,"Hall installed Overworld subscriptions")
+stop.fire()
+
+hall=false
+shared.FindFirstChild=nil
+api=start()
+for i=1,8 do crowd[i]=portrait("Fighter","rookie",nil,"Rookie") end
+tick(12)
+local fitted=0
+for _,m in crowd do if m:FindFirstChild("ResidentProfile") then fitted+=1 end end
+check(api.count()==8 and fitted==4,"Missing quality module did not fall back to normal limits")
+stop.fire()
 print("PASS",checks,"resident costume, stride, role and cleanup checks with Lune instances and simulated actors")

@@ -46,7 +46,7 @@ for _,item in ipairs(G.Items)do
  Equipment.SyncGear(player,item)
  local model=character:FindFirstChild('ProgressionGear');assert(model and model:GetAttribute('GearId')==item.id and not model:GetAttribute('FallbackVisual'))
  assert(model:GetAttribute('MountKind')==(item.mount=='back' and 'back' or 'hand'))
- local part=model:FindFirstChild('Authored');assert(not part.Anchored and not part.CanCollide and not part.CanQuery and not part.CanTouch and part.Massless)
+ local part=model:FindFirstChild('Authored');assert(part.CastShadow==false and not part.Anchored and not part.CanCollide and not part.CanQuery and not part.CanTouch and part.Massless)
  local weld=part:FindFirstChild('WeldConstraint');assert(weld.Part0==(item.mount=='back' and torso or hand) and weld.Part1==part)
  Equipment.SyncGear(player,item);assert(character:FindFirstChild('ProgressionGear')==model,'Repeated sync duplicated model or followed an authored internal weld')
  Equipment.SyncGear(player,nil);assert(not character:FindFirstChild('ProgressionGear'))

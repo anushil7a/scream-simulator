@@ -252,9 +252,9 @@ local function brace(pose,age,charge,quiet,equipped,plant,waist,sightPitch)
  local bank=(.055-.10*wind+.035*extend)*charge
  if waist and waist.Parent then
   local turn=(.115-.238*wind+.09*extend+.032*breath)*charge
-  local chest=CFrame.Angles(lean+.34*aim,turn,bank)
-  pose("Waist",chest)
-  pose("Neck",chest:Inverse()*CFrame.Angles(aim,0,0))
+  local chestPose=CFrame.Angles(lean+.34*aim,turn,bank)
+  pose("Waist",chestPose)
+  pose("Neck",chestPose:Inverse()*CFrame.Angles(aim,0,0))
  elseif math.abs(aim)>.001 then
   pose("Neck",CFrame.Angles(aim*.78,0,0))
  end
@@ -474,10 +474,9 @@ local function boardActive(rig,player,grounded,quiet,now,ends)
  board.exitAt=board.exitAt or now
  return now-board.exitAt<.18
 end
-local function ride(rig,pose,quiet,equipped,body,phase,dt)
+local function ride(rig,pose,quiet,equipped,body,phase,dt,eye)
  local root,h=rig.root,rig.humanoid
- local camera=workspace.CurrentCamera
- if not camera or (camera.CFrame.Position-root.Position).Magnitude>210 then stow(rig);return end
+ if not eye or (eye-root.Position).Magnitude>210 then stow(rig);return end
  if not rig.board then
   rig.board=makeBoard()
   rig.board.filter.FilterDescendantsInstances={rig.character}
@@ -687,8 +686,15 @@ end))
 table.insert(connections,Run.PreSimulation:Connect(function(dt)
  -- Comfort is the viewer's preference, including when observing other players.
  local quiet=Players.LocalPlayer:GetAttribute("BossReducedEffects")~=false or Gui.ReducedMotionEnabled
+ local camera=workspace.CurrentCamera
+ local eye=camera and camera.CFrame.Position
  for player,rig in pairs(rigs) do
   if not rig.character.Parent then stow(rig);continue end
+  if player~=Players.LocalPlayer and eye and rig.root.Parent and (eye-rig.root.Position).Magnitude>180 then
+   stow(rig)
+   resetAction(rig)
+   continue
+  end
   local function pose(name,offset,jointSpace,weight,prepend,deckRoot)
    local j=if type(name)=="string" then rig.joints[name] else name
    if j and j.Parent then
@@ -732,7 +738,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   if equipped then carryGear(rig,pose) end
   if boardActive(rig,player,grounded,quiet,now,ends) then
    resetAction(rig)
-   ride(rig,pose,quiet,equipped,rootForPose(rig),now,dt)
+   ride(rig,pose,quiet,equipped,rootForPose(rig),now,dt,eye)
    rig.character:SetAttribute("RollAnimationProgress",-1)
    rig.character:SetAttribute("DodgeAnimationProgress",-1)
    rig.character:SetAttribute("SprintAnimationBlend",0)
