@@ -741,8 +741,8 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
     if role=="Soccer" and job then
         for _,leg in ipairs({ll,rl}) do accessory(model,leg,"FootballSock",Vector3.new(1.03,.9,1.03),CFrame.new(0,-.25,0),Color3.fromRGB(240,231,212),Enum.Material.Fabric) end
         local badge=accessory(model,torso,"NumberZero",Vector3.new(.62,.74,.12),CFrame.new(0,.15,-.58),Color3.fromRGB(240,231,212),Enum.Material.Fabric)
-        local face=Instance.new("SurfaceGui");face.Face=Enum.NormalId.Front;face.CanvasSize=Vector2.new(80,100);face.Parent=badge
-        local number=Instance.new("TextLabel");number.Size=UDim2.fromScale(1,1);number.BackgroundTransparency=1;number.Text="0";number.Font=Enum.Font.GothamBold;number.TextSize=76;number.TextColor3=Color3.fromRGB(32,47,70);number.Parent=face
+        local badgeFace=Instance.new("SurfaceGui");badgeFace.Face=Enum.NormalId.Front;badgeFace.CanvasSize=Vector2.new(80,100);badgeFace.Parent=badge
+        local number=Instance.new("TextLabel");number.Size=UDim2.fromScale(1,1);number.BackgroundTransparency=1;number.Text="0";number.Font=Enum.Font.GothamBold;number.TextSize=76;number.TextColor3=Color3.fromRGB(32,47,70);number.Parent=badgeFace
     elseif role=="CafeWorker" then
         local trayGrip=CFrame.new(0,-1,-.6)*CFrame.Angles(-.8,0,0)
         table.insert(carryParts,accessory(model,la,"ServingTray",Vector3.new(1.5,.12,1),trayGrip,Color3.fromRGB(104,139,124),Enum.Material.Metal))
@@ -862,11 +862,9 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
             task.wait(index * 0.08)
             while model.Parent do
                 if bot.alive then
-                    if bot.restSeat then
-                        task.wait(.2)
-                    elseif (bot.reactionUntil or 0) > os.clock() then
+                    if not bot.restSeat and (bot.reactionUntil or 0) > os.clock() then
                         task.wait(0.5)
-                    elseif (bot.socialUntil or 0)>os.clock() then
+                    elseif bot.restSeat or (bot.socialUntil or 0)>os.clock() then
                         task.wait(.2)
                     elseif job then
                         bot.jobStep=bot.jobStep%#job.stations+1
@@ -960,7 +958,22 @@ local function atmosphere()
     if Config.CityLayout and Config.CityLayout.MapId == "Map10" then
         -- Late coastal sun. Preserve texture in the pale paths and keep shade cool
         -- enough for gold wayfinding and yellow beams to stand apart.
-        lighting.TimeOfDay = "16:10:00"
+        lighting.ClockTime = 15.25
+        local sky = lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+        sky.Name = "CoastalSky"
+        sky.SunAngularSize = 9
+        sky.MoonAngularSize = 6
+        sky.StarCount = 0
+        sky.Parent = lighting
+        local terrain = workspace:FindFirstChildOfClass("Terrain")
+        if terrain then
+            local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+            clouds.Name = "CoastalClouds"
+            clouds.Cover = 0.25
+            clouds.Density = 0.32
+            clouds.Color = Color3.fromRGB(255, 248, 234)
+            clouds.Parent = terrain
+        end
         lighting.GeographicLatitude = 22
         lighting.Brightness = 2.16
         lighting.ExposureCompensation = -0.18

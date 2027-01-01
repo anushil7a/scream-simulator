@@ -2,9 +2,10 @@
 -- Cut at every ground collider edge, then flood through shared cell edges.
 -- The proxy is a 4x4 body, matching the other Hall clearance probes.
 local run=game:GetService("RunService")
-assert(run:IsStudio() and run:IsServer() and game.PlaceId==0 and game.GameId==0)
+assert(run:IsStudio() and run:IsServer() and game.PlaceId==0 and game.GameId==0, "Use the server in a disposable local Hall rehearsal")
 local hall=workspace.ScreamSimulatorWorld.Hall
-local floor=hall.ArenaFloor
+local geometry=hall:FindFirstChild("HallShell") or hall
+local floor=geometry.ArenaFloor
 local baseline=floor.Size.X==790 and floor.Size.Z==760
 local obstacles={}
 local speakers,parts,walls=0,0,0
@@ -14,11 +15,11 @@ for _,part in hall:GetDescendants() do
     parts+=1
     if not part.CanCollide or part==floor or part.CFrame.Position.Y-part.Size.Y/2>=6 then continue end
     assert(part.Shape==Enum.PartType.Block and part.CFrame.RightVector.X>.99999, "Review non-axis-aligned collider")
-    assert(part.CFrame.UpVector.Y>.99999 and part.CFrame.Position.Y+part.Size.Y/2>0)
+    assert(part.CFrame.UpVector.Y>.99999 and part.CFrame.Position.Y+part.Size.Y/2>0, "Floor collider is tilted or below the walking surface")
     if part.Name=="BackWall" or part.Name=="SideWall" then
         local side=part.Name=="SideWall"
         local offset=if side then math.abs(part.CFrame.Position.X) else math.abs(part.CFrame.Position.Z)
-        assert(offset==(if side then floor.Size.X else floor.Size.Z)/2-1 and (if side then part.Size.X else part.Size.Z)==2)
+        assert(offset==(if side then floor.Size.X else floor.Size.Z)/2-1 and (if side then part.Size.X else part.Size.Z)==2, "Perimeter wall no longer meets the floor edge")
         if side then
             assert(part.Size.Z==floor.Size.Z-(if baseline then 2 else 4),"Side walls leave gaps or overlap the back wall")
         else
@@ -33,7 +34,7 @@ for _,part in hall:GetDescendants() do
         end
         if part.Name=="SpeakerCover" then speakers+=1 end
         if part.Name=="DuelBaffle" or part.Name=="StageAmplifier" then
-            assert(part.CanQuery and part.Anchored and not part.CanTouch and part.Transparency==0)
+            assert(part.CanQuery and part.Anchored and not part.CanTouch and part.Transparency==0, "Tactical speaker collision flags changed")
             assert(math.abs(part.CFrame.Position.Y-part.Size.Y/2)<.001,"Floating speaker body")
             if part.Name=="DuelBaffle" then baffles+=1 else amplifiers+=1 end
         end

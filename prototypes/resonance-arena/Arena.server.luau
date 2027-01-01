@@ -25,6 +25,12 @@ Lighting.EnvironmentSpecularScale=.48
 Lighting.FogColor=Color3.fromRGB(52,71,140)
 Lighting.FogStart=166
 Lighting.FogEnd=1000
+local sky=Instance.new("Sky")
+sky.Name="HallSky"
+sky.SunAngularSize=6
+sky.MoonAngularSize=8
+sky.StarCount=450
+sky.Parent=Lighting
 
 local world=Instance.new("Folder")
 world.Name="ResonanceArena"
@@ -320,20 +326,20 @@ local function speaker(parent,x,z,face,spec,bay)
  box(parent,"SpeakerHeader",x,height-.40,z,width+.16,.52,depth+.4,gold,false,Enum.Material.Metal)
 end
 
-local function portal(parent,name,position,title,body,action,travelTo,apron)
+local function portal(parent,name,position,title,body,action,travelTo,apron,apronShell)
  local x,y,z=position.X,position.Y,position.Z
  local overworldGate=apron and crossPlace
  if apron then
-  box(parent,name.."Deck",apron.x,y+.035,apron.z,apron.width,.06,apron.depth,slate,false)
+  box(apronShell,name.."Deck",apron.x,y+.035,apron.z,apron.width,.06,apron.depth,slate,false)
   local stripe=.78
   local front=apron.z-apron.depth/2
-  box(parent,"SafeApronThreshold",apron.x,y+.072,front+stripe/2,apron.width,.012,stripe,blue,false)
+  box(apronShell,"SafeApronThreshold",apron.x,y+.072,front+stripe/2,apron.width,.012,stripe,blue,false)
   for _,side in ipairs({-1,1}) do
    local edge=apron.x+side*(apron.width-stripe)/2
-   box(parent,"SafeApronEdge",edge,y+.072,apron.z+stripe/2,stripe,.012,apron.depth-stripe,blue,false)
+   box(apronShell,"SafeApronEdge",edge,y+.072,apron.z+stripe/2,stripe,.012,apron.depth-stripe,blue,false)
    -- Echo the rally waveform on the safe side, clear of the spawn disc.
    for i,length in ipairs({1.2,2.1,1.2}) do
-    box(parent,"BoundaryBeat",apron.x+side*(6.6+i*1.15),y+.072,front+stripe+.35+length/2,.62,.012,length,blue,false)
+    box(apronShell,"BoundaryBeat",apron.x+side*(6.6+i*1.15),y+.072,front+stripe+.35+length/2,.62,.012,length,blue,false)
    end
   end
  else
@@ -439,16 +445,20 @@ end
 local arena=Instance.new("Folder")
 arena.Name="Hall"
 arena.Parent=world
+local hallShell=Instance.new("Model")
+hallShell.Name="HallShell"
+hallShell.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
+hallShell.Parent=arena
 local hall=Layout.Hall
-box(arena,"ArenaFloor",hall.x,-1.5,hall.z,hall.width,3,hall.depth,deck,true,Enum.Material.Concrete)
+local floor=box(hallShell,"ArenaFloor",hall.x,-1.5,hall.z,hall.width,3,hall.depth,deck,true,Enum.Material.Concrete)
 local edgeX,edgeZ=hall.width/2,hall.depth/2
 local routeTurn=Layout.HallEntry.z
 local stripeWidth,innerLane=2,Layout.InnerLane
 local outerLane=Layout.OuterLane
 local turnEnd=outerLane-stripeWidth/2
 for _,side in ipairs({-1,1}) do
- box(arena,"BackWall",0,8,side*(edgeZ-1),hall.width,16,2,ink,true)
- local wall=box(arena,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-4,ink,true)
+ box(hallShell,"BackWall",0,8,side*(edgeZ-1),hall.width,16,2,ink,true)
+ local wall=box(hallShell,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-4,ink,true)
  galleryCalls(wall,side)
  box(arena,"SideTrack",side*(edgeX-15),.035,0,2.25,.06,hall.depth-30,gold,false)
  -- Let each stripe end at its neighbor's edge to avoid coplanar paint.
@@ -839,7 +849,7 @@ score.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
 -- Roblox Top runs toward -Z across the canvas and +X down it.
 score.CanvasSize=Vector2.new(hall.depth,hall.width)
 score.LightInfluence=.45
-score.Parent=arena.ArenaFloor
+score.Parent=floor
 for _,bay in ipairs(Layout.Bays) do
  -- Route the two floor pinstripes inside the cabinet ring. The physical
  -- records keep their full 67-stud diameter and original four layers.
@@ -1076,7 +1086,7 @@ spawn.Parent=arena
 local arrival=Layout.PracticeEntry
 portal(arena,"TrainingPortal",Vector3.new(Layout.HallPortal.x,0,Layout.HallPortal.z),trainingDestination,
  crossPlace and "NEXUS CITY" or "RETURN TO PRACTICE",crossPlace and "Travel to overworld" or "Return to training",
- CFrame.lookAt(Vector3.new(arrival.x,3.5,arrival.z),Vector3.new(Layout.PracticePortal.x,3.5,Layout.PracticePortal.z)),Layout.ApronFootprint())
+ CFrame.lookAt(Vector3.new(arrival.x,3.5,arrival.z),Vector3.new(Layout.PracticePortal.x,3.5,Layout.PracticePortal.z)),Layout.ApronFootprint(),hallShell)
 if crossPlace then
  world.Parent=workspace
  local point=Vector3.new(entry.x,3.8,entry.z)

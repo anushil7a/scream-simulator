@@ -1,9 +1,9 @@
 -- Run in the Server DataModel of the local Resonance Arena place during Play.
-assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0)
+assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0, "Use Studio in a disposable local Hall rehearsal")
 local world=workspace:FindFirstChild("ScreamSimulatorWorld") or workspace:WaitForChild("ResonanceArena",5)
-assert(world and world.Hall and world.TrainingPreview)
-local player=assert(game.Players:GetPlayers()[1])
-local character=assert(player.Character)
+assert(world and world.Hall and world.TrainingPreview, "Standalone Hall or training preview is missing")
+local player=assert(game.Players:GetPlayers()[1], "Start a local rehearsal with a player")
+local character=assert(player.Character, "The rehearsal player has no spawned character")
 local humanoid=assert(character:FindFirstChildOfClass("Humanoid"))
 local root=character:WaitForChild("HumanoidRootPart",5)
 local ray=RaycastParams.new()
@@ -36,7 +36,7 @@ end
 local counts={}
 for _,item in west:GetChildren() do
  counts[item.Name]=(counts[item.Name] or 0)+1
- assert(not item.CanCollide and not item.CanQuery and not item.CanTouch)
+ assert(not item.CanCollide and not item.CanQuery and not item.CanTouch, "Gallery decoration gained physical flags")
  if item.Name=="HarpString" then
   local offset=Vector3.yAxis*item.Size.Y/2
   assert(inside(west.GalleryCap,item.Position-offset),"String missed canopy")
@@ -58,7 +58,7 @@ for _,item in west:GetChildren() do
   end
  end
 end
-assert(counts.GalleryCap==1 and counts.GalleryPier==3 and counts.GalleryTier==3 and counts.GalleryAisle==2)
+assert(counts.GalleryCap==1 and counts.GalleryPier==3 and counts.GalleryTier==3 and counts.GalleryAisle==2, "West gallery lost its cap, piers, tiers, or aisles")
 assert(counts.EaveStrut==6 and counts.HarpChord==4 and counts.HarpString==6,"Incomplete west rig")
 assert(not east:FindFirstChild("GalleryCap"),"EastGallery retained a slab below the folded shell")
 local panels,ribs,stanchions={},0,{}
@@ -109,24 +109,25 @@ for _,stanchion in ipairs(stanchions) do
   and math.abs(point.X-panel.Position.X)<panel.Size.X/2
   and surface-top>=0 and surface-top<=1.5,"Acoustic roof detached from a pier and rib")
 end
-assert(world.Hall.ArenaFloor.Size==Vector3.new(layout.Hall.width,3,layout.Hall.depth))
-assert(world.Hall.ProtectedHallSpawn and layout.IsSafeApron(world.Hall.ProtectedHallSpawn.Position))
-local apron=world.Hall.TrainingPortalDeck
-local threshold=world.Hall.SafeApronThreshold
-assert(math.abs(apron.Position.Z-apron.Size.Z/2-layout.Apron.startZ)<.01 and apron.Size.X==layout.Apron.halfWidth*2)
-assert(math.abs(threshold.Position.Z-threshold.Size.Z/2-layout.Apron.startZ)<.01 and threshold.Size.X==apron.Size.X)
+local geometry=world.Hall:FindFirstChild("HallShell") or world.Hall
+assert(geometry.ArenaFloor.Size==Vector3.new(layout.Hall.width,3,layout.Hall.depth), "Hall floor dimensions drifted from the layout")
+assert(world.Hall.ProtectedHallSpawn and layout.IsSafeApron(world.Hall.ProtectedHallSpawn.Position), "Hall spawn is outside the protected apron")
+local apron=geometry.TrainingPortalDeck
+local threshold=geometry.SafeApronThreshold
+assert(math.abs(apron.Position.Z-apron.Size.Z/2-layout.Apron.startZ)<.01 and apron.Size.X==layout.Apron.halfWidth*2, "Apron deck no longer matches the protected footprint")
+assert(math.abs(threshold.Position.Z-threshold.Size.Z/2-layout.Apron.startZ)<.01 and threshold.Size.X==apron.Size.X, "Apron threshold shifted or no longer spans the deck")
 local edges=0
-for _,part in ipairs(world.Hall:GetChildren()) do
+for _,part in ipairs(geometry:GetChildren()) do
  if part.Name=="SafeApronEdge" then
-  assert(math.abs(math.abs(part.Position.X)+part.Size.X/2-layout.Apron.halfWidth)<.01)
-  assert(not part.CanCollide and not part.CanQuery and not part.CastShadow)
+  assert(math.abs(math.abs(part.Position.X)+part.Size.X/2-layout.Apron.halfWidth)<.01, "Apron edge no longer marks the protected boundary")
+  assert(not part.CanCollide and not part.CanQuery and not part.CastShadow, "Apron edge gained physical flags or casts a shadow")
   edges+=1
  end
 end
-assert(edges==2 and not threshold.CanCollide and not threshold.CanQuery)
+assert(edges==2 and not threshold.CanCollide and not threshold.CanQuery, "Apron threshold is physical or an edge is missing")
 local prompt=assert(world.Hall:FindFirstChild("TrainingPortal",true))
 local entry=Vector3.new(layout.HallEntry.x,3.8,layout.HallEntry.z)
-assert((entry-prompt.Parent.Position).Magnitude<prompt.MaxActivationDistance and layout.IsSafeApron(entry))
+assert((entry-prompt.Parent.Position).Magnitude<prompt.MaxActivationDistance and layout.IsSafeApron(entry), "Portal is out of reach from the protected Hall entry")
 floorAt(entry,"ArenaFloor")
 
 local cover=cast(Vector3.new(0,3.5,-25),Vector3.new(0,0,50))
@@ -172,7 +173,7 @@ floorAt(Vector3.new(layout.PracticeEntry.x,3.5,layout.PracticeEntry.z),"Training
 local limit=54.75
 local exits={}
 local exposed=Vector3.new(entry.X,3.5,layout.Apron.startZ-9)
-assert(not layout.IsSafeApron(exposed))
+assert(not layout.IsSafeApron(exposed), "Exposed duel position is inside the protected apron")
 for _,side in ipairs({-1,1}) do
  local pocket=Vector3.new(side*28,3.5,halfDepth-47)
  local rayStart=pocket-Vector3.zAxis*21

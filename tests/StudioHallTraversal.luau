@@ -2,11 +2,12 @@
 -- Run unchanged on both builds. Routes start at fixed offsets from the
 -- landmarks and use the player's real Humanoid with no jump or sprint.
 local run = game:GetService("RunService")
-assert(run:IsStudio() and run:IsServer() and game.GameId==0 and game.PlaceId==0)
+assert(run:IsStudio() and run:IsServer() and game.GameId==0 and game.PlaceId==0, "Use the server in a disposable local Hall rehearsal")
 local players = game.Players:GetPlayers()
 assert(#players==1, "Use a solo rehearsal")
 local hall = workspace.ScreamSimulatorWorld.Hall
-local character = assert(players[1].Character)
+local geometry = hall:FindFirstChild("HallShell") or hall
+local character = assert(players[1].Character, "The rehearsal player has no spawned character")
 local root = character.HumanoidRootPart
 local humanoid = character.Humanoid
 assert(not root.Anchored and humanoid.Health>0 and humanoid.WalkSpeed==16, "Use normal walking mode")
@@ -47,7 +48,7 @@ local ok, result = pcall(function()
     for _,part in hall:GetChildren() do
         if part.Name=="BayCrossing" and part.Position.Z>0 and part.Position.X>0 then crossing=part end
     end
-    local x,z = hall.ArenaFloor.Size.X/2-30,assert(crossing).Position.Z
+    local x,z = geometry.ArenaFloor.Size.X/2-30,assert(crossing).Position.Z
     local function point(a,b) return Vector3.new(a,3.5,b) end
     local entry = walk(point(0,turn),point(0,hall.PulseRally.RallyRim.Position.Z))
     local desk = walk(point(18,turn),point(18,0))

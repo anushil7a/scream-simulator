@@ -1,5 +1,5 @@
 -- Run on the server in an unpublished Overworld rehearsal.
-assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0)
+assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0,"Run in the disposable Overworld rehearsal")
 local world=workspace.ScreamSimulatorWorld
 local east=world.Map10Finishing.East
 local shrine=world.FloatingShrine
@@ -13,11 +13,11 @@ end
 floor.FilterDescendantsInstances=slabs
 local contacts=0
 local function check(name,isFoot)
-	local art=east[name]
+	local art=isFoot and world.OverworldSkyline[name] or east[name]
 	local pier=assert(seats:FindFirstChild(name.." pedestal"),name.." lacks a pedestal")
 	local rim=assert(seats:FindFirstChild(name.." collar"),name.." lacks a collar")
 	for _,p in {pier,rim} do
-		assert(p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch)
+		assert(p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch,"Shrine support changes physics or spatial queries")
 		local delta=p.Position-shrine.Position
 		assert(Vector2.new(delta.X,delta.Z).Magnitude-p.Size.Magnitude/2>25,"Shrine support in the arena")
 	end
@@ -55,7 +55,7 @@ end
 local tread=world.ShrineTier16
 for i=0,4 do
 	local rune=east["EastPortalRune"..i]
-	assert(rune.Anchored and not rune.CanCollide and not rune.CanTouch and not rune.CanQuery)
+	assert(rune.Anchored and not rune.CanCollide and not rune.CanTouch and not rune.CanQuery,"Shrine rune changes physics or spatial queries")
 	for _,x in {-1,1} do
 		for _,z in {-1,1} do
 			local bottom=rune.CFrame*Vector3.new(x*rune.Size.X/2,-rune.Size.Y/2,z*rune.Size.Z/2)

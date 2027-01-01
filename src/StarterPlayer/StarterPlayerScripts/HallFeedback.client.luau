@@ -242,7 +242,8 @@ local function cabinetPanel(item)
 end
 local function add(item)
  cabinetPanel(item)
- if item.Name=="TrainingPortalDeck" and item.Parent==hall and not crest then
+ if item.Name=="TrainingPortalDeck" and not crest
+  and (item.Parent==hall or item.Parent==hall:FindFirstChild("HallShell")) then
   emblem(item)
  elseif item.Name=="SpectrumBar" or item.Name=="MeterSegment" then
   local surface=item.Parent
@@ -305,7 +306,8 @@ local function showRing(root)
  if ring and (centre~=ring.centre or not ring.mark:IsDescendantOf(hall)) then restoreRing() end
  if not centre then return end
  if not ring then
-  local floor=hall:FindFirstChild("ArenaFloor")
+  local shell=hall:FindFirstChild("HallShell") or hall
+  local floor=shell:FindFirstChild("ArenaFloor")
   local printFace=floor and floor:FindFirstChild("VinylInlays")
   local rim=printFace and printFace:FindFirstChild(("DuelRing_%d_%d"):format(centre.X,centre.Z))
   local mark=rim and rim:FindFirstChildOfClass("UIStroke")

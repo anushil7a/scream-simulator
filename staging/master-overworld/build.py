@@ -46,7 +46,6 @@ def prepare_overworld(work, *, local_review):
     shutil.copy2(STAGE / "Atmosphere.client.luau", client)
     shutil.copy2(STAGE / "Survey.client.luau", client)
     shutil.copy2(STAGE / "Clockwork.client.luau", client)
-    shutil.copy2(STAGE / "FountainFlow.client.luau", client)
     shutil.copy2(STAGE / "VenueResponse.client.luau", client)
     shutil.copy2(STAGE / "Retry.client.luau", client)
     shutil.copy2(STAGE / "WaterHazard.luau", server)
@@ -55,6 +54,8 @@ def prepare_overworld(work, *, local_review):
     if local_review:
         script = server / "Bootstrap.server.luau"
         replace_once(script, "local TestFlight=", 'if not game:GetService("RunService"):IsStudio() or game.PlaceId ~= 0 or game.GameId ~= 0 then return end\nlocal TestFlight=')
+    replace_once(server / "World.luau", 'require(script.Parent.Map10Finish).Build(parent)',
+                 'require(script.Parent.Map10Finish).Build(parent,true)')
     replace_once(server / "Bootstrap.server.luau", "World.Build()", """World.Build()
 local stage = Instance.new("Folder")
 stage.Name = "MasterOverworld"
@@ -67,6 +68,7 @@ require(script.Parent.CoastalDetail)(stage)
 require(script.Parent.Nexus)(stage)
 require(script.Parent.Market)(stage)
 require(script.Parent.Groundworks)(stage)
+require(script.Parent.Map10Finish).PersistSkyline(stage.Parent,stage.Parent.Map10Finishing,stage["Inferno Caldera"]["Caldera summit"])
 task.spawn(require(script.Parent.Ridgelines))""")
     prepare_daily(server, local_review=local_review)
     replace_once(shared / "CompactLayout.luau", 'name="1 Academy"', 'name="1 Nexus City"')

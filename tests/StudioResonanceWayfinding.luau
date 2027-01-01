@@ -1,9 +1,9 @@
 -- Run in the Server DataModel of the unpublished Hall draft during Play.
-assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0)
+assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0, "Use Studio in a disposable local Hall rehearsal")
 local world=workspace:FindFirstChild("ScreamSimulatorWorld") or workspace:WaitForChild("ResonanceArena",5)
-assert(world and world.Hall and world.TrainingPreview)
-local player=assert(game.Players:GetPlayers()[1])
-local character=assert(player.Character)
+assert(world and world.Hall and world.TrainingPreview, "Standalone Hall or training preview is missing")
+local player=assert(game.Players:GetPlayers()[1], "Start a local rehearsal with a player")
+local character=assert(player.Character, "The rehearsal player has no spawned character")
 local humanoid=assert(character:FindFirstChildOfClass("Humanoid"))
 local root=character:WaitForChild("HumanoidRootPart",5)
 local ray=RaycastParams.new()
@@ -27,26 +27,27 @@ for _,item in ipairs(world:GetDescendants()) do
 end
 local layout=require(game.ReplicatedStorage.Shared.ResonanceLayout)
 assert(parts<=560 and solid<=65,"The draft exceeded its simple geometry budget")
-assert(world.Hall.ArenaFloor.Size==Vector3.new(layout.Hall.width,3,layout.Hall.depth))
-local apron=world.Hall.TrainingPortalDeck
-local threshold=world.Hall.SafeApronThreshold
-assert(math.abs(apron.Position.Z-apron.Size.Z/2-layout.Apron.startZ)<.01 and apron.Size.X==layout.Apron.halfWidth*2)
-assert(math.abs(threshold.Position.Z-threshold.Size.Z/2-layout.Apron.startZ)<.01 and threshold.Size.X==apron.Size.X)
+local geometry=world.Hall:FindFirstChild("HallShell") or world.Hall
+assert(geometry.ArenaFloor.Size==Vector3.new(layout.Hall.width,3,layout.Hall.depth), "Hall floor dimensions drifted from the layout")
+local apron=geometry.TrainingPortalDeck
+local threshold=geometry.SafeApronThreshold
+assert(math.abs(apron.Position.Z-apron.Size.Z/2-layout.Apron.startZ)<.01 and apron.Size.X==layout.Apron.halfWidth*2, "Apron deck no longer matches the protected footprint")
+assert(math.abs(threshold.Position.Z-threshold.Size.Z/2-layout.Apron.startZ)<.01 and threshold.Size.X==apron.Size.X, "Apron threshold shifted or no longer spans the deck")
 local edges=0
-for _,part in ipairs(world.Hall:GetChildren()) do
+for _,part in ipairs(geometry:GetChildren()) do
  if part.Name=="SafeApronEdge" then
-  assert(math.abs(math.abs(part.Position.X)+part.Size.X/2-layout.Apron.halfWidth)<.01)
-  assert(not part.CanCollide and not part.CanQuery and not part.CastShadow)
+  assert(math.abs(math.abs(part.Position.X)+part.Size.X/2-layout.Apron.halfWidth)<.01, "Apron edge no longer marks the protected boundary")
+  assert(not part.CanCollide and not part.CanQuery and not part.CastShadow, "Apron edge gained physical flags or casts a shadow")
   edges+=1
  end
 end
-assert(edges==2 and not threshold.CanCollide and not threshold.CanQuery)
+assert(edges==2 and not threshold.CanCollide and not threshold.CanQuery, "Apron threshold is physical or an edge is missing")
 local prompt=assert(world.Hall:FindFirstChild("TrainingPortal",true))
 local entry=Vector3.new(layout.HallEntry.x,3.8,layout.HallEntry.z)
-assert((entry-prompt.Parent.Position).Magnitude<prompt.MaxActivationDistance and layout.IsSafeApron(entry))
+assert((entry-prompt.Parent.Position).Magnitude<prompt.MaxActivationDistance and layout.IsSafeApron(entry), "Portal is out of reach from the protected Hall entry")
 floorAt(entry,"ArenaFloor")
 local marquee=assert(world.Hall:FindFirstChild("ApronEntrySign"),"Missing directions in the Hall arrival view")
-assert(not marquee.CanCollide and not marquee.CanQuery and not marquee.CastShadow)
+assert(not marquee.CanCollide and not marquee.CanQuery and not marquee.CastShadow, "Hall arrival marquee gained physical flags or casts a shadow")
 assert(marquee.Position.X+marquee.Size.X/2<=-4,"Entry sign obstructs the center duel sightline")
 local eye=entry+Vector3.yAxis*2
 assert(prompt.Parent.Position.Z>entry.Z and marquee.Position.Z<entry.Z and not cast(eye,marquee.Position-eye),

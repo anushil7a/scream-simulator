@@ -1,18 +1,20 @@
 -- Server-side inspection after the disposable Overworld finishes construction.
 local run=game:GetService("RunService")
-assert(run:IsStudio() and run:IsServer() and run:IsRunning() and game.PlaceId==0 and game.GameId==0)
-assert(workspace:GetAttribute("LocalSustainedPrototype")==true)
+assert(run:IsStudio() and run:IsServer() and run:IsRunning() and game.PlaceId==0 and game.GameId==0,"Run in the disposable Overworld rehearsal")
+assert(workspace:GetAttribute("LocalSustainedPrototype")==true,"Local rehearsal flag missing")
 local world=workspace.ScreamSimulatorWorld
 local layout=require(game.ReplicatedStorage.Shared.CompactLayout)
 local checked,seated,minY,near=0,0,math.huge,math.huge
 local v=Vector3.new
 local home=layout.BossHomes.ignis
 local function checkShoulder(id)
- local base=world["VolcanicRidge"..id]
+ local skyline=world.OverworldSkyline
+ local base=skyline["VolcanicRidge"..id]
  local model=world.MasterOverworld["Cinder shoulder "..id]
  local facets=model:GetChildren()
  local trim=world.Map10Finishing.Landmark
- table.insert(facets,trim["LandmarkBasalt"..id.."Long"])
+ local long="LandmarkBasalt"..id.."Long"
+ table.insert(facets,skyline:FindFirstChild(long) or trim[long])
  table.insert(facets,trim["LandmarkBasalt"..id.."Cut"])
  assert(base.Anchored and base.CanCollide and #facets==16,"Lost cover or chipped faces")
  local seatedVertices={}

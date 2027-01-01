@@ -47,11 +47,14 @@ local dash=board(localArt,"WestPost",start+V(0,6,0),gold,100)
 local lights={}
 for _,side in {-1,1} do
  local foot=V(start.X,.26,start.Z+side*7)
- stripe(localArt,"StartingBlock",foot+V(0,.24,0),V(1.8,.48,1.8),night)
- stripe(localArt,"TimingPost",foot+V(0,2.5,0),V(.78,4.55,.78),night)
+ -- The north post belongs to the server's atomic flag. Keep the countdown local.
+ if side==1 then
+  stripe(localArt,"StartingBlock",foot+V(0,.24,0),V(1.8,.48,1.8),night)
+  stripe(localArt,"TimingPost",foot+V(0,2.5,0),V(.78,4.55,.78),night)
+ end
  for n=1,3 do
   local band=stripe(localArt,"CountIn",foot+V(0,3+n*.5,0),V(.83,.32,.83),gold)
-  table.insert(lights,{band,n})
+  table.insert(lights,{band,n,side})
  end
  for i=1,4 do
   stripe(localArt,"StartingLine",V(start.X,.33,start.Z+side*(i-.5)*1.52),V(.58,.06,1.48),i%2==1 and night or gold)
@@ -75,8 +78,10 @@ local function load(at,raw)
   stripe(course,"Stripe",center,V(.62,.06,2*rules.GateRadius),tint)
   for _,side in {-1,1} do
    local edge=center+V(0,0,side*rules.GateRadius)
-   stripe(course,"Marker",edge+V(0,2,0),V(.43,4,.43),night)
-   stripe(course,"Cap",edge+V(0,4.6,0),V(.48,1.2,.48),tint)
+   if i~=rules.Splits or side==1 then
+    stripe(course,"Marker",edge+V(0,2,0),V(.43,4,.43),night)
+    stripe(course,"Cap",edge+V(0,4.6,0),V(.48,1.2,.48),tint)
+   end
    for j=1,2 do stripe(course,"Arrow",center+V(-4-j*2,0,side*.72),V(2.4,.06,.55),tint,side*.72) end
   end
  end
@@ -100,6 +105,7 @@ local function step()
  local post=workspace:FindFirstChild("ScreamSimulatorWorld")
  local markers=post and post:FindFirstChild("QuestObjects")
  local origin=markers and markers:FindFirstChild("BoardwalkStart")
+ local flagLoaded=origin and origin:FindFirstChild("TimingFlag")
  local prompt=origin and origin:FindFirstChildOfClass("ProximityPrompt")
  local replay=prompt and prompt:GetAttribute("VisitRematch")
  local binding=prompt and prompt.KeyboardKeyCode.Name or "F"
@@ -108,6 +114,7 @@ local function step()
  local hint=input==Enum.PreferredInput.Touch and "Hold prompt" or "Hold "..binding
  dash(root~=nil and not at,"BOARDWALK DASH",replay and hint.." west of line" or "25s east · replay after claim")
  for _,entry in lights do
+  if entry[3]==-1 then entry[1].Transparency=flagLoaded and 0 or 1 end
   local lit=at and at-now<=4-entry[2]
   local color=if not at then gold elseif lit then mint else night
   if entry[1].Color~=color then entry[1].Color=color end

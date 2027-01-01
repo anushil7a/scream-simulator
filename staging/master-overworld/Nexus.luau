@@ -723,9 +723,6 @@ local function fillBasin(pool, part)
 	filter.IgnoreWater = false
 	local hit = workspace:Raycast(center+v(8,8,8),v(0,-8,0),filter)
 	local surface = hit and hit.Material == mat.Water and hit.Position.Y-32 or 3.2
-	-- Keep the old disc solely as the positional audio anchor.
-	pool.Transparency = 1
-	pool.CastShadow = false
 	local top = math.max(2.45,surface+.23)
 	for i = 0,31 do
 		local turn = CFrame.Angles(0,i*math.pi/16,0)
@@ -786,7 +783,8 @@ local function fountainWater(root, world)
 	if not (upper and upper:IsA("BasePart") and not upper.CanCollide
 		and pool and pool:IsA("BasePart") and not pool.CanCollide and rim and rim:IsA("BasePart")) then return end
 
-	local waterworks, part = lot(root,"AcademySpillways",pool.Position.X,pool.Position.Z)
+	local _, part = lot(root,"AcademySpillways",pool.Position.X,pool.Position.Z)
+	local addArc = require(script.Parent.Map10Finish).FountainArc
 	local poolY = fillBasin(pool, part)
 	local upperY = fillBowl(upper, part)
 	local probe = RaycastParams.new()
@@ -821,89 +819,8 @@ local function fountainWater(root, world)
 		landing.Transparency = 1
 		landing.CastShadow = false
 
-		local lip = Instance.new("Attachment")
-		lip.Name = "Water outlet"
-		lip.Parent = outlet
-		lip.WorldCFrame = CFrame.fromMatrix(center+radial*rimRadius+v(0,32+outletY+.035,0),radial,turn.XVector)
-		local splash = Instance.new("Attachment")
-		splash.Name = "Water landing"
-		splash.Parent = landing
-		-- Parameterize the sheet by flight time. Both control handles are
-		-- derivatives of the same parabola as the gravity-driven droplets.
-		local span = landing.Position-lip.WorldPosition
-		local reach, drop = span:Dot(radial), -span.Y
-		local tangent = radial*reach-Vector3.yAxis*(2*drop)
-		splash.WorldCFrame = CFrame.fromMatrix(landing.Position,tangent.Unit,turn.XVector)
-
-		local flow = Instance.new("Beam")
-		flow.Name = "Falling water"
-		flow.Attachment0, flow.Attachment1 = lip, splash
-		flow.Width0, flow.Width1 = 1.64, 1.28
-		flow.CurveSize0, flow.CurveSize1 = reach/3,tangent.Magnitude/3
-		flow.Segments, flow.FaceCamera = 14, false
-		-- The volume is Terrain water. Only the light foam moves over it.
-		flow.Color = ColorSequence.new(rgb(224,243,240))
-		flow.Transparency = NumberSequence.new(.83,.94)
-		flow.LightInfluence = .45
-		flow.Parent = outlet
-
-		-- Catch light at a grazing view, where the sheet is edge-on.
-		local stream = flow:Clone()
-		stream.Name = "Aerated current"
-		stream.FaceCamera = true
-		stream.Width0,stream.Width1 = .56,.89
-		stream.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		stream.TextureMode = Enum.TextureMode.Wrap
-		stream.TextureLength,stream.TextureSpeed = 1.9,4.7
-		stream.Color = ColorSequence.new(rgb(231,255,255))
-		stream.Transparency = NumberSequence.new(.06,.28)
-		stream.Parent = outlet
-
-		local flight = .62
-		local drops = Instance.new("ParticleEmitter")
-		drops.Name = "Spillway droplets"
-		drops.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		drops.Color = ColorSequence.new(rgb(205,250,255))
-		drops.EmissionDirection = Enum.NormalId.Right
-		drops.SpreadAngle = Vector2.new(5,8)
-		drops.Speed = NumberRange.new(reach/flight*.94,reach/flight*1.06)
-		drops.Acceleration = v(0,-2*drop/flight^2,0)
-		drops.Lifetime = NumberRange.new(flight*.92,flight)
-		drops.Rate = 12
-		drops.Size = NumberSequence.new(.22,.46)
-		drops.LightInfluence = .3
-		drops.Parent = lip
-
-		-- Emission along the cylinder's upward axis keeps the expanding foam parallel to the pool.
-		local foam = Instance.new("ParticleEmitter")
-		foam.Name = "Water landing foam"
-		foam.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		foam.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
-		foam.EmissionDirection = Enum.NormalId.Right
-		foam.Speed = NumberRange.new(.07,.12)
-		foam.Rate = 2
-		foam.Lifetime = NumberRange.new(.65,.95)
-		foam.Rotation = NumberRange.new(0,360)
-		foam.Size = NumberSequence.new(.45,2.65)
-		foam.Color = ColorSequence.new(rgb(197,230,222))
-		foam.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0,.72),
-			NumberSequenceKeypoint.new(.2,.50),
-			NumberSequenceKeypoint.new(1,1),
-		})
-		foam.LightInfluence = .62
-		foam.Parent = landing
-		local spray = drops:Clone()
-		spray.Name = "Pool spray"
-		spray.EmissionDirection = Enum.NormalId.Right
-		spray.SpreadAngle = Vector2.new(50,50)
-		spray.Speed = NumberRange.new(4,8)
-		spray.Rate = 15
-		spray.Lifetime = NumberRange.new(.22,.38)
-		spray.Size = NumberSequence.new(.47,.08)
-		spray.Parent = landing
+		addArc(outlet,landing,center+radial*rimRadius+v(0,32+outletY+.035,0),landing.Position)
 	end
-	waterworks:AddTag("NexusWater")
 end
 
 local function rankings(root)

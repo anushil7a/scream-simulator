@@ -1,14 +1,14 @@
 -- Run on the server of a disposable Master Overworld Studio place.
-assert(game:GetService("RunService"):IsStudio() and game.PlaceId == 0 and game.GameId == 0)
+assert(game:GetService("RunService"):IsStudio() and game.PlaceId == 0 and game.GameId == 0,"Run in the disposable Overworld rehearsal")
 local world = workspace:WaitForChild("ScreamSimulatorWorld")
 local layout = require(game.ReplicatedStorage.Shared.CompactLayout)
 local homes = layout.BossHomes
 local dx, dz = homes.ignis.x - 350, homes.ignis.z + 80
-assert(homes.conductor.x==228 and homes.conductor.z==-440)
+assert(homes.conductor.x==228 and homes.conductor.z==-440,"Conductor home coordinates changed")
 assert(not world:FindFirstChild("ShrineAscent") and not world:FindFirstChild("ShrineApproach")
-	and not world:FindFirstChild("IslandCoreViaduct") and not world.MasterOverworld:FindFirstChild("Astral Viaduct"))
+	and not world:FindFirstChild("IslandCoreViaduct") and not world.MasterOverworld:FindFirstChild("Astral Viaduct"),"Retired shrine approaches remain")
 local sign=assert(world:FindFirstChild("EastShrineMarquee",true))
-assert(sign.CFrame.LookVector.X>.99 and not sign.CanCollide and not sign.CanQuery)
+assert(sign.CFrame.LookVector.X>.99 and not sign.CanCollide and not sign.CanQuery,"Shrine sign must face the approach and remain nonphysical")
 for _,side in {-1,1} do
 	local cap=assert(world:FindFirstChild("EastPortalCapital"..side,true))
 	local offset=cap.CFrame:PointToObjectSpace(sign.Position)
@@ -66,7 +66,7 @@ for i = 0, 10 do
 	end
 end
 
-local summit = assert(region:FindFirstChild("Caldera summit"), "Missing summit")
+local summit = assert(world.OverworldSkyline:FindFirstChild("Caldera summit"), "Missing persistent summit")
 local vent = assert(summit:FindFirstChild("Summit vent"), "Missing throat")
 assert(not region:FindFirstChild("Caldera core") and not region:FindFirstChild("Crater flank"), "Old summit collision remains")
 assert(vent.Anchored and not vent.CanCollide and not vent.CanQuery and not vent.CanTouch, "Throat became a platform")
@@ -147,7 +147,7 @@ for i=0,4 do
 	assert(math.abs(layer.Position.Y+layer.Size.Y/2-joint)<.01, "Gap under shrine layer "..i)
 	joint=layer.Position.Y-layer.Size.Y/2
 end
-assert((deck.Position-Vector3.new(homes.conductor.x,57,homes.conductor.z)).Magnitude < .1)
+assert((deck.Position-Vector3.new(homes.conductor.x,57,homes.conductor.z)).Magnitude < .1,"Shrine deck is off the Conductor home")
 local previous
 local minGap,maxGap=20,0
 local ray=RaycastParams.new()
@@ -157,7 +157,7 @@ ray.RespectCanCollide=true
 for i=0,15 do
 	local pad=chain["Beat"..i]
 	local top=pad.Position+Vector3.yAxis*pad.Size.Y/2
-	assert(pad.Anchored and pad.CanCollide and pad.CanQuery and pad.Transparency==0)
+	assert(pad.Anchored and pad.CanCollide and pad.CanQuery and pad.Transparency==0,"Shrine stepping pad lost its visible walkable surface")
 	local surfaceHit=workspace:Raycast(top+Vector3.yAxis*8,-Vector3.yAxis*9,ray)
 	assert(surfaceHit and surfaceHit.Instance==pad,"Covered tread "..i)
 	if previous then
@@ -165,7 +165,7 @@ for i=0,15 do
 		local direction=Vector3.new(delta.X,0,delta.Z)
 		local rise=delta.Y
 		local gap=direction:Dot(pad.CFrame.LookVector)-(previous.Size.Z+pad.Size.Z)/2
-		assert(gap>4.25 and gap<5.7 and rise>1 and rise<3 and direction.Magnitude<10.1)
+		assert(gap>4.25 and gap<5.7 and rise>1 and rise<3 and direction.Magnitude<10.1,"Shrine chain spacing exceeds the traversal envelope")
 		minGap,maxGap=math.min(minGap,gap),math.max(maxGap,gap)
 		local middle=pad.Position:Lerp(previous.Position,.5)
 		local below=workspace:Raycast(middle,-Vector3.yAxis*90,ray)
@@ -173,7 +173,7 @@ for i=0,15 do
 	end
 	previous=pad
 end
-assert(links==64 and #chain:GetChildren()<220 and not chain:FindFirstChild("Shackle"))
+assert(links==64 and #chain:GetChildren()<220 and not chain:FindFirstChild("Shackle"),"Shrine links or geometry budget changed")
 for _,p in chain:GetChildren() do
 	assert(p.CanCollide==(p.Name:match("^Beat%d+$")~=nil),p.Name.." is an unexpected foothold")
 end

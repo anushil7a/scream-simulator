@@ -1,9 +1,10 @@
 -- Read-only server check once the paired Overworld has finished loading.
 local run=game:GetService("RunService")
-assert(run:IsStudio() and run:IsServer() and run:IsRunning() and game.PlaceId==0 and game.GameId==0)
-assert(workspace:GetAttribute("LocalSustainedPrototype")==true)
+assert(run:IsStudio() and run:IsServer() and run:IsRunning() and game.PlaceId==0 and game.GameId==0,"Run in the disposable Overworld rehearsal")
+assert(workspace:GetAttribute("LocalSustainedPrototype")==true,"Local rehearsal flag missing")
 local world=workspace.ScreamSimulatorWorld
 local stadium=world.Map10Finishing.Stadium
+local skyline=world.OverworldSkyline
 local v=Vector3.new
 local function close(a,b) return math.abs(a-b)<.003 end
 local function top(p) return p.Position.Y+p.Size.Y/2 end
@@ -46,15 +47,15 @@ for _,side in {1,3} do
         checks+=1
     end
 end
-assert(cuts==10)
-local entrance=stadium.StadiumEntryFrieze
-local marquee=stadium.StadiumMarquee
+assert(cuts==10,"Expected ten trimmed gallery ends")
+local entrance=skyline.StadiumEntryFrieze
+local marquee=skyline.StadiumMarquee
 local title=marquee.LandmarkSign
 local center=world.GardenArena.Position.Z
 assert(close(entrance.Position.Z,center) and close(marquee.Position.Z,center),"Gate off the garden ramp axis")
-assert(close(entrance.Position.Y-top(west),27) and close(entrance.Position.Y,marquee.Position.Y))
-assert(close(stadium.StadiumEntryArchStone4.Position.Z,center)
-    and close(stadium.StadiumEntryArchStone4.Position.Y-top(west),39.47654),"Keystone lost its original rise")
+assert(close(entrance.Position.Y-top(west),27) and close(entrance.Position.Y,marquee.Position.Y),"Raised stadium marquee and frieze changed height")
+assert(close(skyline.StadiumEntryArchStone4.Position.Z,center)
+    and close(skyline.StadiumEntryArchStone4.Position.Y-top(west),39.47654),"Keystone lost its original rise")
 assert(title.Face==Enum.NormalId.Front and not title.AlwaysOnTop and marquee.CFrame.LookVector.X>.999
     and title.LandmarkTitle.Text=="AURELIA COLOSSEUM" and title.EncounterDetail.Text~="","Marquee or encounter text missing")
 -- Both lines must remain on the outside of the frieze, with the original
@@ -62,17 +63,17 @@ assert(title.Face==Enum.NormalId.Front and not title.AlwaysOnTop and marquee.CFr
 local gap=marquee.Position.X-marquee.Size.Z/2-entrance.Position.X-entrance.Size.X/2
 assert(gap>0 and gap<.05,"Marquee is detached or inside the frieze")
 for i=0,2 do
-    local reed=stadium["StadiumEntryReed"..i]
-    assert(close(reed.Position.Z,center+(i-1)*3.2) and close(reed.Position.Y-top(west),39.4))
+    local reed=skyline["StadiumEntryReed"..i]
+    assert(close(reed.Position.Z,center+(i-1)*3.2) and close(reed.Position.Y-top(west),39.4),"Stadium crest reed moved off the frieze")
 end
 for _,side in {-1,1} do
     local key="StadiumEntry"..side
-    local base,post,cap=stadium[key.."Plinth"],stadium[key.."Stone"],stadium[key.."Seat"]
+    local base,post,cap=skyline[key.."Plinth"],skyline[key.."Stone"],skyline[key.."Seat"]
     assert(close(base.Position.Z,center+side*34) and close(post.Position.Z,base.Position.Z)
         and close(cap.Position.Z,base.Position.Z),"East gate pier off center")
     assert(close(post.Size.Y,19) and close(top(base)-bottom(post),.8)
         and close(top(post)-bottom(cap),.25),"Lost full-height gate support or masonry joint")
-    local foot=stadium["StadiumEntryArchStone"..(side==1 and 0 or 8)]
+    local foot=skyline["StadiumEntryArchStone"..(side==1 and 0 or 8)]
     local low=foot.Position.Y-(math.abs(foot.CFrame.RightVector.Y)*foot.Size.X
         +math.abs(foot.CFrame.UpVector.Y)*foot.Size.Y)/2
     assert(top(cap)-low>.18 and math.abs(cap.Position.Z-foot.Position.Z)<2,
@@ -87,7 +88,7 @@ for i=0,1 do
     assert(close(bottom(base),0) and close(base.Position.X+base.Size.Z/2,wall),"Buried gallery buttress")
 end
 local sign=world.WestGardenGardensSign
-test.FilterDescendantsInstances={stadium}
+test.FilterDescendantsInstances={stadium,skyline}
 for i=-4,4 do
     local origin=sign.CFrame*v(i*sign.Size.X/9,0,-sign.Size.Z/2)
     assert(not workspace:Raycast(origin,sign.CFrame.LookVector*10,test),"Garden sign hidden by stadium")
@@ -117,7 +118,7 @@ end
 assert(lines==8 and keys==8 and #panels==8,"Incomplete entrance paving")
 for _,part in panels do
     assert(part.Material==ramp.Material and part.Color==ramp.Color,"Changed limestone at "..part.Name)
-    assert(not part.CanCollide and not part.CanQuery and not part.CanTouch)
+    assert(not part.CanCollide and not part.CanQuery and not part.CanTouch,"Court trim changes physics or spatial queries")
 end
 for _,p in {court["West approach"],court["North approach"],court["Coastal aisle"],world.CoastArena,
     world.WestGardenDescent} do
@@ -143,7 +144,7 @@ end end
 local params=OverlapParams.new()
 params.RespectCanCollide=true
 params.FilterType=Enum.RaycastFilterType.Include
-params.FilterDescendantsInstances={stadium,world.MasterOverworld["Anthem gallery 0"],
+params.FilterDescendantsInstances={stadium,skyline,world.MasterOverworld["Anthem gallery 0"],
     world.MasterOverworld["Anthem gallery 1"],world.StallCounter3,world["StallPost312"],world["StallPost3-12"]}
 for _,p in {road,landing,world.GardenWest} do
     local obstacles=workspace:GetPartBoundsInBox(CFrame.new(p.Position.X,top(p)+3,p.Position.Z),
@@ -151,5 +152,5 @@ for _,p in {road,landing,world.GardenWest} do
     assert(#obstacles==0,p.Name.." crosses "..tostring(obstacles[1]))
 end
 return {galleryParts=checks,cutRows=cuts,foundationCorners=8,signRays=9,clearRoutes=3,
-    gardenPierHeight=stadium.StadiumEntry1Stone.Size.Y,gateAxis=center,marqueeGap=gap,
+    gardenPierHeight=skyline.StadiumEntry1Stone.Size.Y,gateAxis=center,marqueeGap=gap,
     pavingSamples=pavingSamples,aisleLines=lines}

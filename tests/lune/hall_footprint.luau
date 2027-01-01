@@ -21,14 +21,14 @@ local function build(before)
     local services={
         Players={GetPlayers=function() return {} end,PlayerAdded=signal,PlayerRemoving=signal},
         ReplicatedStorage={Shared={ResonanceLayout=layout}},
-        Lighting={},
+        Lighting=rb.Instance.new("Lighting"),
         RunService={IsServer=function()return true end,IsStudio=function()return true end},
     }
     local gate={Bind=function() end,BindArrival=function() end}
     local env={
-        game={GetService=function(_,service)return assert(services[service])end,GameId=0,PlaceId=0},
+        game={GetService=function(_,service)return (assert(services[service], "Unexpected service in the Hall footprint fixture"))end,GameId=0,PlaceId=0},
         script={Parent={FindFirstChild=function() return gate end}},
-        require=function(mod) assert(mod==gate or mod==layout) return mod end,
+        require=function(mod) assert(mod==gate or mod==layout, "Unexpected module in the Hall footprint fixture") return mod end,
         workspace=rb.Instance.new("Folder"),
     }
     for _,name in {"Instance","Enum","Vector3","Vector2","CFrame","Color3","ColorSequence","ColorSequenceKeypoint",
@@ -66,7 +66,7 @@ local function build(before)
         local extra=16*(12+4)*(4+4)+4*(16+4)*(6+4)
         assert(math.abs(result.reachable4x4+extra-240458.7824)<.01,"Unexpected 4x4 area change")
         assert(math.abs(result.reachablePoint+16*12*4+4*16*6-249526.7825)<.01,"Unexpected point area change")
-        assert(result.duelBaffles==16 and result.stageAmplifiers==4 and result.interiorObstacles==70)
+        assert(result.duelBaffles==16 and result.stageAmplifiers==4 and result.interiorObstacles==70, "Hall tactical cover or obstacle count changed")
         local found={}
         for _,part in world.Hall:GetDescendants() do
             if part.Name~="DuelBaffle" and part.Name~="StageAmplifier" then continue end
@@ -75,8 +75,8 @@ local function build(before)
                 if not s.role then continue end
                 if s.x==part.CFrame.Position.X and s.z==part.CFrame.Position.Z then match=s;break end
             end
-            assert(match and not found[match] and part.Size==rb.Vector3.new(match.width,match.height,match.depth))
-            assert(part.Name==(match.role=="duel" and "DuelBaffle" or "StageAmplifier"))
+            assert(match and not found[match] and part.Size==rb.Vector3.new(match.width,match.height,match.depth), "Tactical speaker is missing, duplicated, or sized incorrectly")
+            assert(part.Name==(match.role=="duel" and "DuelBaffle" or "StageAmplifier"), "Tactical speaker role does not match its instance name")
             found[match]=true
         end
         for _,s in layout.Speakers do if s.role then assert(found[s],"Missing tactical cover") end end
@@ -93,13 +93,13 @@ local function build(before)
                 local body=part.Parent
                 local newBody=body.Name=="DuelBaffle" or body.Name=="StageAmplifier"
                 if body.Name=="SpeakerCover" or body.Name=="DustCap" or part.Name=="DeckGrooves" or part.Name=="RecordBadge" or newBody then
-                    assert(part.MaxDistance>0 and part.MaxDistance<=180 and not part.AlwaysOnTop and not part.Active)
+                    assert(part.MaxDistance>0 and part.MaxDistance<=180 and not part.AlwaysOnTop and not part.Active, "Hall print exceeded its distance or interaction budget")
                     local sign=(part.Face==rb.Enum.NormalId.Back or part.Face==rb.Enum.NormalId.Left) and 1 or -1
                     if part.Name=="DeckGrooves" or part.Name=="RecordBadge" then sign=0 end
                     if part.Name=="RecordBadge" then badges+=1 end
                     if newBody or part.Name=="ReverseDrivers" or part.Name=="PortalGuide" then
-                        assert(part:FindFirstChild("DriverRim") and part:FindFirstChild("Dome"))
-                        assert(part:FindFirstChild("BaySymbol") and part:FindFirstChild("RowBar"))
+                        assert(part:FindFirstChild("DriverRim") and part:FindFirstChild("Dome"), "Speaker face lost a driver rim or dome")
+                        assert(part:FindFirstChild("BaySymbol") and part:FindFirstChild("RowBar"), "Speaker face lost its bay symbol or row bar")
                         if newBody then
                             assert(part:FindFirstChild("GoldCap"))
                             newFaces+=1
@@ -113,15 +113,15 @@ local function build(before)
             if part:IsA("GuiObject") or part:IsA("UIComponent") then decor+=1 end
             if part.Name=="DeckGrooves" then
                 local disc=part.Parent
-                assert(disc.Name=="RecordInner" and part.Face==rb.Enum.NormalId.Right)
-                assert(disc.CFrame.RightVector.Y>.999 and not part.Active and not part.AlwaysOnTop)
-                assert(part.MaxDistance<=150 and #part:GetChildren()==6)
+                assert(disc.Name=="RecordInner" and part.Face==rb.Enum.NormalId.Right, "Record print is not on the inner record's upper face")
+                assert(disc.CFrame.RightVector.Y>.999 and not part.Active and not part.AlwaysOnTop, "Record print faces the wrong way or can obscure the scene")
+                assert(part.MaxDistance<=150 and #part:GetChildren()==6, "Record print exceeded its distance or component budget")
                 inlays+=1
             elseif part.Name=="DriverFace" then
                 local cap=part.Parent
-                assert(cap.Name=="DustCap" and not cap.CanQuery and not cap.CanCollide)
-                assert(not part.Active and not part.AlwaysOnTop and part.MaxDistance<=125)
-                assert(part.VoiceCoil and part.Surround and part.Dome)
+                assert(cap.Name=="DustCap" and not cap.CanQuery and not cap.CanCollide, "Dust cap artwork is attached to a physical or incorrect part")
+                assert(not part.Active and not part.AlwaysOnTop and part.MaxDistance<=125, "Dust cap artwork exceeded its distance or interaction budget")
+                assert(part.VoiceCoil and part.Surround and part.Dome, "Dust cap artwork lost a coil, surround, or dome")
                 drivers+=1
             elseif part.Name=="SpeakerCover" then
                 cabinets+=1
@@ -131,19 +131,19 @@ local function build(before)
                     local d=p.CFrame.Position-part.CFrame.Position
                     if math.abs(d.X)>.001 or math.abs(math.abs(d.Z)-part.Size.Z/2-.17)>.001 then continue end
                     local sign=math.sign(d.Z)
-                    assert(not forward or forward==sign)
+                    assert(not forward or forward==sign, "Cabinet drivers disagree on the forward face")
                     forward=sign;cones+=1
-                    assert(p.DriverFace.Face==(sign>0 and rb.Enum.NormalId.Left or rb.Enum.NormalId.Right))
+                    assert(p.DriverFace.Face==(sign>0 and rb.Enum.NormalId.Left or rb.Enum.NormalId.Right), "Cabinet driver face points away from its intended viewing side")
                 end
-                assert(cones==2)
+                assert(cones==2, "Cabinet is missing one of its drivers")
                 local front,rear
                 for _,gui in part:GetChildren() do
                     if not gui:IsA("SurfaceGui") then continue end
                     if gui.Face==(forward>0 and rb.Enum.NormalId.Back or rb.Enum.NormalId.Front) then front=gui
                     elseif gui.Face==(forward>0 and rb.Enum.NormalId.Front or rb.Enum.NormalId.Back) then rear=gui end
                 end
-                assert(front and rear and (rear.Name=="PortalGuide" or rear.Name=="ReverseDrivers" or rear.Name=="Marquee"))
-                assert(rear:FindFirstChild("FaderWell") and rear:FindFirstChild("DriverRim") and rear:FindFirstChild("Dome"))
+                assert(front and rear and (rear.Name=="PortalGuide" or rear.Name=="ReverseDrivers" or rear.Name=="Marquee"), "Cabinet lost its front or rear face artwork")
+                assert(rear:FindFirstChild("FaderWell") and rear:FindFirstChild("DriverRim") and rear:FindFirstChild("Dome"), "Rear face lost its fader well, rim, or dome")
                 local wells,rails,segments=0,0,0
                 for _,item in front:GetChildren() do
                     assert(item.Position.X.Scale+item.Size.X.Scale<.35 or item.Position.X.Scale>.65,"Meter obscures cone")
@@ -152,14 +152,14 @@ local function build(before)
                     if item.Name=="MeterSegment" then segments+=1 end
                     if item.Name=="MeterPrint" then
                         local gradient=item:FindFirstChildOfClass("UIGradient")
-                        assert(gradient.Color.Keypoints[1].Value==rb.Color3.fromRGB(255,203,99))
-                        assert(#gradient.Color.Keypoints==20 and #gradient.Transparency.Keypoints==14)
+                        assert(gradient.Color.Keypoints[1].Value==rb.Color3.fromRGB(255,203,99), "Speaker accent gradient no longer begins with gold")
+                        assert(#gradient.Color.Keypoints==20 and #gradient.Transparency.Keypoints==14, "Speaker accent gradient keypoint inventory changed")
                         segments+=7
                     end
                 end
-                assert(wells==2 and rails==2 and segments==14)
+                assert(wells==2 and rails==2 and segments==14, "Speaker array lost its wells, rails, or meter segments")
             elseif part.Name=="LineArrayCabinet" then
-                assert(part.ArrayMeters.MeterPrint and part.ArrayMeters.FaderWell)
+                assert(part.ArrayMeters.MeterPrint and part.ArrayMeters.FaderWell, "Speaker array lost its meter print or fader well")
                 arrays+=1
             elseif part.Name=="Audience" then
                 assert(part.Parent.Name=="Bank" and part:FindFirstChildOfClass("UIGradient"),"Missing masked crowd")
@@ -167,24 +167,24 @@ local function build(before)
             elseif part.Name=="GlowStick" then
                 torches+=1
             elseif part.Name=="Fluting" then
-                assert(part.Parent.Parent.Name=="Resonator" and part:FindFirstChildOfClass("UIGradient"))
+                assert(part.Parent.Parent.Name=="Resonator" and part:FindFirstChildOfClass("UIGradient"), "Resonator print lost its gradient or has an unexpected parent")
                 local pipe,roof=part.Parent.Parent,world.Hall.ConcertStage.Canopy
                 local d=pipe.CFrame.Position-roof.CFrame.Position
                 assert(math.abs(d.Y-(pipe.Size.Y+roof.Size.Y)*.5)<.001,"Pipe detached from canopy")
                 assert(math.abs(d.X)*2+pipe.Size.X<=roof.Size.X and math.abs(d.Z)*2+pipe.Size.Z<=roof.Size.Z,
                     "Acoustic pipe extends past canopy")
-                assert(not pipe.CanCollide and not pipe.CanTouch and not pipe.CanQuery and pipe.Anchored)
+                assert(not pipe.CanCollide and not pipe.CanTouch and not pipe.CanQuery and pipe.Anchored, "Resonator pipe moved or gained physical flags")
                 pipeFaces+=1
             elseif part.Name=="StageDial" then
-                assert(part.Face==rb.Enum.NormalId.Back and not part.Active and not part.AlwaysOnTop)
-                assert(part.Parent.Name=="DisplayFace" and part:FindFirstChild("Halo"))
+                assert(part.Face==rb.Enum.NormalId.Back and not part.Active and not part.AlwaysOnTop, "Rear display face interaction or orientation changed")
+                assert(part.Parent.Name=="DisplayFace" and part:FindFirstChild("Halo"), "Display artwork lost its halo or attached to the wrong face")
                 assert(not part:FindFirstChild("Membrane"),"A filled dial buries the waveform")
                 for _,item in part:GetChildren() do
-                    if item.Name=="WaveEcho" then assert(item.BackgroundTransparency>=.5) end
+                    if item.Name=="WaveEcho" then assert(item.BackgroundTransparency>=.5, "Display trim became too opaque") end
                 end
                 stageFaces+=1
             elseif part.Name=="Seating" then
-                assert(#part:GetChildren()==14)
+                assert(#part:GetChildren()==14, "Seating print component count changed")
                 tiers+=1
             end
         end
@@ -194,9 +194,9 @@ local function build(before)
         if part.Name=="SoundTower" then table.insert(towers,part) end
         if part.Name=="CabinetVent" then
             local body=part.Parent
-            assert(body.Name=="SpeakerCover")
-            assert(not part.Active and not part.AlwaysOnTop and part.MaxDistance<=130)
-            assert(#part:GetChildren()==(before and 1 or 5) and part.Louvers:FindFirstChildOfClass("UIGradient"))
+            assert(body.Name=="SpeakerCover", "Louver artwork is attached to the wrong cabinet type")
+            assert(not part.Active and not part.AlwaysOnTop and part.MaxDistance<=130, "Louver artwork exceeded its distance or interaction budget")
+            assert(#part:GetChildren()==(before and 1 or 5) and part.Louvers:FindFirstChildOfClass("UIGradient"), "Louver print lost its gradient or changed component count")
             vents+=1
             if before then lights+=#part:GetChildren() end
         end
@@ -215,9 +215,9 @@ local function build(before)
             local radius=rb.Vector2.new(tower.Size.X,tower.Size.Z).Magnitude/2
             assert(math.abs(position.X)-radius>layout.Hall.width/2 or math.abs(position.Z)-radius>layout.Hall.depth/2,
                 "Speaker stack intrudes onto the floor")
-            assert(tower.Anchored and not tower.CanCollide and not tower.CanQuery and not tower.CanTouch)
+            assert(tower.Anchored and not tower.CanCollide and not tower.CanQuery and not tower.CanTouch, "Distant speaker tower moved or gained physical flags")
             local face=tower.Marquee
-            assert(not face.Active and not face.AlwaysOnTop and face.Face==rb.Enum.NormalId.Front)
+            assert(not face.Active and not face.AlwaysOnTop and face.Face==rb.Enum.NormalId.Front, "Distant speaker face orientation or interaction flags changed")
             local drivers=0
             for _,print in face:GetChildren() do
                 if print.Name~="DriverRim" then continue end
@@ -227,7 +227,7 @@ local function build(before)
                 assert((1-print.Position.Y.Scale-h)*tower.Size.Y>106,"Lower driver hidden below perimeter")
                 drivers+=1
             end
-            assert(drivers==2)
+            assert(drivers==2, "Distant tower lost a matching driver set")
             stacks+=1
         end
         assert(stacks==8,"Incomplete perimeter sound system")
@@ -255,10 +255,10 @@ local function build(before)
         -- 193 previous near faces + two sides on 20 covers + 9 vinyl
         -- badges, with just two gallery callouts added to the static set.
         -- The added reverse driver art is budgeted separately from map parts.
-        assert(#panels==193+40+9 and surfaces<=257+40+9+2 and decor<=5120)
-        assert(surfaces-#panels<=66 and decor-localArt<=1080)
+        assert(#panels==193+40+9 and surfaces<=257+40+9+2 and decor<=5120, "Static Hall artwork exceeded its count or component budget")
+        assert(surfaces-#panels<=66 and decor-localArt<=1080, "Non-panel artwork exceeded the static display budget")
         assert(peak<=68 and components<=1380,"Speaker and record print budget exceeded")
-        assert(surfaces-#panels+peak<=134 and decor-localArt+components<=2460)
+        assert(surfaces-#panels+peak<=134 and decor-localArt+components<=2460, "Combined Hall artwork exceeded its peak display budget")
     end
     assert(lights<=440 and #towers==22,"Hall skyline budget changed")
     for i,tower in towers do
@@ -275,7 +275,7 @@ end
 local previous,inventory=build(true)
 local current,updated=build(false)
 for name,n in inventory do assert(updated[name]==n,"Part count changed: "..name) end
-assert(previous.parts+20==current.parts and updated.DuelBaffle==16 and updated.StageAmplifier==4)
+assert(previous.parts+20==current.parts and updated.DuelBaffle==16 and updated.StageAmplifier==4, "Tactical cover inventory or total added part count changed")
 print("Baseline",previous)
 print("Candidate",current)
 print(string.format("Connected area reduction %.3f%%",100*(1-current.reachable4x4/previous.reachable4x4)))
